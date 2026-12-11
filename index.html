@@ -21,9 +21,17 @@ echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/ammonite-archive-keyring.gpg] 
 sudo apt update
 sudo apt install ammonite-shell</pre>
 <p>Then start it with <code>ammonite-shell</code>, or from the <strong>Ammonite</strong> launcher.</p>
+<h2>Optional: use Ammonite instead of Nautilus</h2>
+<p><code>ammonite-replace-nautilus</code> uses <code>dpkg-divert</code> so stock Nautilus stays installed
+but <code>/usr/bin/nautilus</code>, the Files launcher, the folder handler and the
+<code>org.freedesktop.FileManager1</code> / <code>org.gnome.Nautilus</code> D-Bus services start Ammonite.
+Removing it restores stock Nautilus.</p>
+<pre>sudo apt install ammonite-replace-nautilus
+sudo apt remove ammonite-replace-nautilus   # back to stock Nautilus</pre>
 <h2>Packages</h2>
 <ul>
-<li><a href="pool/main/a/ammonite-shell/ammonite-shell_0.3.1-1_amd64.deb">ammonite-shell_0.3.1-1_amd64.deb</a></li>
+<li><a href="pool/main/a/ammonite-replace-nautilus/ammonite-replace-nautilus_0.3.2-1_all.deb">ammonite-replace-nautilus_0.3.2-1_all.deb</a></li>
+<li><a href="pool/main/a/ammonite-shell/ammonite-shell_0.3.2-1_amd64.deb">ammonite-shell_0.3.2-1_amd64.deb</a></li>
 </ul>
 <h2>Signing key</h2>
 <p>Fingerprint: <code>97469AF382F47C60CFD47943A59DA460B1958BF6</code><br>

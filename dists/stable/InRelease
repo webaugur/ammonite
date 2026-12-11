@@ -7,18 +7,18 @@ Suite: stable
 Codename: stable
 Architectures: amd64
 Components: main
-Date: Fri, 11 Dec 2026 21:55:11 UTC
-Description: Ammonite APT repository (ammonite-shell)
+Date: Fri, 11 Dec 2026 23:19:41 UTC
+Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus)
 MD5Sum:
- 2e50ce3a87ee7bc6e350f7ba772c5581     1647 main/binary-amd64/Packages
- 6c97a28e1a052c548c263a1bfe9696a9      918 main/binary-amd64/Packages.gz
+ e8a281e409b3109be258251d58e19f74     2618 main/binary-amd64/Packages
+ 070402a0dd324fae88d246053dc67775     1276 main/binary-amd64/Packages.gz
 SHA256:
- 2d2452cb1dfc3ca04343d1710dcabac4f3cb74db0f04feb7d90aabcce23f53c9     1647 main/binary-amd64/Packages
- da1465ef404c08d290b97d6d3698978dda4e485e971668fcd825ab95dd0b1cdf      918 main/binary-amd64/Packages.gz
+ 80f092c94359f8e0698195e159ab042758c0d87db81c05c0934b8ab8ea091cc9     2618 main/binary-amd64/Packages
+ bd086aa901df28fecd97618c5df9742846e03ee7eb39bd83089c4381253a56e9     1276 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCaxxxPwAKCRClnaRgsZWL
-9tRiAQCxalFoxnEKXZirlZXQotoucV1/rG6KIDieI6KhDsZg5AEAoGbcF5ZoCCLb
-ll/e3IXVYlyajZtF3orPUSVF0gWRrQE=
-=ExKh
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCaxyFDQAKCRClnaRgsZWL
+9ncIAQDa4T+tdPYFcahLoYPMgD361Sd+KWP3F9uVNTMA5dVy2gEA3zKiiXN2yJVQ
+GhGxqyWqBDqf99hKIeouBwOqFTXjmwE=
+=Qdv7
 -----END PGP SIGNATURE-----
