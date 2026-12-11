@@ -1,9 +1,22 @@
-icondir = join_paths('icons', 'hicolor', 'scalable', 'apps')
-install_data(
-  join_paths(icondir, 'org.gnome.Nautilus' + profile + '.svg'),
-  install_dir: join_paths(datadir, icondir),
-  rename: '@0@.svg'.format(application_id)
-)
+# Ammonite: full-color app icon is Imogene's ammonite PNG set (no scalable SVG,
+# so nothing shadows the PNGs). The Devel profile keeps the upstream SVG.
+foreach size : ['16x16', '24x24', '32x32', '48x48', '64x64', '128x128', '256x256', '512x512']
+  icondir = join_paths('icons', 'hicolor', size, 'apps')
+  install_data(
+    join_paths(icondir, 'com.webaugur.Ammonite.png'),
+    install_dir: join_paths(datadir, icondir),
+    rename: '@0@.png'.format(application_id)
+  )
+endforeach
+
+if profile == 'Devel'
+  icondir = join_paths('icons', 'hicolor', 'scalable', 'apps')
+  install_data(
+    join_paths(icondir, 'org.gnome.NautilusDevel.svg'),
+    install_dir: join_paths(datadir, icondir),
+    rename: '@0@.svg'.format(application_id)
+  )
+endif
 
 icondir = join_paths('icons', 'hicolor', 'symbolic', 'apps')
 
