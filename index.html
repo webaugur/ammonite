@@ -17,7 +17,7 @@ and installs <code>/usr/bin/ammonite-shell</code> side by side with stock Nautil
 <h2>Install on Ubuntu (amd64)</h2>
 <pre>sudo install -d -m 0755 /etc/apt/keyrings
 curl -fsSL https://webaugur.github.io/ammonite/ammonite-archive-keyring.gpg | sudo tee /etc/apt/keyrings/ammonite-archive-keyring.gpg &gt;/dev/null
-echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/ammonite-archive-keyring.gpg] https://webaugur.github.io/ammonite stable main" | sudo tee /etc/apt/sources.list.d/ammonite.sources
+echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/ammonite-archive-keyring.gpg] https://webaugur.github.io/ammonite stable main" | sudo tee /etc/apt/sources.list.d/ammonite.list
 sudo apt update
 sudo apt install ammonite-shell</pre>
 <p>Then start it with <code>ammonite-shell</code>, or from the <strong>Ammonite</strong> launcher.</p>
