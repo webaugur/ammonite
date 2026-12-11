@@ -26,17 +26,29 @@ sudo apt install ammonite-shell
 Then run `ammonite-shell`, or start **Ammonite** from the app grid. ZFS dataset information in
 Properties is optional and uses `zfsutils-linux` (Recommends).
 
-### Optional: make Ammonite the system file manager (replaces Nautilus)
+### Optional: make Ammonite the system file manager
+
+Three modes:
+
+| Mode | Package | Stock `nautilus` | Going back |
+| --- | --- | --- | --- |
+| Side by side | `ammonite-shell` | installed, untouched | `sudo apt remove ammonite-shell` |
+| Non-destructive takeover | `ammonite-replace-nautilus` | stays installed; launcher, Files desktop entry and D-Bus services diverted with `dpkg-divert` | `sudo apt remove ammonite-replace-nautilus` restores every original file |
+| Full APT replacement | `ammonite-purge-nautilus` | removed (`Conflicts`/`Replaces: nautilus`); the addon `Provides: nautilus (= 1:50.0)` so `ubuntu-desktop-minimal` and `xdg-desktop-portal-gnome` (`nautilus (>= 47~beta)`) stay installed | `sudo apt install nautilus` (APT removes the addon) |
 
 ```sh
-sudo apt install ammonite-replace-nautilus     # optional addon
+sudo apt install ammonite-replace-nautilus     # keep nautilus installed, divert to Ammonite
 sudo apt remove ammonite-replace-nautilus      # restore stock Nautilus
+
+sudo apt install ammonite-purge-nautilus       # remove stock nautilus, Ammonite provides it
+sudo apt install nautilus                      # restore stock Nautilus
 ```
 
-The addon uses `dpkg-divert` (no `Conflicts`/`Replaces`), so stock `nautilus` stays installed.
-It diverts `/usr/bin/nautilus`, `org.gnome.Nautilus.desktop` (the folder handler) and the
-`org.freedesktop.FileManager1` / `org.gnome.Nautilus` D-Bus service files to `ammonite-shell`; removing
-it puts every original file back. Build it with `packaging/build-replace-nautilus-deb.sh`.
+Both addons make `/usr/bin/nautilus`, `org.gnome.Nautilus.desktop` (the folder handler) and the
+`org.freedesktop.FileManager1` / `org.gnome.Nautilus` D-Bus service files start `ammonite-shell`, and
+install the marker `/usr/share/ammonite/replace-nautilus` so `ammonite-shell` claims those bus names.
+They conflict with each other. `nautilus-data` stays installed because `ammonite-shell` depends on it.
+Build them with `packaging/build-replace-nautilus-deb.sh` and `packaging/build-purge-nautilus-deb.sh`.
 
 Build the main package with `packaging/build-deb.sh` (output in `packaging/out/`) and publish it to the
 `gh-pages` branch with `packaging/publish-apt.sh --push`.

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Publish ammonite-shell and ammonite-replace-nautilus .deb(s) as a GPG-signed APT repo on the gh-pages branch.
+# Publish ammonite-shell, ammonite-replace-nautilus and ammonite-purge-nautilus .deb(s) as a GPG-signed APT repo on the gh-pages branch.
 # Usage: packaging/publish-apt.sh [--push] [deb ...]
 #   default debs: newest packaging/out/ammonite-shell_*_amd64.deb and
-#   newest packaging/out/ammonite-replace-nautilus_*_all.deb
+#   newest packaging/out/ammonite-replace-nautilus_*_all.deb and
+#   newest packaging/out/ammonite-purge-nautilus_*_all.deb
 # Builds the repo in a temporary git worktree (../ammonite-gh-pages) and commits.
 # Pass --push to also push gh-pages to origin.
 set -euo pipefail
@@ -16,7 +17,8 @@ SUITE=stable
 
 if [ $# -gt 0 ]; then DEBS=("$@"); else
   DEBS=("$(ls -t "$REPO"/packaging/out/ammonite-shell_*_amd64.deb | head -1)"
-        "$(ls -t "$REPO"/packaging/out/ammonite-replace-nautilus_*_all.deb | head -1)")
+        "$(ls -t "$REPO"/packaging/out/ammonite-replace-nautilus_*_all.deb | head -1)"
+        "$(ls -t "$REPO"/packaging/out/ammonite-purge-nautilus_*_all.deb | head -1)")
 fi
 
 # Create the signing key if missing (no passphrase, kept only in this user's keyring).
@@ -74,7 +76,7 @@ files.sort()
 out = ["Origin: Ammonite", "Label: Ammonite", f"Suite: {suite}", f"Codename: {suite}",
        "Architectures: amd64", "Components: main",
        f"Date: {datetime.now(timezone.utc).strftime('%a, %d %b %Y %H:%M:%S UTC')}",
-       "Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus)"]
+       "Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus)"]
 for algo, h in (("MD5Sum", "md5"), ("SHA256", "sha256")):
     out.append(f"{algo}:")
     for f in files:
@@ -120,6 +122,13 @@ but <code>/usr/bin/nautilus</code>, the Files launcher, the folder handler and t
 Removing it restores stock Nautilus.</p>
 <pre>sudo apt install ammonite-replace-nautilus
 sudo apt remove ammonite-replace-nautilus   # back to stock Nautilus</pre>
+<p><code>ammonite-purge-nautilus</code> fully replaces stock Nautilus through APT: it removes the
+<code>nautilus</code> package (<code>Conflicts</code>/<code>Replaces</code>) and <code>Provides: nautilus</code>, so
+<code>ubuntu-desktop-minimal</code> and <code>xdg-desktop-portal-gnome</code> stay installed. The same launcher,
+folder handler and D-Bus services start Ammonite. The two addons conflict with each other.
+To go back, reinstall <code>nautilus</code> (APT removes this package).</p>
+<pre>sudo apt install ammonite-purge-nautilus
+sudo apt install nautilus                  # back to stock Nautilus</pre>
 <h2>Packages</h2>
 <ul>
 $(for d in pool/main/a/*/*.deb; do echo "<li><a href=\"$d\">$(basename "$d")</a></li>"; done)
