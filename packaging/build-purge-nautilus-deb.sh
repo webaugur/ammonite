@@ -36,8 +36,8 @@ OWNED=(
 
 cd "$REPO"
 for p in "${OWNED[@]}"; do
-  owner="$(dpkg -S "$p" 2>/dev/null | cut -d: -f1 || true)"
-  [ "$owner" = nautilus ] || { echo "ERROR: $p is not owned by nautilus (owner: '$owner')" >&2; exit 1; }
+  owner="$(dpkg -S "$p" 2>/dev/null | grep -v "^diversion " | cut -d: -f1 || true)"
+  printf "%s\n" "$owner" | tr "," "\n" | tr -d " " | grep -qx nautilus || { echo "ERROR: $p is not owned by nautilus (owner: '$owner')" >&2; exit 1; }
 done
 
 rm -rf "$ROOT"
