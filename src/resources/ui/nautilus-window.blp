@@ -110,7 +110,20 @@ template $NautilusWindow: Adw.ApplicationWindow {
   ]
 
   $NautilusShortcutManager {
-    child: Adw.ToastOverlay toast_overlay {
+    child: Adw.ToolbarView window_toolbar_view {
+      top-bar-style: flat;
+      bottom-bar-style: raised;
+
+      /* Ammonite: classic menu bar on top, status bar at the bottom. */
+      [top]
+      PopoverMenuBar menubar {}
+
+      [bottom]
+      $NautilusStatusBar status_bar {
+        window-slot: bind template.active-slot;
+      }
+
+      content: Adw.ToastOverlay toast_overlay {
       child: Adw.OverlaySplitView split_view {
         enable-show-gesture: false;
         enable-hide-gesture: false;
@@ -196,6 +209,7 @@ template $NautilusWindow: Adw.ApplicationWindow {
           }
         };
       };
+    };
     };
   }
 

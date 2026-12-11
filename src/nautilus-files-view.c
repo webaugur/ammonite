@@ -3390,6 +3390,14 @@ nautilus_files_view_display_selection_info (NautilusFilesView *view)
         return;
     }
 
+    /* Ammonite: the window status bar already shows the selection summary;
+     * do not duplicate it in the floating bar while the status bar is shown. */
+    if (g_settings_get_boolean (nautilus_preferences, NAUTILUS_PREFERENCES_SHOW_STATUSBAR))
+    {
+        set_floating_bar_status (view, NULL, NULL);
+        return;
+    }
+
     selection = nautilus_files_view_get_selection (view);
 
     folder_item_count_known = TRUE;

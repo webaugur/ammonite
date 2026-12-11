@@ -55,6 +55,7 @@
 #include "nautilus-file-undo-operations.h"
 #include "nautilus-file-utilities.h"
 #include "nautilus-global-preferences.h"
+#include "nautilus-menubar.h"
 #include "nautilus-metadata.h"
 #include "nautilus-network-address-bar.h"
 #include "nautilus-mime-actions.h"
@@ -63,6 +64,7 @@
 #include "nautilus-scheme.h"
 #include "nautilus-shortcut-manager.h"
 #include "nautilus-sidebar.h"
+#include "nautilus-status-bar.h"
 #include "nautilus-signaller.h"
 #include "nautilus-toolbar.h"
 #include "nautilus-trash-monitor.h"
@@ -101,6 +103,10 @@ struct _NautilusWindow
     NautilusWindowSlot *active_slot; /* weak reference */
 
     GtkWidget *split_view;
+
+    /* Ammonite chrome */
+    GtkWidget *menubar;
+    GtkWidget *status_bar;
 
     /* Side Pane */
     NautilusSidebar *places_sidebar;
@@ -1588,7 +1594,26 @@ nautilus_window_init (NautilusWindow *window)
     g_type_ensure (NAUTILUS_TYPE_PLACES_SIDEBAR);
     g_type_ensure (NAUTILUS_TYPE_PROGRESS_INDICATOR);
     g_type_ensure (NAUTILUS_TYPE_SHORTCUT_MANAGER);
+    g_type_ensure (NAUTILUS_TYPE_STATUS_BAR);
     gtk_widget_init_template (GTK_WIDGET (window));
+
+    /* Ammonite: classic menu bar and status bar, toggled via GSettings. */
+    {
+        g_autoptr (GMenuModel) menubar_model = nautilus_menubar_model_new ();
+
+        gtk_popover_menu_bar_set_menu_model (GTK_POPOVER_MENU_BAR (window->menubar), menubar_model);
+        g_settings_bind (nautilus_preferences, NAUTILUS_PREFERENCES_SHOW_MENUBAR,
+                         window->menubar, "visible", G_SETTINGS_BIND_GET);
+        g_settings_bind (nautilus_preferences, NAUTILUS_PREFERENCES_SHOW_STATUSBAR,
+                         window->status_bar, "visible", G_SETTINGS_BIND_GET);
+        g_autoptr (GAction) show_menubar = G_ACTION (g_settings_create_action (nautilus_preferences,
+                                                                               NAUTILUS_PREFERENCES_SHOW_MENUBAR));
+        g_autoptr (GAction) show_statusbar = G_ACTION (g_settings_create_action (nautilus_preferences,
+                                                                                 NAUTILUS_PREFERENCES_SHOW_STATUSBAR));
+
+        g_action_map_add_action (G_ACTION_MAP (window), show_menubar);
+        g_action_map_add_action (G_ACTION_MAP (window), show_statusbar);
+    }
 
     g_signal_connect (window, "notify::maximized",
                       G_CALLBACK (on_is_maximized_changed), NULL);
@@ -1709,6 +1734,8 @@ nautilus_window_class_init (NautilusWindowClass *class)
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, undo_redo_section);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, toolbar);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, split_view);
+    gtk_widget_class_bind_template_child (wclass, NautilusWindow, menubar);
+    gtk_widget_class_bind_template_child (wclass, NautilusWindow, status_bar);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, places_sidebar);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, toast_overlay);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, tab_view);

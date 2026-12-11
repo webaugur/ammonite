@@ -30,6 +30,10 @@ G_BEGIN_DECLS
 /* Display  */
 #define NAUTILUS_PREFERENCES_SHOW_HIDDEN_FILES			"show-hidden"
 
+/* Ammonite window chrome */
+#define NAUTILUS_PREFERENCES_SHOW_MENUBAR			"show-menubar"
+#define NAUTILUS_PREFERENCES_SHOW_STATUSBAR			"show-statusbar"
+
 /* Mouse */
 #define NAUTILUS_PREFERENCES_MOUSE_USE_EXTRA_BUTTONS		"mouse-use-extra-buttons"
 #define NAUTILUS_PREFERENCES_MOUSE_FORWARD_BUTTON		"mouse-forward-button"

@@ -163,6 +163,16 @@
       <summary>Default folder viewer</summary>
       <description>When a folder is visited this viewer is used. Possible values are “list-view”, and “icon-view”.</description>
     </key>
+    <key type="b" name="show-menubar">
+      <default>true</default>
+      <summary>Whether to show the menu bar</summary>
+      <description>If true, windows show the classic File/Edit/View/Go/Places/Help menu bar below the title bar.</description>
+    </key>
+    <key type="b" name="show-statusbar">
+      <default>true</default>
+      <summary>Whether to show the status bar</summary>
+      <description>If true, windows show a status bar with the parent-folder popup, item count and free disk space.</description>
+    </key>
     <key type="b" name="show-hidden-files">
       <default>false</default>
       <summary>Whether to show hidden files</summary>
