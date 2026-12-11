@@ -3,7 +3,7 @@ Name=Ammonite
 Comment=Spatial file manager (GNOME 2 style)
 # Translators: Search terms to find this application. Do NOT translate or localize the semicolons! The list MUST also end with a semicolon!
 Keywords=folder;manager;explore;disk;filesystem;spatial;nautilus;
-Exec=ammonite --new-window %U
+Exec=ammonite-shell --new-window %U
 # Translators: Do NOT translate or transliterate this text (this is an icon file name)!
 Icon=@icon@
 Terminal=false
@@ -16,4 +16,4 @@ Actions=new-window;
 
 [Desktop Action new-window]
 Name=New Window
-Exec=ammonite --new-window
+Exec=ammonite-shell --new-window

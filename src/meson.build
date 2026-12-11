@@ -323,7 +323,7 @@ libnautilus_dep = declare_dependency(
 )
 
 nautilus = executable(
-  'ammonite',
+  'ammonite-shell',
   'nautilus-main.c',
   dependencies: libnautilus_dep,
   install: true

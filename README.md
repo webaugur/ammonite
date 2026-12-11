@@ -10,6 +10,27 @@ with stock Nautilus.
 
 ---
 
+## Install from the APT repository (Ubuntu, amd64)
+
+The `ammonite-shell` package installs `/usr/bin/ammonite-shell` side by side with stock Nautilus
+(no shared file paths, no `Replaces`/`Conflicts`):
+
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://webaugur.github.io/ammonite/ammonite-archive-keyring.gpg | sudo tee /etc/apt/keyrings/ammonite-archive-keyring.gpg >/dev/null
+echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/ammonite-archive-keyring.gpg] https://webaugur.github.io/ammonite stable main" | sudo tee /etc/apt/sources.list.d/ammonite.list
+sudo apt update
+sudo apt install ammonite-shell
+```
+
+Then run `ammonite-shell`, or start **Ammonite** from the app grid. ZFS dataset information in
+Properties is optional and uses `zfsutils-linux` (Recommends).
+
+Build the package with `packaging/build-deb.sh` (output in `packaging/out/`) and publish it to the
+`gh-pages` branch with `packaging/publish-apt.sh --push`.
+
+---
+
 ## Upstream Nautilus README
 
 # nautilus

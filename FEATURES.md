@@ -186,10 +186,10 @@ Emblems page with a switch for each emblem and **Clear All Emblems**.
 
 <img src="docs/screenshots/ammonite-app-icon.png" alt="Ammonite app icon" width="96">
 
-- Own application ID **`com.webaugur.Ammonite`**, binary **`ammonite`**, and own GSettings
+- Own application ID **`com.webaugur.Ammonite`**, binary **`ammonite-shell`**, and own GSettings
   schemas `com.webaugur.ammonite.*`, so Ammonite never shares settings or D-Bus identity with
   stock Nautilus.
-- Installs under **`~/.local/opt/ammonite`** (with `~/.local/bin/ammonite` symlinked) and does
+- Installs under **`~/.local/opt/ammonite`** (binary `bin/ammonite-shell`, with `~/.local/bin/ammonite-shell` and the legacy `~/.local/bin/ammonite` symlinked to it) and does
   not touch `/usr/bin/nautilus`.
 - Does not install the `org.freedesktop.FileManager1` service or the GNOME Shell search
   provider, so stock Nautilus keeps those roles. Ammonite only claims `FileManager1` if

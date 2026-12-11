@@ -15,3 +15,7 @@ build/
 # Ignore captures
 /*.syscap
 /heaptrack.nautilus.*
+
+# Ammonite packaging outputs
+/_build-pkg
+/packaging/out
