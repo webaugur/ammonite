@@ -55,6 +55,7 @@ gzip -9nc "dists/$SUITE/main/binary-amd64/Packages" > "dists/$SUITE/main/binary-
 
 python3 - "$SUITE" <<'PY'
 import hashlib, os, sys
+from datetime import datetime, timezone
 suite = sys.argv[1]
 base = f"dists/{suite}"
 files = []
@@ -66,6 +67,7 @@ for root, _, names in os.walk(base):
 files.sort()
 out = ["Origin: Ammonite", "Label: Ammonite", f"Suite: {suite}", f"Codename: {suite}",
        "Architectures: amd64", "Components: main",
+       f"Date: {datetime.now(timezone.utc).strftime('%a, %d %b %Y %H:%M:%S UTC')}",
        "Description: Ammonite APT repository (ammonite-shell)"]
 for algo, h in (("MD5Sum", "md5"), ("SHA256", "sha256")):
     out.append(f"{algo}:")
