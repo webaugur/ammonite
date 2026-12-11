@@ -97,4 +97,11 @@ void nautilus_window_set_proxied_action_group (NautilusWindow *window,
                                                const char     *prefix,
                                                GActionGroup   *group);
 
+/* Ammonite spatial mode */
+gboolean nautilus_window_is_spatial               (NautilusWindow *window);
+void     nautilus_window_set_browser_mode         (NautilusWindow *window,
+                                                   gboolean        browser_mode);
+void     nautilus_window_spatial_apply_saved_size (NautilusWindow *window,
+                                                   GFile          *location);
+
 G_END_DECLS

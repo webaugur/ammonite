@@ -1728,7 +1728,8 @@ activate_files_internal (ActivateParameters *parameters)
 
             location_with_permissions = g_file_new_for_uri (uri);
 
-            if (parameters->flags & (NAUTILUS_OPEN_FLAG_NEW_WINDOW | NAUTILUS_OPEN_FLAG_NEW_TAB))
+            if (parameters->flags & (NAUTILUS_OPEN_FLAG_NEW_WINDOW | NAUTILUS_OPEN_FLAG_NEW_TAB |
+                                     NAUTILUS_OPEN_FLAG_CLOSE_PARENT))
             {
                 nautilus_application_open_location_full (NAUTILUS_APPLICATION (g_application_get_default ()),
                                                          location_with_permissions, parameters->flags,

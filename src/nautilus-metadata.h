@@ -46,4 +46,10 @@
 #define NAUTILUS_METADATA_KEY_CUSTOM_BACKGROUND_COLOR	"ammonite-background-color"
 #define NAUTILUS_METADATA_KEY_CUSTOM_BACKGROUND_IMAGE	"ammonite-background-image"
 
+/* Ammonite: spatial window state (stored on the folder itself) */
+#define NAUTILUS_METADATA_KEY_SPATIAL_WINDOW_GEOMETRY	"ammonite-spatial-window-geometry"
+#define NAUTILUS_METADATA_KEY_SPATIAL_VIEW_MODE		"ammonite-spatial-view-mode"
+#define NAUTILUS_METADATA_KEY_SPATIAL_ZOOM_LEVEL	"ammonite-spatial-zoom-level"
+#define NAUTILUS_METADATA_KEY_SPATIAL_SCROLL_Y		"ammonite-spatial-scroll-y"
+
 guint nautilus_metadata_get_id (const char *metadata);

@@ -114,6 +114,17 @@ template $NautilusWindow: Adw.ApplicationWindow {
       top-bar-style: flat;
       bottom-bar-style: raised;
 
+      /* Ammonite: plain title bar for spatial windows (folder name and
+       * window controls only), then the classic menu bar. */
+      [top]
+      Adw.HeaderBar spatial_header_bar {
+        visible: false;
+
+        title-widget: Adw.WindowTitle {
+          title: bind template.title;
+        };
+      }
+
       /* Ammonite: classic menu bar on top, status bar at the bottom. */
       [top]
       PopoverMenuBar menubar {}

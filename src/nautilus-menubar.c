@@ -152,6 +152,12 @@ build_view_menu (void)
     append_item (section, _("Show _Menu Bar"), "win.show-menubar");
     append_item (section, _("Show _Status Bar"), "win.show-statusbar");
     g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
+    g_clear_object (&section);
+
+    section = g_menu_new ();
+    append_item (section, _("S_patial Mode"), "win.spatial-mode");
+    append_item (section, _("Open in _Browser Window"), "win.open-browser-window");
+    g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
 
     return menu;
 }

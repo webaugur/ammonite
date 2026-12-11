@@ -307,6 +307,23 @@ nautilus_application_open_location_full (NautilusApplication *self,
         g_debug ("Application opening location: %s", uri);
     }
 
+    /* Ammonite spatial mode: one window per folder. Tabs and new windows
+     * become "raise the folder's window, or open one"; middle-click and
+     * Shift+open also close the window the folder was opened from. */
+    gboolean spatial = g_settings_get_boolean (nautilus_preferences, NAUTILUS_PREFERENCES_SPATIAL_MODE) &&
+                       (active_window == NULL || nautilus_window_is_spatial (active_window));
+    gboolean close_parent = FALSE;
+    gboolean created = FALSE;
+
+    if (spatial)
+    {
+        close_parent = (flags & (NAUTILUS_OPEN_FLAG_CLOSE_PARENT | NAUTILUS_OPEN_FLAG_NEW_TAB)) != 0;
+        flags &= ~(NAUTILUS_OPEN_FLAG_NEW_WINDOW | NAUTILUS_OPEN_FLAG_NEW_TAB |
+                   NAUTILUS_OPEN_FLAG_DONT_MAKE_ACTIVE);
+        flags |= NAUTILUS_OPEN_FLAG_REUSE_EXISTING;
+    }
+    flags &= ~NAUTILUS_OPEN_FLAG_CLOSE_PARENT;
+
     /* Only either flag can be set */
     g_warn_if_fail ((flags & NAUTILUS_OPEN_FLAG_NEW_WINDOW) == 0 ||
                     (flags & NAUTILUS_OPEN_FLAG_NEW_TAB) == 0);
@@ -332,14 +349,25 @@ nautilus_application_open_location_full (NautilusApplication *self,
 
         target_window = nautilus_application_create_window (self, startup_id);
         gtk_window_set_display (GTK_WINDOW (target_window), display);
+        created = TRUE;
     }
 
     g_assert (target_window != NULL);
+
+    if (spatial && created)
+    {
+        nautilus_window_spatial_apply_saved_size (target_window, location);
+    }
 
     /* Application is the one that manages windows, so this flag shouldn't use
      * it anymore by any client */
     flags &= ~NAUTILUS_OPEN_FLAG_NEW_WINDOW;
     nautilus_window_open_location_full (target_window, location, flags, selection);
+
+    if (close_parent && active_window != NULL && active_window != target_window)
+    {
+        gtk_window_close (GTK_WINDOW (active_window));
+    }
 
     return target_window;
 }

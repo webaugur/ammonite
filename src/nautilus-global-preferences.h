@@ -31,6 +31,7 @@ G_BEGIN_DECLS
 #define NAUTILUS_PREFERENCES_SHOW_HIDDEN_FILES			"show-hidden"
 
 /* Ammonite window chrome */
+#define NAUTILUS_PREFERENCES_SPATIAL_MODE			"spatial-mode"
 #define NAUTILUS_PREFERENCES_SHOW_MENUBAR			"show-menubar"
 #define NAUTILUS_PREFERENCES_SHOW_STATUSBAR			"show-statusbar"
 

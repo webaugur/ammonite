@@ -173,6 +173,11 @@
       <summary>Whether to show the status bar</summary>
       <description>If true, windows show a status bar with the parent-folder popup, item count and free disk space.</description>
     </key>
+    <key type="b" name="spatial-mode">
+      <default>true</default>
+      <summary>Open each folder in its own window</summary>
+      <description>If true, Ammonite works in classic spatial mode: every folder opens in its own window, an already open folder window is raised instead of duplicated, and each folder remembers its window size, view and scroll position.</description>
+    </key>
     <key type="b" name="show-hidden-files">
       <default>false</default>
       <summary>Whether to show hidden files</summary>

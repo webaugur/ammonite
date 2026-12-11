@@ -1432,6 +1432,21 @@ nautilus_window_slot_open_location_full (NautilusWindowSlot *self,
                                          NautilusFileList   *new_selection)
 {
     GFile *old_location = nautilus_window_slot_get_location (self);
+    GtkRoot *root = gtk_widget_get_root (GTK_WIDGET (self));
+
+    /* Ammonite spatial mode: a folder window never navigates away; the new
+     * location is raised if already open, or gets a window of its own. */
+    if (old_location != NULL && !g_file_equal (old_location, location) &&
+        self->mode == NAUTILUS_MODE_BROWSE &&
+        NAUTILUS_IS_WINDOW (root) && nautilus_window_is_spatial (NAUTILUS_WINDOW (root)) &&
+        !g_file_has_uri_scheme (location, SCHEME_SEARCH) &&
+        !g_file_has_uri_scheme (old_location, SCHEME_SEARCH))
+    {
+        nautilus_application_open_location_full (NAUTILUS_APPLICATION (g_application_get_default ()),
+                                                 location, NAUTILUS_OPEN_FLAG_REUSE_EXISTING,
+                                                 new_selection, NULL);
+        return;
+    }
 
     nautilus_window_slot_set_search_global (self, FALSE);
 

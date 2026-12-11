@@ -280,6 +280,13 @@ on_item_click_pressed (GtkGestureClick *gesture,
         {
             nautilus_list_base_activate_selection (self, FALSE);
         }
+        else if ((modifiers & (GDK_CONTROL_MASK | GDK_SHIFT_MASK)) == GDK_SHIFT_MASK)
+        {
+            /* Ammonite: Shift+double-click opens the item and, in spatial
+             * mode, closes the window it was opened from. */
+            nautilus_list_base_set_cursor (self, nautilus_view_cell_get_position (cell), TRUE, FALSE);
+            g_signal_emit (self, signals[ACTIVATE_SELECTION], 0, NAUTILUS_OPEN_FLAG_CLOSE_PARENT);
+        }
         gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_CLAIMED);
     }
     else if (button == GDK_BUTTON_MIDDLE && n_press == 1)

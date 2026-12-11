@@ -90,6 +90,8 @@ typedef enum
     NAUTILUS_OPEN_FLAG_NEW_TAB          = 1 << 2,
     NAUTILUS_OPEN_FLAG_DONT_MAKE_ACTIVE = 1 << 3,
     NAUTILUS_OPEN_FLAG_REUSE_EXISTING   = 1 << 4,
+    /* Ammonite: in spatial mode, close the window the folder was opened from */
+    NAUTILUS_OPEN_FLAG_CLOSE_PARENT     = 1 << 5,
 } NautilusOpenFlags;
 
 /* See com.webaugur.ammonite.SearchFilterTimeType schema */

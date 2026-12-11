@@ -72,6 +72,11 @@
 #include "nautilus-trash-monitor.h"
 #include "nautilus-ui-utilities.h"
 #include "nautilus-window-slot.h"
+#include "nautilus-files-view.h"
+#include "nautilus-list-base.h"
+#include "nautilus-list-base-private.h"
+#include "nautilus-metadata.h"
+#include "nautilus-view-info.h"
 
 static void nautilus_window_initialize_actions (NautilusWindow *window);
 static void nautilus_window_back_or_forward (NautilusWindow *window,
@@ -113,6 +118,20 @@ struct _NautilusWindow
     gboolean top_menubar_docked;
     GActionGroup *proxied_groups[2]; /* 0: slot, 1: view */
 
+    /* Ammonite spatial mode */
+    GtkWidget *spatial_header_bar;
+    GtkWidget *action_bar;
+    gboolean browser_mode;
+    GFile *spatial_location;        /* folder whose metadata this window owns */
+    guint spatial_save_id;
+    guint spatial_restore_id;
+    gboolean spatial_restore_pending;
+    gboolean spatial_view_mode_tried;
+    guint spatial_view_id;          /* 0 = none saved */
+    int spatial_zoom_level;         /* -1 = none saved */
+    double spatial_scroll_y;        /* < 0 = none saved */
+    GtkAdjustment *spatial_vadj;    /* weak */
+
     /* Side Pane */
     NautilusSidebar *places_sidebar;
     GVolume *selected_volume;     /* the selected volume in the sidebar popup callback */
@@ -136,6 +155,417 @@ struct _NautilusWindow
      * break reference-counting cycles during finalization. */
     GtkPadController *pad_controller;
 };
+
+
+/* ---- Ammonite: classic spatial mode ------------------------------------ */
+
+#define SPATIAL_SAVE_DELAY_MS 400
+#define SPATIAL_RESTORE_DELAY_MS 250
+#define SPATIAL_MIN_WIDTH 360
+#define SPATIAL_MIN_HEIGHT 260
+#define SPATIAL_MAX_WIDTH 3840
+#define SPATIAL_MAX_HEIGHT 2160
+#define SPATIAL_ATTR(key) "metadata::" key
+#define SPATIAL_ATTRIBUTES \
+    SPATIAL_ATTR (NAUTILUS_METADATA_KEY_SPATIAL_WINDOW_GEOMETRY) "," \
+    SPATIAL_ATTR (NAUTILUS_METADATA_KEY_SPATIAL_VIEW_MODE) "," \
+    SPATIAL_ATTR (NAUTILUS_METADATA_KEY_SPATIAL_ZOOM_LEVEL) "," \
+    SPATIAL_ATTR (NAUTILUS_METADATA_KEY_SPATIAL_SCROLL_Y)
+
+gboolean
+nautilus_window_is_spatial (NautilusWindow *window)
+{
+    g_return_val_if_fail (NAUTILUS_IS_WINDOW (window), FALSE);
+
+    return !window->browser_mode &&
+           g_settings_get_boolean (nautilus_preferences, NAUTILUS_PREFERENCES_SPATIAL_MODE);
+}
+
+/* Window state is kept in GVfs metadata, which is only reliable (and only
+ * cheap enough to touch synchronously) for local folders. */
+static gboolean
+spatial_location_is_persistable (GFile *location)
+{
+    return location != NULL && g_file_is_native (location);
+}
+
+static GFileInfo *
+spatial_query_info (GFile *location)
+{
+    return g_file_query_info (location, SPATIAL_ATTRIBUTES, G_FILE_QUERY_INFO_NONE, NULL, NULL);
+}
+
+static NautilusListBase *
+spatial_get_list_base (NautilusWindow *window)
+{
+    NautilusFilesView *view = window->active_slot != NULL ?
+                              nautilus_window_slot_get_current_view (window->active_slot) : NULL;
+
+    return NAUTILUS_IS_FILES_VIEW (view) ? nautilus_files_view_get_private_list_base (view) : NULL;
+}
+
+static GtkAdjustment *
+spatial_get_vadjustment (NautilusListBase *list_base)
+{
+    GtkWidget *scrolled = list_base != NULL ? nautilus_list_base_get_scrolled_window (list_base) : NULL;
+
+    return GTK_IS_SCROLLED_WINDOW (scrolled) ?
+           gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (scrolled)) : NULL;
+}
+
+static void
+spatial_save_now (NautilusWindow *window)
+{
+    g_autoptr (GFileInfo) info = NULL;
+    g_autoptr (GError) error = NULL;
+    NautilusListBase *list_base;
+    int width = 0, height = 0;
+
+    g_clear_handle_id (&window->spatial_save_id, g_source_remove);
+
+    if (!nautilus_window_is_spatial (window) ||
+        !spatial_location_is_persistable (window->spatial_location))
+    {
+        return;
+    }
+
+    info = g_file_info_new ();
+
+    if (!gtk_window_is_maximized (GTK_WINDOW (window)) &&
+        !gtk_window_is_fullscreen (GTK_WINDOW (window)))
+    {
+        gtk_window_get_default_size (GTK_WINDOW (window), &width, &height);
+        if (width <= 0 || height <= 0)
+        {
+            width = gtk_widget_get_width (GTK_WIDGET (window));
+            height = gtk_widget_get_height (GTK_WIDGET (window));
+        }
+    }
+    if (width > 0 && height > 0)
+    {
+        g_autofree char *geometry = g_strdup_printf ("%dx%d", width, height);
+
+        g_file_info_set_attribute_string (info, SPATIAL_ATTR (NAUTILUS_METADATA_KEY_SPATIAL_WINDOW_GEOMETRY),
+                                          geometry);
+    }
+
+    /* Until the saved view state has been applied, the live view state is
+     * only a default and must not overwrite it. */
+    list_base = spatial_get_list_base (window);
+    if (!window->spatial_restore_pending && list_base != NULL)
+    {
+        NautilusFilesView *view = nautilus_window_slot_get_current_view (window->active_slot);
+        guint view_id = nautilus_files_view_get_view_id (view);
+        GtkAdjustment *vadj = spatial_get_vadjustment (list_base);
+        g_autofree char *zoom = g_strdup_printf ("%d", nautilus_list_base_get_zoom_level (list_base));
+
+        if (view_id == NAUTILUS_VIEW_GRID_ID || view_id == NAUTILUS_VIEW_LIST_ID)
+        {
+            g_file_info_set_attribute_string (info, SPATIAL_ATTR (NAUTILUS_METADATA_KEY_SPATIAL_VIEW_MODE),
+                                              view_id == NAUTILUS_VIEW_GRID_ID ? "icon" : "list");
+            g_file_info_set_attribute_string (info, SPATIAL_ATTR (NAUTILUS_METADATA_KEY_SPATIAL_ZOOM_LEVEL),
+                                              zoom);
+        }
+        if (vadj != NULL)
+        {
+            g_autofree char *scroll = g_strdup_printf ("%.0f", gtk_adjustment_get_value (vadj));
+
+            g_file_info_set_attribute_string (info, SPATIAL_ATTR (NAUTILUS_METADATA_KEY_SPATIAL_SCROLL_Y),
+                                              scroll);
+        }
+    }
+
+    if (g_file_info_has_namespace (info, "metadata") &&
+        !g_file_set_attributes_from_info (window->spatial_location, info,
+                                          G_FILE_QUERY_INFO_NONE, NULL, &error))
+    {
+        g_debug ("Ammonite: could not save spatial state: %s", error->message);
+    }
+}
+
+static gboolean
+spatial_save_timeout_cb (gpointer user_data)
+{
+    NautilusWindow *window = user_data;
+
+    window->spatial_save_id = 0;
+    spatial_save_now (window);
+
+    return G_SOURCE_REMOVE;
+}
+
+static void
+spatial_schedule_save (NautilusWindow *window)
+{
+    if (!nautilus_window_is_spatial (window) ||
+        !spatial_location_is_persistable (window->spatial_location))
+    {
+        return;
+    }
+
+    g_clear_handle_id (&window->spatial_save_id, g_source_remove);
+    window->spatial_save_id = g_timeout_add (SPATIAL_SAVE_DELAY_MS, spatial_save_timeout_cb, window);
+}
+
+void
+nautilus_window_spatial_apply_saved_size (NautilusWindow *window,
+                                          GFile          *location)
+{
+    g_autoptr (GFileInfo) info = NULL;
+    const char *geometry;
+    int width, height;
+
+    if (!nautilus_window_is_spatial (window) || !spatial_location_is_persistable (location))
+    {
+        return;
+    }
+
+    info = spatial_query_info (location);
+    geometry = info != NULL ?
+               g_file_info_get_attribute_string (info, SPATIAL_ATTR (NAUTILUS_METADATA_KEY_SPATIAL_WINDOW_GEOMETRY)) :
+               NULL;
+    if (geometry == NULL || sscanf (geometry, "%dx%d", &width, &height) != 2)
+    {
+        return;
+    }
+
+    gtk_window_unmaximize (GTK_WINDOW (window));
+    gtk_window_set_default_size (GTK_WINDOW (window),
+                                 CLAMP (width, SPATIAL_MIN_WIDTH, SPATIAL_MAX_WIDTH),
+                                 CLAMP (height, SPATIAL_MIN_HEIGHT, SPATIAL_MAX_HEIGHT));
+}
+
+static void
+spatial_location_changed (NautilusWindow *window)
+{
+    GFile *location = window->active_slot != NULL ?
+                      nautilus_window_slot_get_location (window->active_slot) : NULL;
+    g_autoptr (GFileInfo) info = NULL;
+    const char *value;
+
+    if (location != NULL && window->spatial_location != NULL &&
+        g_file_equal (location, window->spatial_location))
+    {
+        return;
+    }
+
+    if (window->spatial_location != NULL)
+    {
+        spatial_save_now (window);
+    }
+
+    g_set_object (&window->spatial_location, location);
+    g_clear_handle_id (&window->spatial_restore_id, g_source_remove);
+    window->spatial_restore_pending = FALSE;
+    window->spatial_view_mode_tried = FALSE;
+    window->spatial_view_id = 0;
+    window->spatial_zoom_level = -1;
+    window->spatial_scroll_y = -1;
+
+    if (!nautilus_window_is_spatial (window) || !spatial_location_is_persistable (location))
+    {
+        return;
+    }
+
+    info = spatial_query_info (location);
+    if (info == NULL)
+    {
+        return;
+    }
+
+    value = g_file_info_get_attribute_string (info, SPATIAL_ATTR (NAUTILUS_METADATA_KEY_SPATIAL_VIEW_MODE));
+    if (g_strcmp0 (value, "icon") == 0)
+    {
+        window->spatial_view_id = NAUTILUS_VIEW_GRID_ID;
+    }
+    else if (g_strcmp0 (value, "list") == 0)
+    {
+        window->spatial_view_id = NAUTILUS_VIEW_LIST_ID;
+    }
+
+    value = g_file_info_get_attribute_string (info, SPATIAL_ATTR (NAUTILUS_METADATA_KEY_SPATIAL_ZOOM_LEVEL));
+    if (value != NULL)
+    {
+        window->spatial_zoom_level = (int) g_ascii_strtoll (value, NULL, 10);
+    }
+
+    value = g_file_info_get_attribute_string (info, SPATIAL_ATTR (NAUTILUS_METADATA_KEY_SPATIAL_SCROLL_Y));
+    if (value != NULL)
+    {
+        window->spatial_scroll_y = MAX (0, g_ascii_strtod (value, NULL));
+    }
+
+    window->spatial_restore_pending = window->spatial_view_id != 0 ||
+                                      window->spatial_zoom_level >= 0 ||
+                                      window->spatial_scroll_y >= 0;
+}
+
+/* One-shot: applied a moment after the folder finished loading, so the
+ * scroll range reflects the folder's contents. */
+static gboolean
+spatial_restore_timeout_cb (gpointer user_data)
+{
+    NautilusWindow *window = user_data;
+    NautilusListBase *list_base = spatial_get_list_base (window);
+
+    window->spatial_restore_id = 0;
+    window->spatial_restore_pending = FALSE;
+
+    if (list_base == NULL)
+    {
+        return G_SOURCE_REMOVE;
+    }
+
+    if (window->spatial_zoom_level >= 0)
+    {
+        NautilusViewInfo info = nautilus_list_base_get_view_info (list_base);
+
+        if (window->spatial_zoom_level >= info.zoom_level_min &&
+            window->spatial_zoom_level <= info.zoom_level_max &&
+            window->spatial_zoom_level != nautilus_list_base_get_zoom_level (list_base))
+        {
+            nautilus_list_base_set_zoom_level (list_base, window->spatial_zoom_level);
+        }
+    }
+
+    if (window->spatial_scroll_y > 0)
+    {
+        GtkAdjustment *vadj = spatial_get_vadjustment (list_base);
+
+        if (vadj != NULL)
+        {
+            double max = gtk_adjustment_get_upper (vadj) - gtk_adjustment_get_page_size (vadj);
+
+            gtk_adjustment_set_value (vadj, CLAMP (window->spatial_scroll_y,
+                                                   gtk_adjustment_get_lower (vadj), MAX (0, max)));
+        }
+    }
+
+    return G_SOURCE_REMOVE;
+}
+
+static void
+spatial_track_vadjustment (NautilusWindow *window)
+{
+    GtkAdjustment *vadj = spatial_get_vadjustment (spatial_get_list_base (window));
+
+    if (vadj == window->spatial_vadj)
+    {
+        return;
+    }
+
+    g_set_weak_pointer (&window->spatial_vadj, vadj);
+    if (vadj != NULL)
+    {
+        g_signal_connect_object (vadj, "value-changed",
+                                 G_CALLBACK (spatial_schedule_save), window, G_CONNECT_SWAPPED);
+    }
+}
+
+static void
+spatial_on_slot_loading_changed (NautilusWindowSlot *slot,
+                                 GParamSpec         *pspec,
+                                 NautilusWindow     *window)
+{
+    NautilusFilesView *view;
+
+    if (slot != window->active_slot || nautilus_window_slot_get_loading (slot) ||
+        !nautilus_window_is_spatial (window))
+    {
+        return;
+    }
+
+    spatial_track_vadjustment (window);
+
+    if (!window->spatial_restore_pending)
+    {
+        return;
+    }
+
+    view = nautilus_window_slot_get_current_view (slot);
+    if (window->spatial_view_id != 0 && !window->spatial_view_mode_tried && NAUTILUS_IS_FILES_VIEW (view))
+    {
+        window->spatial_view_mode_tried = TRUE;
+        if (nautilus_files_view_get_view_id (view) != window->spatial_view_id)
+        {
+            gtk_widget_activate_action (GTK_WIDGET (window), "slot.files-view-mode",
+                                        "u", window->spatial_view_id);
+        }
+    }
+
+    g_clear_handle_id (&window->spatial_restore_id, g_source_remove);
+    window->spatial_restore_id = g_timeout_add (SPATIAL_RESTORE_DELAY_MS, spatial_restore_timeout_cb, window);
+}
+
+static gboolean
+spatial_on_close_request (NautilusWindow *window)
+{
+    spatial_save_now (window);
+
+    return FALSE;
+}
+
+static void
+update_spatial_chrome (NautilusWindow *window)
+{
+    gboolean spatial = nautilus_window_is_spatial (window);
+    GAction *new_tab = g_action_map_lookup_action (G_ACTION_MAP (window), "new-tab");
+
+    gtk_widget_set_visible (window->spatial_header_bar, spatial);
+    gtk_widget_set_visible (window->toolbar, !spatial);
+    gtk_widget_set_visible (GTK_WIDGET (window->tab_bar), !spatial);
+    gtk_widget_set_visible (window->action_bar, !spatial);
+    adw_overlay_split_view_set_show_sidebar (ADW_OVERLAY_SPLIT_VIEW (window->split_view),
+                                             !spatial &&
+                                             !adw_overlay_split_view_get_collapsed (ADW_OVERLAY_SPLIT_VIEW (window->split_view)));
+    if (G_IS_SIMPLE_ACTION (new_tab))
+    {
+        g_simple_action_set_enabled (G_SIMPLE_ACTION (new_tab), !spatial);
+    }
+}
+
+static void
+spatial_mode_changed (NautilusWindow *window)
+{
+    update_spatial_chrome (window);
+    g_clear_object (&window->spatial_location);
+    spatial_location_changed (window);
+}
+
+void
+nautilus_window_set_browser_mode (NautilusWindow *window,
+                                  gboolean        browser_mode)
+{
+    g_return_if_fail (NAUTILUS_IS_WINDOW (window));
+
+    if (window->browser_mode == browser_mode)
+    {
+        return;
+    }
+
+    if (browser_mode)
+    {
+        spatial_save_now (window);
+    }
+    window->browser_mode = browser_mode;
+    spatial_mode_changed (window);
+}
+
+static void
+action_open_browser_window (GSimpleAction *action,
+                            GVariant      *state,
+                            gpointer       user_data)
+{
+    NautilusWindow *window = NAUTILUS_WINDOW (user_data);
+    GFile *location = window->active_slot != NULL ?
+                      nautilus_window_slot_get_location (window->active_slot) : NULL;
+    g_autoptr (GFile) home = g_file_new_for_path (g_get_home_dir ());
+    NautilusWindow *browser;
+
+    browser = nautilus_application_create_window (NAUTILUS_APPLICATION (g_application_get_default ()), NULL);
+    nautilus_window_set_browser_mode (browser, TRUE);
+    nautilus_window_open_location_full (browser, location != NULL ? location : home, 0, NULL);
+}
 
 /* Ammonite: top panel menubar docking and slot/view action proxies */
 static const char * const proxied_prefixes[] = { "slot", "view" };
@@ -583,6 +1013,7 @@ static void
 on_location_changed (NautilusWindow *window)
 {
     nautilus_window_sync_location_widgets (window);
+    spatial_location_changed (window);
 }
 
 static void
@@ -692,6 +1123,8 @@ nautilus_window_create_and_init_slot (NautilusWindow *window)
                               G_CALLBACK (update_cursor), window);
     g_signal_connect (slot, "notify::location",
                       G_CALLBACK (on_slot_location_changed), window);
+    g_signal_connect_object (slot, "notify::loading",
+                             G_CALLBACK (spatial_on_slot_loading_changed), window, 0);
 
     AdwTabPage *current = get_current_page (window);
     AdwTabPage *page = adw_tab_view_add_page (window->tab_view, GTK_WIDGET (slot), current);
@@ -1377,6 +1810,7 @@ const GActionEntry win_entries[] =
     { .name = "go-to-tab", .parameter_type = "i", .state = "0", .change_state = action_go_to_tab },
     { .name = "restore-tab", .activate = action_restore_tab },
     { .name = "toggle-sidebar", .activate = action_toggle_sidebar },
+    { .name = "open-browser-window", .activate = action_open_browser_window },
 };
 
 static void
@@ -1515,6 +1949,7 @@ nautilus_window_constructed (GObject *self)
     /* Is required that the UI is constructed before initializing the actions, since
      * some actions trigger UI widgets to show/hide. */
     nautilus_window_initialize_actions (window);
+    update_spatial_chrome (window);
 }
 
 static void
@@ -1527,6 +1962,13 @@ nautilus_window_dispose (GObject *object)
 
     g_debug ("Destroying window");
 
+    /* Ammonite: flush spatial state even when the window goes away without
+     * a close request (e.g. app.quit). */
+    if (window->spatial_location != NULL)
+    {
+        spatial_save_now (window);
+    }
+
     /* close all slots safely */
     slots_copy = g_list_copy (window->slots);
     g_list_foreach (slots_copy, (GFunc) remove_slot_from_window, window);
@@ -1538,6 +1980,10 @@ nautilus_window_dispose (GObject *object)
     g_clear_weak_pointer (&window->active_slot);
 
     g_clear_handle_id (&window->top_menubar_watch_id, g_bus_unwatch_name);
+    g_clear_handle_id (&window->spatial_save_id, g_source_remove);
+    g_clear_handle_id (&window->spatial_restore_id, g_source_remove);
+    g_clear_weak_pointer (&window->spatial_vadj);
+    g_clear_object (&window->spatial_location);
     for (guint i = 0; i < G_N_ELEMENTS (window->proxied_groups); i++)
     {
         if (window->proxied_groups[i] != NULL)
@@ -1600,6 +2046,7 @@ nautilus_window_close (NautilusWindow *window)
 {
     g_return_if_fail (NAUTILUS_IS_WINDOW (window));
 
+    spatial_save_now (window);
     nautilus_window_save_geometry (window);
     set_active_slot (window, NULL);
 
@@ -1897,6 +2344,21 @@ nautilus_window_init (NautilusWindow *window)
         g_action_map_add_action (G_ACTION_MAP (window), show_statusbar);
     }
 
+    /* Ammonite: spatial mode (one window per folder, per-folder window state) */
+    {
+        g_autoptr (GAction) spatial_mode = G_ACTION (g_settings_create_action (nautilus_preferences,
+                                                                               NAUTILUS_PREFERENCES_SPATIAL_MODE));
+
+        g_action_map_add_action (G_ACTION_MAP (window), spatial_mode);
+        window->spatial_zoom_level = -1;
+        window->spatial_scroll_y = -1;
+        g_signal_connect_object (nautilus_preferences, "changed::" NAUTILUS_PREFERENCES_SPATIAL_MODE,
+                                 G_CALLBACK (spatial_mode_changed), window, G_CONNECT_SWAPPED);
+        g_signal_connect (window, "notify::default-width", G_CALLBACK (spatial_schedule_save), NULL);
+        g_signal_connect (window, "notify::default-height", G_CALLBACK (spatial_schedule_save), NULL);
+        g_signal_connect (window, "close-request", G_CALLBACK (spatial_on_close_request), NULL);
+    }
+
     g_signal_connect (window, "notify::maximized",
                       G_CALLBACK (on_is_maximized_changed), NULL);
 
@@ -2017,6 +2479,8 @@ nautilus_window_class_init (NautilusWindowClass *class)
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, toolbar);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, split_view);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, menubar);
+    gtk_widget_class_bind_template_child (wclass, NautilusWindow, spatial_header_bar);
+    gtk_widget_class_bind_template_child (wclass, NautilusWindow, action_bar);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, status_bar);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, places_sidebar);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, toast_overlay);
