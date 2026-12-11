@@ -1,3 +1,29 @@
+Package: ammonite-purge-nautilus
+Version: 0.3.2-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 60
+Depends: ammonite-shell (>= 0.3.2-1)
+Enhances: ammonite-shell
+Conflicts: nautilus, ammonite-replace-nautilus
+Replaces: nautilus
+Provides: nautilus (= 1:50.0)
+Filename: pool/main/a/ammonite-purge-nautilus/ammonite-purge-nautilus_0.3.2-1_all.deb
+Size: 13988
+MD5sum: 16c48e946187ae8d7f82ed1f0a599726
+SHA1: 34272144021a849dd1b25ea4fe612f3d7b2754c6
+SHA256: a91b23972bcdd2b5d55b7f6c354722270db805aece55f2c9c12b13626dac0d9c
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Replace stock Nautilus completely with Ammonite
+ Optional addon for ammonite-shell. Removes the stock nautilus package
+ (Conflicts/Replaces) and provides nautilus, so ubuntu-desktop-minimal stays
+ installed. /usr/bin/nautilus, the "Files" desktop entry (inode/directory
+ handler) and the org.freedesktop.FileManager1 and org.gnome.Nautilus D-Bus
+ service files start ammonite-shell. To go back to stock Nautilus, remove this
+ package and reinstall nautilus.
+
 Package: ammonite-replace-nautilus
 Version: 0.3.2-1
 Architecture: all

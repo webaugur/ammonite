@@ -28,8 +28,16 @@ but <code>/usr/bin/nautilus</code>, the Files launcher, the folder handler and t
 Removing it restores stock Nautilus.</p>
 <pre>sudo apt install ammonite-replace-nautilus
 sudo apt remove ammonite-replace-nautilus   # back to stock Nautilus</pre>
+<p><code>ammonite-purge-nautilus</code> fully replaces stock Nautilus through APT: it removes the
+<code>nautilus</code> package (<code>Conflicts</code>/<code>Replaces</code>) and <code>Provides: nautilus</code>, so
+<code>ubuntu-desktop-minimal</code> and <code>xdg-desktop-portal-gnome</code> stay installed. The same launcher,
+folder handler and D-Bus services start Ammonite. The two addons conflict with each other.
+To go back, reinstall <code>nautilus</code> (APT removes this package).</p>
+<pre>sudo apt install ammonite-purge-nautilus
+sudo apt install nautilus                  # back to stock Nautilus</pre>
 <h2>Packages</h2>
 <ul>
+<li><a href="pool/main/a/ammonite-purge-nautilus/ammonite-purge-nautilus_0.3.2-1_all.deb">ammonite-purge-nautilus_0.3.2-1_all.deb</a></li>
 <li><a href="pool/main/a/ammonite-replace-nautilus/ammonite-replace-nautilus_0.3.2-1_all.deb">ammonite-replace-nautilus_0.3.2-1_all.deb</a></li>
 <li><a href="pool/main/a/ammonite-shell/ammonite-shell_0.3.2-1_amd64.deb">ammonite-shell_0.3.2-1_amd64.deb</a></li>
 </ul>
