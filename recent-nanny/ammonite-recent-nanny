@@ -1,0 +1,481 @@
+#!/usr/bin/python3
+"""ammonite-recent-nanny - keep GTK's recently-used.xbel clean and trimmed.
+
+Drops Recent Files entries that make Open/Save dialogs slow or useless:
+  * non-file:// URIs (smb://, sftp://, dav://, burn://, ...)       [DROP_REMOTE]
+  * file:// URIs with a non-local host
+  * files under removable/network mount prefixes that are not
+    currently mounted (decided from /proc/mounts only; never stat()ed,
+    so a hung or absent mount can never stall the nanny)          [SKIP_STAT_PREFIXES]
+  * local files that no longer exist
+  * entries older than MAX_AGE_DAYS (by the newest of modified/visited/added)
+  * everything beyond the MAX_ENTRIES newest kept entries
+
+Kept entries are written newest-first, preserving each bookmark's original
+text. The file is rewritten only when the result differs, atomically (temp
+file in the same directory + os.replace), with mode 0600.
+
+Python 3 standard library only. Part of the ammonite-recent-nanny package.
+"""
+import argparse
+import datetime as dt
+import fcntl
+import io
+import os
+import re
+import sys
+import tempfile
+import time
+import urllib.parse
+import xml.etree.ElementTree as ET
+
+VERSION = "0.4.0-1"
+
+DEFAULTS = {
+    "MAX_ENTRIES": "100",
+    "MAX_AGE_DAYS": "30",
+    "DROP_REMOTE": "1",
+    "SKIP_STAT_PREFIXES": "/mnt:/media:/run/media:/net:/afs",
+    "DEBOUNCE_SECONDS": "10",
+}
+
+BOOKMARK_NS = "http://www.freedesktop.org/standards/desktop-bookmarks"
+MIME_NS = "http://www.freedesktop.org/standards/shared-mime-info"
+QUOTES = chr(34) + chr(39)
+
+SETTINGS = {}
+FILE_SIG = (None, None)
+
+
+def log(msg):
+    print("ammonite-recent-nanny: " + msg, file=sys.stderr)
+
+
+def xbel_path():
+    base = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
+    return os.path.join(base, "recently-used.xbel")
+
+
+def config_path():
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    return os.path.join(base, "ammonite", "recent-nanny.conf")
+
+
+def runtime_dir():
+    d = os.environ.get("XDG_RUNTIME_DIR")
+    if d and os.path.isdir(d):
+        return d
+    return tempfile.gettempdir()
+
+
+def load_settings():
+    s = dict(DEFAULTS)
+    cfg = config_path()
+    try:
+        with open(cfg, "r", encoding="utf-8") as f:
+            for n, line in enumerate(f, 1):
+                line = line.strip()
+                if not line or line[0] in "#;":
+                    continue
+                if "=" not in line:
+                    log("%s:%d: ignoring line without '='" % (cfg, n))
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip().upper()
+                v = v.strip().strip(QUOTES)
+                if k in s:
+                    s[k] = v
+                else:
+                    log("%s:%d: unknown key %r ignored" % (cfg, n, k))
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        log("cannot read %s: %s" % (cfg, e))
+    for k in s:
+        if os.environ.get(k):
+            s[k] = os.environ[k]
+
+    def as_int(k):
+        try:
+            v = int(s[k])
+            if v < 0:
+                raise ValueError
+            return v
+        except ValueError:
+            log("invalid %s=%r; using default %s" % (k, s[k], DEFAULTS[k]))
+            return int(DEFAULTS[k])
+
+    return {
+        "MAX_ENTRIES": as_int("MAX_ENTRIES"),
+        "MAX_AGE_DAYS": as_int("MAX_AGE_DAYS"),
+        "DROP_REMOTE": s["DROP_REMOTE"].strip().lower() not in ("0", "no", "false", "off"),
+        "SKIP_STAT_PREFIXES": [os.path.normpath(p) for p in s["SKIP_STAT_PREFIXES"].split(":") if p.strip()],
+        "DEBOUNCE_SECONDS": as_int("DEBOUNCE_SECONDS"),
+    }
+
+
+def parse_time(v):
+    if not v:
+        return None
+    try:
+        t = dt.datetime.fromisoformat(v.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=dt.timezone.utc)
+    return t.timestamp()
+
+
+def bookmark_time(b):
+    ts = [parse_time(b.get(a)) for a in ("modified", "visited", "added")]
+    ts = [t for t in ts if t is not None]
+    return max(ts) if ts else None
+
+
+def read_mounts():
+    mounts = set()
+    try:
+        with open("/proc/mounts", "r", encoding="utf-8", errors="surrogateescape") as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) >= 2:
+                    mp = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), parts[1])
+                    mounts.add(os.path.normpath(mp))
+    except OSError:
+        pass
+    return mounts
+
+
+def under(path, prefix):
+    prefix = prefix.rstrip("/") or "/"
+    return path == prefix or path.startswith(prefix + "/")
+
+
+def on_unmounted_prefix(path, prefixes, mounts):
+    """True if path lies under a skip prefix but no mount point at or below
+    that prefix covers it. Consults /proc/mounts only; never touches path."""
+    for p in prefixes:
+        if under(path, p):
+            for m in mounts:
+                if m != "/" and under(m, p) and under(path, m):
+                    return False
+            return True
+    return False
+
+
+def local_exists(path):
+    try:
+        os.stat(path)
+        return True
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError:
+        # Permission errors etc.: cannot prove it is gone, so keep it.
+        return True
+
+
+def split_blocks(data):
+    """Split xbel text into (header, [(tag_or_None, text)], footer), keeping
+    the original text of every top-level child. None if layout is unexpected."""
+    start = data.find("<xbel")
+    if start < 0:
+        return None
+    gt = data.find(">", start)
+    if gt < 0 or data[gt - 1] == "/":
+        return None
+    end = data.rfind("</xbel>")
+    if end < gt:
+        return None
+    header, body, footer = data[: gt + 1], data[gt + 1 : end], data[end:]
+    blocks = []
+    i, n = 0, len(body)
+    while i < n:
+        if body[i].isspace():
+            i += 1
+            continue
+        if body.startswith("<!--", i):
+            j = body.find("-->", i)
+            if j < 0:
+                return None
+            blocks.append((None, body[i : j + 3]))
+            i = j + 3
+            continue
+        m = re.match(r"<([A-Za-z_][\w:.-]*)", body[i:])
+        if not m:
+            return None
+        name = m.group(1)
+        depth, j = 0, i
+        while True:
+            lt = body.find("<", j)
+            if lt < 0:
+                return None
+            if body.startswith("<!--", lt):
+                k = body.find("-->", lt)
+                if k < 0:
+                    return None
+                j = k + 3
+                continue
+            k, q = lt + 1, None
+            while k < n:
+                c = body[k]
+                if q:
+                    if c == q:
+                        q = None
+                elif c in QUOTES:
+                    q = c
+                elif c == ">":
+                    break
+                k += 1
+            if k >= n:
+                return None
+            tag = body[lt : k + 1]
+            if tag.startswith("</"):
+                depth -= 1
+            elif not tag.endswith("/>") and not tag.startswith("<!") and not tag.startswith("<?"):
+                depth += 1
+            j = k + 1
+            if depth <= 0:
+                break
+        blocks.append((name, body[i:j]))
+        i = j
+    return header, blocks, footer
+
+
+def serialize_fallback(root):
+    ET.register_namespace("bookmark", BOOKMARK_NS)
+    ET.register_namespace("mime", MIME_NS)
+    buf = io.BytesIO()
+    ET.ElementTree(root).write(buf, encoding="UTF-8", xml_declaration=True)
+    return buf.getvalue().decode("utf-8") + "\n"
+
+
+def clean(path, verbose=False, dry_run=False):
+    global FILE_SIG
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+        stt = os.stat(path)
+    except FileNotFoundError:
+        return 0
+    except OSError as e:
+        log("cannot read %s: %s" % (path, e))
+        return 1
+    FILE_SIG = (stt.st_mtime_ns, stt.st_size)
+    if not raw.strip():
+        if verbose:
+            log("%s is empty; nothing to do" % path)
+        return 0
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError as e:
+        log("%s: not valid XML (%s); leaving it untouched" % (path, e))
+        return 1
+    if root.tag != "xbel":
+        log("%s: root element is <%s>, not <xbel>; leaving it untouched" % (path, root.tag))
+        return 1
+
+    children = list(root)
+    bookmarks = [c for c in children if c.tag == "bookmark"]
+    total = len(bookmarks)
+    if total == 0:
+        if verbose:
+            log("%s: no bookmarks; nothing to do" % path)
+        return 0
+
+    st = SETTINGS
+    now = time.time()
+    mounts = read_mounts()
+    max_age = st["MAX_AGE_DAYS"] * 86400 if st["MAX_AGE_DAYS"] > 0 else None
+
+    counts = {"missing": 0, "too_old": 0, "remote": 0, "unmounted": 0, "capped": 0}
+    kept = []
+    for idx, b in enumerate(bookmarks):
+        href = b.get("href", "")
+        try:
+            u = urllib.parse.urlsplit(href)
+            scheme, netloc = u.scheme.lower(), u.netloc
+        except ValueError:
+            # e.g. GVfs MTP URIs like mtp://[usb:001,004]/... (invalid bracketed host)
+            m = re.match(r"([A-Za-z][A-Za-z0-9+.-]*):", href)
+            scheme, netloc = (m.group(1).lower() if m else ""), ""
+            u = None
+        reason = None
+        if scheme != "file":
+            if st["DROP_REMOTE"]:
+                reason = "remote"
+        elif netloc and netloc.lower() != "localhost":
+            reason = "remote"
+        else:
+            fpath = urllib.parse.unquote(u.path) if u is not None else ""
+            if u is None:
+                reason = "remote"
+            if on_unmounted_prefix(os.path.normpath(fpath), st["SKIP_STAT_PREFIXES"], mounts):
+                reason = "unmounted"
+            elif not local_exists(fpath):
+                reason = "missing"
+        t = bookmark_time(b)
+        if reason is None and max_age is not None and t is not None and now - t > max_age:
+            reason = "too_old"
+        if reason:
+            counts[reason] += 1
+            if verbose:
+                log("drop [%s] %s" % (reason, href))
+        else:
+            kept.append((t if t is not None else 0.0, idx, b))
+
+    kept.sort(key=lambda x: (-x[0], x[1]))
+    if st["MAX_ENTRIES"] > 0 and len(kept) > st["MAX_ENTRIES"]:
+        for _, _, b in kept[st["MAX_ENTRIES"]:]:
+            counts["capped"] += 1
+            if verbose:
+                log("drop [capped] %s" % b.get("href", ""))
+        kept = kept[: st["MAX_ENTRIES"]]
+
+    order = [id(b) for _, _, b in kept]
+    kept_set = set(order)
+
+    text = raw.decode("utf-8", errors="surrogateescape")
+    parts = split_blocks(text)
+    new_text = None
+    if parts is not None:
+        header, blocks, footer = parts
+        bm_blocks = [blk for name, blk in blocks if name == "bookmark"]
+        if len(bm_blocks) == total:
+            by_id = dict(zip((id(b) for b in bookmarks), bm_blocks))
+            others = [blk for name, blk in blocks if name != "bookmark"]
+            out = [header, "\n"]
+            for bid in order:
+                out.append("  " + by_id[bid].strip() + "\n")
+            for blk in others:
+                out.append("  " + blk.strip() + "\n")
+            out.append(footer if footer.endswith("\n") else footer + "\n")
+            new_text = "".join(out)
+    if new_text is None:
+        for c in children:
+            if c.tag == "bookmark" and id(c) not in kept_set:
+                root.remove(c)
+        rank = dict((bid, i) for i, bid in enumerate(order))
+        bms = sorted((c for c in root if c.tag == "bookmark"), key=lambda c: rank[id(c)])
+        rest = [c for c in root if c.tag != "bookmark"]
+        for c in list(root):
+            root.remove(c)
+        root.extend(bms + rest)
+        new_text = serialize_fallback(root)
+
+    new_raw = new_text.encode("utf-8", errors="surrogateescape")
+    check = ET.fromstring(new_raw)
+    if len(check.findall("bookmark")) != len(kept):
+        log("internal error: rewritten file has unexpected entry count; leaving it untouched")
+        return 1
+
+    changed = new_raw != raw
+    summary = ("total %d -> kept %d; dropped missing %d, too-old %d, remote %d, "
+               "unmounted %d, capped %d" % (total, len(kept), counts["missing"], counts["too_old"],
+                                            counts["remote"], counts["unmounted"], counts["capped"]))
+    if dry_run:
+        print("ammonite-recent-nanny: dry-run %s: %s; %s" % (
+            path, summary, "would rewrite" if changed else "no change needed"))
+        return 0
+    if not changed:
+        if verbose:
+            log("%s: %s; unchanged, not rewriting" % (path, summary))
+        return 0
+
+    d = os.path.dirname(os.path.abspath(path))
+    fd, tmp = tempfile.mkstemp(prefix=".recently-used.xbel.nanny-", dir=d)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(new_raw)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o600)
+        cur = os.stat(path)
+        if (cur.st_mtime_ns, cur.st_size) != FILE_SIG:
+            os.unlink(tmp)
+            log("file changed while cleaning; leaving it for the next trigger")
+            return 0
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    log("%s: %s; rewritten" % (path, summary))
+    return 0
+
+
+def main(argv=None):
+    global SETTINGS
+    ap = argparse.ArgumentParser(
+        prog="ammonite-recent-nanny",
+        description="Clean and trim GTK's recently-used.xbel (Recent Files).")
+    ap.add_argument("-n", "--dry-run", action="store_true",
+                    help="report what would change; never write anything")
+    ap.add_argument("-v", "--verbose", action="store_true",
+                    help="list every dropped entry and why")
+    ap.add_argument("-f", "--force", action="store_true",
+                    help="ignore the debounce interval")
+    ap.add_argument("--file", metavar="PATH",
+                    help="xbel file to clean (default: XDG_DATA_HOME/recently-used.xbel, or ~/.local/share/recently-used.xbel)")
+    ap.add_argument("--version", action="version", version="%(prog)s " + VERSION)
+    a = ap.parse_args(argv)
+
+    path = a.file or xbel_path()
+    try:
+        stt = os.stat(path)
+    except FileNotFoundError:
+        if a.verbose:
+            log("%s does not exist; nothing to do" % path)
+        return 0
+    except OSError as e:
+        log("cannot stat %s: %s" % (path, e))
+        return 1
+    if stt.st_size == 0:
+        if a.verbose:
+            log("%s is empty; nothing to do" % path)
+        return 0
+
+    SETTINGS = load_settings()
+
+    if a.dry_run:
+        return clean(path, verbose=a.verbose, dry_run=True)
+
+    rd = runtime_dir()
+    uid = os.getuid()
+    lock_path = os.path.join(rd, "ammonite-recent-nanny-%d.lock" % uid)
+    stamp_path = os.path.join(rd, "ammonite-recent-nanny-%d.stamp" % uid)
+    lockf = None
+    try:
+        lockf = open(lock_path, "a+")
+        os.chmod(lock_path, 0o600)
+        fcntl.flock(lockf.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        if a.verbose:
+            log("another run holds the lock; skipping")
+        if lockf is not None:
+            lockf.close()
+        return 0
+
+    if not a.force and SETTINGS["DEBOUNCE_SECONDS"] > 0:
+        try:
+            age = time.time() - os.stat(stamp_path).st_mtime
+            if 0 <= age < SETTINGS["DEBOUNCE_SECONDS"]:
+                if a.verbose:
+                    log("last run %.1fs ago (< %ds debounce); skipping" % (age, SETTINGS["DEBOUNCE_SECONDS"]))
+                return 0
+        except OSError:
+            pass
+
+    rc = clean(path, verbose=a.verbose, dry_run=False)
+    try:
+        with open(stamp_path, "a"):
+            pass
+        os.utime(stamp_path, None)
+    except OSError:
+        pass
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

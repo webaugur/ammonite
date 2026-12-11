@@ -1,0 +1,15 @@
+# ammonite-recent-nanny configuration (optional). KEY=VALUE, one per line.
+# Environment variables with the same names override these values.
+#
+# Keep at most this many of the newest entries (0 = no cap).
+MAX_ENTRIES=100
+# Drop entries whose newest modified/visited/added time is older than this (0 = no age limit).
+MAX_AGE_DAYS=30
+# Drop non-file:// URIs (smb://, sftp://, dav://, burn://, ...).
+DROP_REMOTE=1
+# Colon-separated prefixes treated as removable/network mounts. Entries under
+# one of these are dropped, without stat(), unless a mount point at or below
+# the prefix currently covers them (per /proc/mounts).
+SKIP_STAT_PREFIXES=/mnt:/media:/run/media:/net:/afs
+# Skip runs that start less than this many seconds after the previous run.
+DEBOUNCE_SECONDS=10

@@ -1,0 +1,12 @@
+[Unit]
+Description=Clean Recent Files when recently-used.xbel changes
+# Safety net against retrigger storms; the nanny itself also only rewrites
+# the file when something changed and debounces runs closer than 10 s.
+
+[Path]
+PathChanged=%h/.local/share/recently-used.xbel
+TriggerLimitIntervalSec=30s
+TriggerLimitBurst=3
+
+[Install]
+WantedBy=default.target

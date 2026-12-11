@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Publish ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus and ammonite-desktop .deb(s) as a GPG-signed APT repo on the gh-pages branch.
+# Publish ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus, ammonite-desktop and ammonite-recent-nanny .deb(s) as a GPG-signed APT repo on the gh-pages branch.
 # Usage: packaging/publish-apt.sh [--push] [deb ...]
 #   default debs: newest packaging/out/ammonite-shell_*_amd64.deb and
 #   newest packaging/out/ammonite-replace-nautilus_*_all.deb and
 #   newest packaging/out/ammonite-purge-nautilus_*_all.deb and
-#   newest packaging/out/ammonite-desktop_*_all.deb
+#   newest packaging/out/ammonite-desktop_*_all.deb and
+#   newest packaging/out/ammonite-recent-nanny_*_all.deb
 # Builds the repo in a temporary git worktree (../ammonite-gh-pages) and commits.
 # Pass --push to also push gh-pages to origin.
 set -euo pipefail
@@ -20,7 +21,8 @@ if [ $# -gt 0 ]; then DEBS=("$@"); else
   DEBS=("$(ls -t "$REPO"/packaging/out/ammonite-shell_*_amd64.deb | head -1)"
         "$(ls -t "$REPO"/packaging/out/ammonite-replace-nautilus_*_all.deb | head -1)"
         "$(ls -t "$REPO"/packaging/out/ammonite-purge-nautilus_*_all.deb | head -1)"
-        "$(ls -t "$REPO"/packaging/out/ammonite-desktop_*_all.deb | head -1)")
+        "$(ls -t "$REPO"/packaging/out/ammonite-desktop_*_all.deb | head -1)"
+        "$(ls -t "$REPO"/packaging/out/ammonite-recent-nanny_*_all.deb | head -1)")
 fi
 
 # Create the signing key if missing (no passphrase, kept only in this user's keyring).
@@ -78,7 +80,7 @@ files.sort()
 out = ["Origin: Ammonite", "Label: Ammonite", f"Suite: {suite}", f"Codename: {suite}",
        "Architectures: amd64", "Components: main",
        f"Date: {datetime.now(timezone.utc).strftime('%a, %d %b %Y %H:%M:%S UTC')}",
-       "Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus, ammonite-desktop)"]
+       "Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus, ammonite-desktop, ammonite-recent-nanny)"]
 for algo, h in (("MD5Sum", "md5"), ("SHA256", "sha256")):
     out.append(f"{algo}:")
     for f in files:
@@ -140,6 +142,13 @@ installing, log out and back in, then switch:</p>
 gnome-extensions disable ding@rastersoft.com &amp;&amp; gnome-extensions enable ammonite-desktop@webaugur.com
 # back to DING:
 gnome-extensions disable ammonite-desktop@webaugur.com &amp;&amp; gnome-extensions enable ding@rastersoft.com</pre>
+<h2>Optional: keep Recent Files clean</h2>
+<p><code>ammonite-recent-nanny</code> keeps <code>~/.local/share/recently-used.xbel</code> (the Recent Files list used by
+GTK Open/Save dialogs) clean and trimmed: it drops entries for missing local files, files on removable or network
+mounts that are not mounted, non-<code>file://</code> URIs, entries older than 30 days, and all but the 100 newest.
+A systemd user timer (hourly) and path unit (when the list changes) run it; it rewrites the list only when
+something changed. Preview first with <code>ammonite-recent-nanny --dry-run --verbose</code>.</p>
+<pre>sudo apt install ammonite-recent-nanny</pre>
 <h2>Packages</h2>
 <ul>
 $(for d in pool/main/a/*/*.deb; do echo "<li><a href=\"$d\">$(basename "$d")</a></li>"; done)

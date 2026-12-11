@@ -78,6 +78,29 @@ gnome-extensions disable ammonite-desktop@webaugur.com && gnome-extensions enabl
 (the desktop runs as its own instance, `com.webaugur.Ammonite.Desktop`). Alt+F4 and Ctrl+W
 never close it.
 
+## Recent Files nanny (optional)
+
+`ammonite-recent-nanny` keeps `~/.local/share/recently-used.xbel`, the Recent Files list that
+GTK Open/Save dialogs read, clean and trimmed before you ever open a dialog. It drops entries for
+missing local files, files under `/mnt`, `/media`, `/run/media`, `/net` or `/afs` that are not on a
+currently mounted filesystem (decided from `/proc/mounts`, never by touching the path), non-`file://`
+URIs, entries older than 30 days, and all but the 100 newest. Kept entries are written newest-first,
+preserving their original text; the file is rewritten only when the result differs, atomically, mode 0600.
+
+```sh
+sudo apt update && sudo apt install ammonite-recent-nanny
+ammonite-recent-nanny --dry-run --verbose     # preview; never writes
+```
+
+It runs from the systemd user units `ammonite-recent-nanny.timer` (2 minutes after boot, then hourly)
+and `ammonite-recent-nanny.path` (when the list changes), enabled by preset symlinks in
+`/usr/lib/systemd/user/*.wants/`. It cannot loop: it never rewrites an unchanged file, skips runs less
+than 10 seconds after the previous one, holds a lock in `$XDG_RUNTIME_DIR`, and the path unit is rate
+limited (`TriggerLimitIntervalSec=30s`, `TriggerLimitBurst=3`). Optional settings
+(`MAX_ENTRIES`, `MAX_AGE_DAYS`, `DROP_REMOTE`, `SKIP_STAT_PREFIXES`, `DEBOUNCE_SECONDS`) go in
+`~/.config/ammonite/recent-nanny.conf`; see `/usr/share/doc/ammonite-recent-nanny/examples/`.
+Build it with `packaging/build-recent-nanny-deb.sh`; test with `recent-nanny/test-recent-nanny.sh`.
+
 # nautilus
 [![Pipeline status](https://gitlab.gnome.org/GNOME/nautilus/badges/main/pipeline.svg)](https://gitlab.gnome.org/GNOME/nautilus/commits/main)
 [![coverage report](https://gitlab.gnome.org/GNOME/nautilus/badges/main/coverage.svg)](https://gitlab.gnome.org/GNOME/nautilus/commits/main) 

@@ -1,0 +1,8 @@
+[Unit]
+Description=Ammonite Recent Files nanny (clean and trim recently-used.xbel)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ammonite-recent-nanny
+Nice=19
+IOSchedulingClass=idle
