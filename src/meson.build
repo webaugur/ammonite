@@ -83,6 +83,8 @@ libnautilus_sources = [
   'nautilus-error-reporting.h',
   'nautilus-fd-holder.c',
   'nautilus-fd-holder.h',
+  'nautilus-folder-background.c',
+  'nautilus-folder-background.h',
   'nautilus-file.c',
   'nautilus-file.h',
   'nautilus-file-changes-queue.c',

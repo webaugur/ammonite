@@ -105,6 +105,7 @@ build_edit_menu (void)
     g_clear_object (&section);
 
     section = g_menu_new ();
+    append_item (section, _("Folder Back_ground…"), "view.folder-background");
     append_item (section, _("_Rename…"), "view.rename");
     append_item (section, _("Mo_ve to Trash"), "view.move-to-trash");
     g_menu_append_section (menu, NULL, G_MENU_MODEL (section));

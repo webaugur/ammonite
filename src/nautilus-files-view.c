@@ -48,6 +48,7 @@
 #include "nautilus-enums.h"
 #include "nautilus-error-reporting.h"
 #include "nautilus-file-operations.h"
+#include "nautilus-folder-background.h"
 #include "nautilus-file-utilities.h"
 #include "nautilus-file.h"
 #include "nautilus-filename-utilities.h"
@@ -150,6 +151,8 @@ struct _NautilusFilesView
     NautilusWindowSlot *slot;
     NautilusDirectory *directory;
     NautilusFile *directory_as_file;
+    GtkCssProvider *background_provider;
+    char *background_css;
     GFile *location;
 
     NautilusViewModel *model;
@@ -2487,6 +2490,19 @@ action_properties (GSimpleAction *action,
 }
 
 static void
+action_folder_background (GSimpleAction *action,
+                          GVariant      *state,
+                          gpointer       user_data)
+{
+    NautilusFilesView *self = NAUTILUS_FILES_VIEW (user_data);
+
+    if (self->directory_as_file != NULL)
+    {
+        nautilus_folder_background_dialog_present (self->directory_as_file, GTK_WIDGET (self));
+    }
+}
+
+static void
 action_current_dir_properties (GSimpleAction *action,
                                GVariant      *state,
                                gpointer       user_data)
@@ -3310,6 +3326,8 @@ nautilus_files_view_dispose (GObject *object)
 
     nautilus_file_unref (self->directory_as_file);
     self->directory_as_file = NULL;
+    g_clear_object (&self->background_provider);
+    g_clear_pointer (&self->background_css, g_free);
 
     g_clear_object (&self->search_query);
     g_clear_object (&self->location_before_search);
@@ -6878,6 +6896,7 @@ const GActionEntry view_entries[] =
     { .name = "current-directory-console", .activate = action_current_dir_open_console },
     { .name = "properties", .activate = action_properties},
     { .name = "current-directory-properties", .activate = action_current_dir_properties},
+    { .name = "folder-background", .activate = action_folder_background},
     { .name = "run-in-terminal", .activate = action_run_in_terminal },
     { .name = "set-as-wallpaper", .activate = action_set_as_wallpaper },
     { .name = "mount-volume", .activate = action_mount_volume },
@@ -7650,6 +7669,16 @@ nautilus_files_view_update_actions_state (NautilusFilesView *self)
                                     !selection_contains_search &&
                                     !selection_contains_starred))));
     action = g_action_map_lookup_action (G_ACTION_MAP (view_action_group),
+                                         "folder-background");
+    g_simple_action_set_enabled (G_SIMPLE_ACTION (action),
+                                 mode == NAUTILUS_MODE_BROWSE &&
+                                 self->directory_as_file != NULL &&
+                                 !selection_contains_recent &&
+                                 !selection_contains_search &&
+                                 !selection_contains_starred &&
+                                 !nautilus_file_is_in_trash (self->directory_as_file) &&
+                                 !is_network_view);
+    action = g_action_map_lookup_action (G_ACTION_MAP (view_action_group),
                                          "current-directory-properties");
     g_simple_action_set_enabled (G_SIMPLE_ACTION (action),
                                  mode == NAUTILUS_MODE_BROWSE &&
@@ -8369,11 +8398,55 @@ nautilus_files_view_notify_selection_changed (NautilusFilesView *view)
     schedule_update_context_menus (view);
 }
 
+/* Ammonite: apply the folder's custom background (metadata) to this view only. */
+static void
+update_folder_background (NautilusFilesView *self)
+{
+    g_autofree char *css = NULL;
+
+    if (self->directory_as_file != NULL && !nautilus_file_is_in_search (self->directory_as_file))
+    {
+        css = nautilus_folder_background_build_css (self->directory_as_file);
+    }
+
+    if (g_strcmp0 (css, self->background_css) == 0)
+    {
+        return;
+    }
+
+    g_free (self->background_css);
+    self->background_css = g_steal_pointer (&css);
+
+    if (self->background_css == NULL)
+    {
+        gtk_widget_remove_css_class (GTK_WIDGET (self), "ammonite-custom-bg");
+        if (self->background_provider != NULL)
+        {
+            gtk_style_context_remove_provider (gtk_widget_get_style_context (GTK_WIDGET (self)),
+                                               GTK_STYLE_PROVIDER (self->background_provider));
+            g_clear_object (&self->background_provider);
+        }
+        return;
+    }
+
+    if (self->background_provider == NULL)
+    {
+        self->background_provider = gtk_css_provider_new ();
+        gtk_style_context_add_provider (gtk_widget_get_style_context (GTK_WIDGET (self)),
+                                        GTK_STYLE_PROVIDER (self->background_provider),
+                                        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    }
+    gtk_css_provider_load_from_string (self->background_provider, self->background_css);
+    gtk_widget_add_css_class (GTK_WIDGET (self), "ammonite-custom-bg");
+}
+
 static void
 view_directory_changed_callback (NautilusFile *file,
                                  gpointer      callback_data)
 {
     NautilusFilesView *view = NAUTILUS_FILES_VIEW (callback_data);
+
+    update_folder_background (view);
 
     schedule_changes (view);
 
@@ -8638,6 +8711,7 @@ metadata_for_directory_as_file_ready_callback (NautilusFile *file,
 
     self->metadata_for_directory_as_file_pending = FALSE;
 
+    update_folder_background (self);
     finish_loading_if_all_metadata_loaded (self);
 }
 

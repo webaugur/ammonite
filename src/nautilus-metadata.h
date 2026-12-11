@@ -42,4 +42,8 @@
 #define NAUTILUS_METADATA_KEY_CUSTOM_ICON_NAME                	"custom-icon-name"
 #define NAUTILUS_METADATA_KEY_EMBLEMS				"emblems"
 
+/* Ammonite: per-folder background (stored on the folder itself) */
+#define NAUTILUS_METADATA_KEY_CUSTOM_BACKGROUND_COLOR	"ammonite-background-color"
+#define NAUTILUS_METADATA_KEY_CUSTOM_BACKGROUND_IMAGE	"ammonite-background-image"
+
 guint nautilus_metadata_get_id (const char *metadata);
