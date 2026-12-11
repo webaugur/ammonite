@@ -6311,20 +6311,45 @@ action_compress (GSimpleAction *action,
     nautilus_files_view_compress_dialog_new (view);
 }
 
+/* The view/window may be closed while the portal request or the archive
+ * compression is still running, so callbacks hold a weak reference instead of
+ * a raw pointer.
+ */
+typedef GWeakRef AmmoniteWeakRef;
+
+static void
+ammonite_weak_ref_free (AmmoniteWeakRef *weak_ref)
+{
+    g_weak_ref_clear (weak_ref);
+    g_free (weak_ref);
+}
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (AmmoniteWeakRef, ammonite_weak_ref_free)
+
+static AmmoniteWeakRef *
+weak_ref_new (gpointer object)
+{
+    AmmoniteWeakRef *weak_ref = g_new0 (GWeakRef, 1);
+
+    g_weak_ref_init (weak_ref, object);
+    return weak_ref;
+}
+
 static void
 send_email_done (GObject      *source_object,
                  GAsyncResult *res,
                  gpointer      user_data)
 {
-    GtkWidget *parent = user_data;
+    g_autoptr (AmmoniteWeakRef) toplevel_ref = user_data;
+    g_autoptr (GtkWindow) toplevel = g_weak_ref_get (toplevel_ref);
     g_autoptr (GError) error = NULL;
 
     xdp_portal_compose_email_finish (XDP_PORTAL (source_object), res, &error);
-    if (error != NULL)
+    if (error != NULL && !g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
     {
         nautilus_show_ok_dialog (_("Error sending email."),
                                  error->message,
-                                 parent);
+                                 toplevel != NULL ? GTK_WIDGET (toplevel) : NULL);
     }
 }
 
@@ -6350,10 +6375,11 @@ real_send_email (GStrv              attachments,
     }
 
     toplevel = gtk_widget_get_ancestor (GTK_WIDGET (view), GTK_TYPE_WINDOW);
-    parent = xdp_parent_new_gtk (GTK_WINDOW (toplevel));
+    parent = toplevel != NULL ? xdp_parent_new_gtk (GTK_WINDOW (toplevel)) : NULL;
     xdp_portal_compose_email (portal, parent, addresses,
                               NULL, NULL, NULL, NULL, (const char * const *) attachments,
-                              XDP_EMAIL_FLAG_NONE, NULL, send_email_done, toplevel);
+                              XDP_EMAIL_FLAG_NONE, NULL, send_email_done,
+                              weak_ref_new (toplevel));
 }
 
 static void
@@ -6361,14 +6387,23 @@ email_archive_ready (GFile    *new_file,
                      gboolean  success,
                      gpointer  user_data)
 {
+    g_autoptr (AmmoniteWeakRef) view_ref = user_data;
+    g_autoptr (NautilusFilesView) view = g_weak_ref_get (view_ref);
     g_autoptr (GStrvBuilder) strv_builder = NULL;
     g_auto (GStrv) attachments = NULL;
-    NautilusFilesView *view = user_data;
 
-    if (success)
+    if (success && new_file != NULL && view != NULL &&
+        gtk_widget_get_root (GTK_WIDGET (view)) != NULL)
     {
+        g_autofree char *path = g_file_get_path (new_file);
+
+        if (path == NULL)
+        {
+            return;
+        }
+
         strv_builder = g_strv_builder_new ();
-        g_strv_builder_add (strv_builder, g_file_get_path (new_file));
+        g_strv_builder_add (strv_builder, path);
         attachments = g_strv_builder_end (strv_builder);
         real_send_email (attachments, view);
     }
@@ -6393,7 +6428,12 @@ action_send_email (GSimpleAction *action,
         if (nautilus_file_has_local_path (l->data))
         {
             g_autoptr (GFile) location = nautilus_file_get_activation_location (l->data);
-            g_strv_builder_add (strv_builder, g_file_get_path (location));
+            g_autofree char *path = g_file_get_path (location);
+
+            if (path != NULL)
+            {
+                g_strv_builder_add (strv_builder, path);
+            }
         }
         /* If there's a directory in the list, we can't attach a folder,
          * so to keep things simple let's archive the whole selection */
@@ -6412,13 +6452,20 @@ action_send_email (GSimpleAction *action,
         g_autoptr (GFile) archive_location = NULL;
 
         archive_directory_name = g_dir_make_tmp ("nautilus-sendto-XXXXXX", NULL);
+        if (archive_directory_name == NULL)
+        {
+            nautilus_show_ok_dialog (_("Error sending email."),
+                                     _("Could not create a temporary folder for the archive."),
+                                     GTK_WIDGET (nautilus_files_view_get_containing_window (view)));
+            return;
+        }
         archive_directory = g_file_new_for_path (archive_directory_name);
         archive_location = g_file_get_child (archive_directory, "archive.zip");
         nautilus_file_operations_compress (source_locations, archive_location,
                                            AUTOAR_FORMAT_ZIP, AUTOAR_FILTER_NONE,
                                            NULL,
                                            nautilus_files_view_get_containing_window (view),
-                                           NULL, email_archive_ready, view);
+                                           NULL, email_archive_ready, weak_ref_new (view));
     }
     else
     {

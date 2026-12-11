@@ -117,11 +117,19 @@ skeleton_handle_show_item_properties_cb (NautilusFreedesktopFileManager1 *object
 
     files = g_list_reverse (files);
 
-    GtkWindow *window = nautilus_properties_present_window (files, startup_id);
+    /* An empty URI list gives no files, and no window to keep the app alive for. */
+    if (files != NULL)
+    {
+        GtkWindow *window = nautilus_properties_present_window (files, startup_id);
 
-    g_application_hold (application);
-    g_signal_connect_swapped (window, "destroyed",
-                              G_CALLBACK (g_application_release), application);
+        if (window != NULL)
+        {
+            g_application_hold (application);
+            g_signal_connect_object (window, "destroy",
+                                     G_CALLBACK (g_application_release), application,
+                                     G_CONNECT_SWAPPED);
+        }
+    }
 
     nautilus_freedesktop_file_manager1_complete_show_item_properties (object, invocation);
     return TRUE;

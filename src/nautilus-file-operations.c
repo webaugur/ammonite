@@ -7928,7 +7928,8 @@ extract_job_on_scanned (AutoarExtractor *extractor,
                         gpointer         user_data)
 {
     g_autoptr (GFileInfo) fsinfo = NULL;
-    guint64 free_size;
+    guint64 free_size = 0;
+    gboolean check_free_size = FALSE;
 
     guint64 total_size = autoar_extractor_get_total_size (extractor);
     GFile *output_file = autoar_extractor_get_output_file (extractor);
@@ -7938,16 +7939,30 @@ extract_job_on_scanned (AutoarExtractor *extractor,
 
     fsinfo = g_file_query_filesystem_info (output_file,
                                            G_FILE_ATTRIBUTE_FILESYSTEM_FREE ","
-                                           G_FILE_ATTRIBUTE_FILESYSTEM_READONLY,
+                                           G_FILE_ATTRIBUTE_FILESYSTEM_READONLY ","
+                                           G_FILE_ATTRIBUTE_FILESYSTEM_TYPE,
                                            extract_job->common.cancellable,
                                            NULL);
-    free_size = g_file_info_get_attribute_uint64 (fsinfo,
-                                                  G_FILE_ATTRIBUTE_FILESYSTEM_FREE);
+
+    /* Like the copy path: if the filesystem info is unavailable or does not
+     * report free space, skip the check instead of treating it as 0 free bytes.
+     * ramfs reports a free size that is always 0.
+     */
+    if (fsinfo != NULL &&
+        g_file_info_has_attribute (fsinfo, G_FILE_ATTRIBUTE_FILESYSTEM_FREE) &&
+        g_strcmp0 (g_file_info_get_attribute_string (fsinfo,
+                                                     G_FILE_ATTRIBUTE_FILESYSTEM_TYPE),
+                   "ramfs") != 0)
+    {
+        free_size = g_file_info_get_attribute_uint64 (fsinfo,
+                                                      G_FILE_ATTRIBUTE_FILESYSTEM_FREE);
+        check_free_size = TRUE;
+    }
 
     /* FIXME: G_MAXUINT64 is the value used by autoar when the file size cannot
      * be determined. Ideally an API should be used instead.
      */
-    if (total_size != G_MAXUINT64 && total_size > free_size)
+    if (check_free_size && total_size != G_MAXUINT64 && total_size > free_size)
     {
         GFile *source_file = autoar_extractor_get_source_file (extractor);
         g_autofree gchar *basename = get_basename (source_file);

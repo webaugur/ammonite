@@ -55,30 +55,52 @@ nautilus_dbus_manager_dispose (GObject *object)
 }
 
 static void
-undo_redo_on_finished (gpointer user_data)
+undo_redo_on_finished (NautilusFileUndoManager *undo_manager,
+                       gpointer                 user_data)
 {
-    NautilusFileUndoManager *undo_manager = NULL;
-    int *handler_id = (int *) user_data;
+    gulong *handler_id = user_data;
 
-    undo_manager = nautilus_file_undo_manager_get ();
     g_signal_handler_disconnect (undo_manager, *handler_id);
     g_application_release (g_application_get_default ());
     g_free (handler_id);
 }
 
+/* The app is held until the undo/redo actually completes ("undo-finished"), not
+ * until the state change ("undo-changed") that is emitted when it starts.
+ */
+static gulong *
+undo_redo_hold_application (NautilusFileUndoManager *undo_manager)
+{
+    gulong *handler_id = g_new0 (gulong, 1);
+
+    g_application_hold (g_application_get_default ());
+    *handler_id = g_signal_connect (undo_manager, "undo-finished",
+                                    G_CALLBACK (undo_redo_on_finished),
+                                    handler_id);
+    return handler_id;
+}
+
+static void
+undo_redo_release_if_not_started (NautilusFileUndoManager *undo_manager,
+                                  gulong                  *handler_id,
+                                  gboolean                 started)
+{
+    if (!started)
+    {
+        g_signal_handler_disconnect (undo_manager, *handler_id);
+        g_application_release (g_application_get_default ());
+        g_free (handler_id);
+    }
+}
+
 static void
 handle_redo_internal (NautilusFileOperationsDBusData *dbus_data)
 {
-    NautilusFileUndoManager *undo_manager = NULL;
-    gint *handler_id = g_new0 (int, 1);
+    NautilusFileUndoManager *undo_manager = nautilus_file_undo_manager_get ();
+    gulong *handler_id = undo_redo_hold_application (undo_manager);
 
-    g_application_hold (g_application_get_default ());
-
-    undo_manager = nautilus_file_undo_manager_get ();
-    *handler_id = g_signal_connect_swapped (undo_manager, "undo-changed",
-                                            G_CALLBACK (undo_redo_on_finished),
-                                            handler_id);
-    nautilus_file_undo_manager_redo (NULL, dbus_data);
+    undo_redo_release_if_not_started (undo_manager, handler_id,
+                                      nautilus_file_undo_manager_redo (NULL, dbus_data));
 }
 
 static gboolean
@@ -99,16 +121,11 @@ handle_redo2 (NautilusDBusFileOperations2 *object,
 static void
 handle_undo_internal (NautilusFileOperationsDBusData *dbus_data)
 {
-    NautilusFileUndoManager *undo_manager = NULL;
-    gint *handler_id = g_new0 (int, 1);
+    NautilusFileUndoManager *undo_manager = nautilus_file_undo_manager_get ();
+    gulong *handler_id = undo_redo_hold_application (undo_manager);
 
-    g_application_hold (g_application_get_default ());
-
-    undo_manager = nautilus_file_undo_manager_get ();
-    *handler_id = g_signal_connect_swapped (undo_manager, "undo-changed",
-                                            G_CALLBACK (undo_redo_on_finished),
-                                            handler_id);
-    nautilus_file_undo_manager_undo (NULL, dbus_data);
+    undo_redo_release_if_not_started (undo_manager, handler_id,
+                                      nautilus_file_undo_manager_undo (NULL, dbus_data));
 }
 
 static gboolean
@@ -242,7 +259,7 @@ handle_move_uris2 (NautilusDBusFileOperations2  *object,
 
     handle_move_uris_internal (sources, destination, dbus_data);
 
-    nautilus_dbus_file_operations2_complete_copy_uris (object, invocation);
+    nautilus_dbus_file_operations2_complete_move_uris (object, invocation);
     return TRUE; /* invocation was handled */
 }
 

@@ -146,7 +146,7 @@ nautilus_launch_application_by_uri (GAppInfo  *application,
     GFile *location;
     NautilusFile *file;
     gboolean result;
-    GError *error;
+    g_autoptr (GError) error = NULL;
     g_autoptr (GdkAppLaunchContext) launch_context = NULL;
     GIcon *icon;
     gboolean all_uris_local = TRUE;
@@ -178,8 +178,6 @@ nautilus_launch_application_by_uri (GAppInfo  *application,
         g_object_unref (icon);
     }
 
-    error = NULL;
-
     if (all_uris_local)
     {
         /* All files are local, so we can use g_app_info_launch () with
@@ -208,6 +206,15 @@ nautilus_launch_application_by_uri (GAppInfo  *application,
             add_file_to_recent (file, application);
             nautilus_file_unref (file);
         }
+    }
+    else if (!g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
+    {
+        g_autofree char *primary = g_strdup_printf (_("Could not open with “%s”"),
+                                                    g_app_info_get_display_name (application));
+
+        nautilus_show_ok_dialog (primary,
+                                 error != NULL ? error->message : NULL,
+                                 parent_window != NULL ? GTK_WIDGET (parent_window) : NULL);
     }
 
     g_list_free_full (locations, g_object_unref);

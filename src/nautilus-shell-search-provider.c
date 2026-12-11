@@ -498,6 +498,41 @@ result_metas_data_free (ResultMetasData *data)
     g_slice_free (ResultMetasData, data);
 }
 
+static GVariant *
+lookup_result_meta (NautilusShellSearchProvider *self,
+                    const gchar                 *uri)
+{
+    GVariant *meta = g_hash_table_lookup (self->metas_cache, uri);
+
+    if (meta == NULL)
+    {
+        /* The cache is keyed by the canonical URI from nautilus_file_get_uri (),
+         * while the caller may pass a different textual form of the same URI.
+         */
+        g_autoptr (NautilusFile) file = nautilus_file_get_by_uri (uri);
+        g_autofree gchar *canonical = nautilus_file_get_uri (file);
+
+        meta = g_hash_table_lookup (self->metas_cache, canonical);
+    }
+
+    return meta;
+}
+
+static GVariant *
+placeholder_result_meta (const gchar *uri)
+{
+    g_auto (GVariantBuilder) meta = G_VARIANT_BUILDER_INIT (G_VARIANT_TYPE_VARDICT);
+    g_autoptr (GIcon) icon = g_themed_icon_new ("text-x-generic");
+    g_autoptr (GVariant) icon_variant = g_icon_serialize (icon);
+
+    g_variant_builder_add (&meta, "{sv}", "id", g_variant_new_string (uri));
+    g_variant_builder_add (&meta, "{sv}", "name", g_variant_new_string (uri));
+    g_variant_builder_add (&meta, "{sv}", "description", g_variant_new_string (uri));
+    g_variant_builder_add (&meta, "{sv}", "icon", icon_variant);
+
+    return g_variant_ref_sink (g_variant_builder_end (&meta));
+}
+
 static void
 result_metas_return_from_cache (ResultMetasData *data)
 {
@@ -512,9 +547,17 @@ result_metas_return_from_cache (ResultMetasData *data)
     {
         for (idx = 0; data->uris[idx] != NULL; idx++)
         {
-            meta = g_hash_table_lookup (data->self->metas_cache,
-                                        data->uris[idx]);
-            g_variant_builder_add_value (&builder, meta);
+            meta = lookup_result_meta (data->self, data->uris[idx]);
+            if (meta != NULL)
+            {
+                g_variant_builder_add_value (&builder, meta);
+            }
+            else
+            {
+                /* Always return exactly one meta per requested ID, in order. */
+                g_autoptr (GVariant) placeholder = placeholder_result_meta (data->uris[idx]);
+                g_variant_builder_add_value (&builder, placeholder);
+            }
         }
     }
 
@@ -626,7 +669,7 @@ handle_get_result_metas (NautilusShellSearchProvider2  *skeleton,
     {
         uri = results[idx];
 
-        if (!g_hash_table_lookup (self->metas_cache, uri))
+        if (lookup_result_meta (self, uri) == NULL)
         {
             missing_files = g_list_prepend (missing_files, nautilus_file_get_by_uri (uri));
         }
@@ -645,12 +688,15 @@ handle_get_result_metas (NautilusShellSearchProvider2  *skeleton,
         return TRUE;
     }
 
+    /* Queue the request before waiting: the callback can run synchronously
+     * (and remove and free data) when all files already have the attributes.
+     */
+    self->metas_requests = g_list_prepend (self->metas_requests, data);
     nautilus_file_list_call_when_ready (missing_files,
                                         NAUTILUS_FILE_ATTRIBUTES_FOR_ICON,
                                         &data->handle,
                                         result_list_attributes_ready_cb,
                                         data);
-    self->metas_requests = g_list_prepend (self->metas_requests, data);
     nautilus_file_list_free (missing_files);
     return TRUE;
 }

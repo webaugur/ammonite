@@ -36,6 +36,7 @@
 enum
 {
     SIGNAL_UNDO_CHANGED,
+    SIGNAL_UNDO_FINISHED,
     NUM_SIGNALS,
 };
 
@@ -131,6 +132,17 @@ nautilus_file_undo_manager_class_init (NautilusFileUndoManagerClass *klass)
                       0, NULL, NULL,
                       g_cclosure_marshal_VOID__VOID,
                       G_TYPE_NONE, 0);
+
+    /* Emitted when an undo/redo operation started by
+     * nautilus_file_undo_manager_undo ()/redo () has completed.
+     */
+    signals[SIGNAL_UNDO_FINISHED] =
+        g_signal_new ("undo-finished",
+                      G_TYPE_FROM_CLASS (klass),
+                      G_SIGNAL_RUN_LAST,
+                      0, NULL, NULL,
+                      g_cclosure_marshal_VOID__VOID,
+                      G_TYPE_NONE, 0);
 }
 
 static void
@@ -150,6 +162,7 @@ undo_info_apply_ready (GObject      *source,
     if ((self->info != NULL) &&
         (self->info != info))
     {
+        g_signal_emit (self, signals[SIGNAL_UNDO_FINISHED], 0);
         return;
     }
 
@@ -177,6 +190,7 @@ undo_info_apply_ready (GObject      *source,
     }
 
     g_signal_emit (self, signals[SIGNAL_UNDO_CHANGED], 0);
+    g_signal_emit (self, signals[SIGNAL_UNDO_FINISHED], 0);
 }
 
 static void
@@ -198,7 +212,8 @@ do_undo_redo (NautilusFileUndoManager        *self,
     g_signal_emit (self, signals[SIGNAL_UNDO_CHANGED], 0);
 }
 
-void
+/* Returns TRUE if the redo was started; "undo-finished" is emitted when it completes. */
+gboolean
 nautilus_file_undo_manager_redo (GtkWindow                      *parent_window,
                                  NautilusFileOperationsDBusData *dbus_data)
 {
@@ -206,13 +221,15 @@ nautilus_file_undo_manager_redo (GtkWindow                      *parent_window,
     {
         g_warning ("Called redo, but state is %s!", undo_singleton->state == 0 ?
                    "none" : "undo");
-        return;
+        return FALSE;
     }
 
     do_undo_redo (undo_singleton, parent_window, dbus_data);
+    return TRUE;
 }
 
-void
+/* Returns TRUE if the undo was started; "undo-finished" is emitted when it completes. */
+gboolean
 nautilus_file_undo_manager_undo (GtkWindow                      *parent_window,
                                  NautilusFileOperationsDBusData *dbus_data)
 {
@@ -220,10 +237,11 @@ nautilus_file_undo_manager_undo (GtkWindow                      *parent_window,
     {
         g_warning ("Called undo, but state is %s!", undo_singleton->state == 0 ?
                    "none" : "redo");
-        return;
+        return FALSE;
     }
 
     do_undo_redo (undo_singleton, parent_window, dbus_data);
+    return TRUE;
 }
 
 void
