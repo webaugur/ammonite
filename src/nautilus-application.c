@@ -754,7 +754,7 @@ nautilus_application_command_line (GApplication            *application,
     if (g_variant_dict_contains (options, "version"))
     {
         g_application_command_line_print (command_line,
-                                          "Ammonite " PACKAGE_VERSION " (based on GNOME nautilus " PACKAGE_VERSION ")\n");
+                                          "Ammonite " PACKAGE_VERSION "\n");
         return EXIT_SUCCESS;
     }
     else if (!do_cmdline_sanity_checks (options))
@@ -789,7 +789,7 @@ nautilus_application_init (NautilusApplication *self)
         },
         {
             "quit", 'q', 0, G_OPTION_ARG_NONE, NULL,
-            N_("Quit Nautilus."), NULL
+            N_("Quit Ammonite."), NULL
         },
         {
             "select", 's', 0, G_OPTION_ARG_NONE, NULL,

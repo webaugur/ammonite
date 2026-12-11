@@ -2051,17 +2051,18 @@ nautilus_window_show_about_dialog (NautilusWindow *window)
 
     const gchar *designers[] =
     {
-        _("The GNOME Project"),
+        "The Nautilus authors and contributors",
         NULL
     };
     const gchar *developers[] =
     {
-        _("The GNOME Project"),
+        "The Nautilus authors and contributors",
+        "webaugur (Ammonite)",
         NULL
     };
     const gchar *documenters[] =
     {
-        _("The GNOME Project"),
+        "The Nautilus authors and contributors",
         "Sun Microsystems",
         NULL
     };
@@ -2075,18 +2076,22 @@ nautilus_window_show_about_dialog (NautilusWindow *window)
         debug_info = g_strconcat (_("Currently installed plugins:"), "\n\n",
                                   module_names, "\n\n",
                                   _("For bug testing only, the following command can be used:"), "\n"
-                                  "NAUTILUS_DISABLE_PLUGINS=TRUE nautilus", NULL);
+                                  "NAUTILUS_DISABLE_PLUGINS=TRUE ammonite", NULL);
     }
 
     dialog = adw_about_dialog_new_from_appdata ("/org/gnome/nautilus/appdata", NULL);
+    adw_about_dialog_set_application_name (ADW_ABOUT_DIALOG (dialog), "Ammonite");
+    adw_about_dialog_set_developer_name (ADW_ABOUT_DIALOG (dialog), "webaugur");
+    adw_about_dialog_set_website (ADW_ABOUT_DIALOG (dialog), "https://github.com/webaugur/ammonite");
+    adw_about_dialog_set_issue_url (ADW_ABOUT_DIALOG (dialog), "https://github.com/webaugur/ammonite/issues");
 
     adw_about_dialog_set_version (ADW_ABOUT_DIALOG (dialog), VERSION);
     adw_about_dialog_set_debug_info (ADW_ABOUT_DIALOG (dialog), debug_info);
-    adw_about_dialog_set_copyright (ADW_ABOUT_DIALOG (dialog), "© 1999 The Files Authors");
+    adw_about_dialog_set_copyright (ADW_ABOUT_DIALOG (dialog), "© 1999–2026 The Nautilus authors and contributors\n© 2026 David Norris (Ammonite)");
     adw_about_dialog_set_developers (ADW_ABOUT_DIALOG (dialog), developers);
     adw_about_dialog_set_designers (ADW_ABOUT_DIALOG (dialog), designers);
     adw_about_dialog_set_documenters (ADW_ABOUT_DIALOG (dialog), documenters);
-    adw_about_dialog_set_support_url (ADW_ABOUT_DIALOG (dialog), "https://discourse.gnome.org/tag/nautilus");
+    adw_about_dialog_set_support_url (ADW_ABOUT_DIALOG (dialog), "https://github.com/webaugur/ammonite/issues");
     /* Translators should localize the following string which will be displayed at the bottom of
      * the about box to give credit to the translator(s). */
     adw_about_dialog_set_translator_credits (ADW_ABOUT_DIALOG (dialog), _("translator-credits"));
