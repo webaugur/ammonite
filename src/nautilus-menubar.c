@@ -150,7 +150,18 @@ build_view_menu (void)
     section = g_menu_new ();
     append_item (section, _("Arrange Items _Manually"), "win.view.arrange-manually");
     append_item (section, _("_Keep Aligned"), "win.view.keep-aligned");
-    append_item (section, _("_Clean Up by Name"), "win.view.clean-up-by-name");
+    append_item (section, _("Clean _Up"), "win.view.clean-up");
+    append_item (section, _("Clean Up _Selection"), "win.view.clean-up-selection");
+    {
+        g_autoptr (GMenu) by = g_menu_new ();
+
+        append_item (by, _("_Name"), "win.view.clean-up-by-name");
+        append_item (by, _("_Size"), "win.view.clean-up-by-size");
+        append_item (by, _("_Type"), "win.view.clean-up-by-type");
+        append_item (by, _("_Date Modified"), "win.view.clean-up-by-date");
+        g_menu_append_submenu (section, _("Clean Up _By"), G_MENU_MODEL (by));
+    }
+    append_item (section, _("_Reset Icon Positions"), "win.view.reset-icon-positions");
     g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
     g_clear_object (&section);
 

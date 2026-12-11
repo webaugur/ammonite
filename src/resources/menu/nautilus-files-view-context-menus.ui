@@ -55,6 +55,56 @@
         <attribute name="hidden-when">action-disabled</attribute>
       </item>
     </section>
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">Arrange Items _Manually</attribute>
+        <attribute name="action">view.arrange-manually</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Keep Aligned</attribute>
+        <attribute name="action">view.keep-aligned</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Clean _Up</attribute>
+        <attribute name="action">view.clean-up</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Clean Up _Selection</attribute>
+        <attribute name="action">view.clean-up-selection</attribute>
+        <attribute name="hidden-when">action-missing</attribute>
+      </item>
+      <submenu>
+        <attribute name="label" translatable="yes">Clean Up _By</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+        <attribute name="action">view.clean-up-by-name</attribute>
+        <section>
+      <item>
+        <attribute name="label" translatable="yes">_Name</attribute>
+        <attribute name="action">view.clean-up-by-name</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Size</attribute>
+        <attribute name="action">view.clean-up-by-size</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Type</attribute>
+        <attribute name="action">view.clean-up-by-type</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Date Modified</attribute>
+        <attribute name="action">view.clean-up-by-date</attribute>
+      </item>
+        </section>
+      </submenu>
+      <item>
+        <attribute name="label" translatable="yes">_Reset Icon Positions</attribute>
+        <attribute name="action">view.reset-icon-positions</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+      </item>
+    </section>
     <section id="background-extensions-section"/>
     <section>
       <item>

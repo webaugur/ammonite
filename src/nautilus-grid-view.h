@@ -24,6 +24,12 @@ void     nautilus_grid_view_set_manual_layout     (NautilusGridView *self,
 gboolean nautilus_grid_view_get_keep_aligned      (NautilusGridView *self);
 void     nautilus_grid_view_set_keep_aligned      (NautilusGridView *self,
                                                    gboolean          keep_aligned);
+void     nautilus_grid_view_clean_up              (NautilusGridView *self);
+void     nautilus_grid_view_clean_up_selection    (NautilusGridView *self);
 void     nautilus_grid_view_clean_up_by_name      (NautilusGridView *self);
+void     nautilus_grid_view_clean_up_by_size      (NautilusGridView *self);
+void     nautilus_grid_view_clean_up_by_type      (NautilusGridView *self);
+void     nautilus_grid_view_clean_up_by_date      (NautilusGridView *self);
+void     nautilus_grid_view_reset_icon_positions  (NautilusGridView *self);
 
 G_END_DECLS

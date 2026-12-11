@@ -708,16 +708,25 @@ nautilus_grid_view_set_keep_aligned (NautilusGridView *self,
     update_layout_mode (self);
 }
 
-void
-nautilus_grid_view_clean_up_by_name (NautilusGridView *self)
-{
-    g_return_if_fail (NAUTILUS_IS_GRID_VIEW (self));
-
-    if (self->manual_active)
-    {
-        nautilus_canvas_view_clean_up_by_name (self->canvas);
+#define DEFINE_GRID_CLEAN_UP(name) \
+    void \
+    nautilus_grid_view_##name (NautilusGridView *self) \
+    { \
+        g_return_if_fail (NAUTILUS_IS_GRID_VIEW (self)); \
+\
+        if (self->manual_active) \
+        { \
+            nautilus_canvas_view_##name (self->canvas); \
+        } \
     }
-}
+
+DEFINE_GRID_CLEAN_UP (clean_up)
+DEFINE_GRID_CLEAN_UP (clean_up_selection)
+DEFINE_GRID_CLEAN_UP (clean_up_by_name)
+DEFINE_GRID_CLEAN_UP (clean_up_by_size)
+DEFINE_GRID_CLEAN_UP (clean_up_by_type)
+DEFINE_GRID_CLEAN_UP (clean_up_by_date)
+DEFINE_GRID_CLEAN_UP (reset_icon_positions)
 
 static void
 get_property (GObject    *object,

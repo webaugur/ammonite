@@ -62,7 +62,7 @@ back a classic menu bar across the top of every window:
 
 - **File**: New Window, New Tab, New Folder, Open, Properties, Folder Properties, Close, Close All Windows
 - **Edit**: Undo, Redo, Cut, Copy, Paste, Folder Background…, Rename…, Move to Trash, Select All, Invert Selection, Preferences
-- **View**: Reload, Zoom In/Out/Normal Size, Icon View / List View, Arrange Items Manually, Keep Aligned, Clean Up by Name, Show Hidden Files, Show Menu Bar, Show Status Bar, Spatial Mode, Open in Browser Window
+- **View**: Reload, Zoom In/Out/Normal Size, Icon View / List View, Arrange Items Manually, Keep Aligned, Clean Up, Clean Up Selection, Clean Up By (Name, Size, Type, Date Modified), Reset Icon Positions, Show Hidden Files, Show Menu Bar, Show Status Bar, Spatial Mode, Open in Browser Window
 - **Go**: Back, Forward, Open Parent
 - **Places**: Home, Desktop, Documents, Downloads, Trash
 - **Help**: Contents, Keyboard Shortcuts, About Ammonite
@@ -107,7 +107,20 @@ back to the normal grid automatically):
   freeform canvas. Icons without a saved position are placed in the first free grid slot;
   manually placed icons stay where you put them.
 - **Drag** icons anywhere. **View > Keep Aligned** snaps dropped icons to the grid.
-- **View > Clean Up by Name** re-packs the icons alphabetically into tidy rows.
+- **Clean Up commands** (Classic Mac OS / GNOME 2 style), in **View** and in the
+  right-click menu on empty space in manual Icon View:
+  - **Clean Up** snaps every icon to the nearest free grid cell, keeping roughly where
+    you put it. Icons are placed closest-first (top-left first on ties), so none overlap.
+  - **Clean Up Selection** does the same for the selected icons only. It is enabled when
+    at least one item is selected, and leaves unselected icons where they are (they block
+    the cells they cover). Right-clicking empty space on the manual canvas keeps the
+    selection, so this works from the background menu too.
+  - **Clean Up By > Name / Size / Type / Date Modified** re-packs all icons into tidy grid
+    rows sorted by that criterion, with folders first when *Sort folders before files* is
+    on and name as the tie-breaker.
+  - **Reset Icon Positions** forgets every saved icon position in the folder, so the icons
+    go back to the default auto-placed grid.
+  - All of these are enabled only while the folder is in manual layout.
 - **Rubber-band selection** from empty space; Ctrl/Shift extends the selection. Ctrl+click,
   Shift+click, double-click, Shift+double-click (close parent), middle-click and right-click
   menus work as in the grid view. Emblems, thumbnails, folder backgrounds and zoom are drawn by

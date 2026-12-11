@@ -25,7 +25,13 @@ void                nautilus_canvas_view_set_model    (NautilusCanvasView *self,
                                                        NautilusViewModel  *model);
 void                nautilus_canvas_view_set_keep_aligned (NautilusCanvasView *self,
                                                            gboolean            keep_aligned);
+void                nautilus_canvas_view_clean_up     (NautilusCanvasView *self);
+void                nautilus_canvas_view_clean_up_selection (NautilusCanvasView *self);
 void                nautilus_canvas_view_clean_up_by_name (NautilusCanvasView *self);
+void                nautilus_canvas_view_clean_up_by_size (NautilusCanvasView *self);
+void                nautilus_canvas_view_clean_up_by_type (NautilusCanvasView *self);
+void                nautilus_canvas_view_clean_up_by_date (NautilusCanvasView *self);
+void                nautilus_canvas_view_reset_icon_positions (NautilusCanvasView *self);
 void                nautilus_canvas_view_scroll_to    (NautilusCanvasView *self,
                                                        guint               position,
                                                        GtkListScrollFlags  flags,

@@ -2619,6 +2619,84 @@ action_clean_up_by_name (GSimpleAction *action,
 }
 
 static void
+action_clean_up (GSimpleAction *action,
+                         GVariant      *parameter,
+                         gpointer       user_data)
+{
+    NautilusFilesView *self = NAUTILUS_FILES_VIEW (user_data);
+
+    if (NAUTILUS_IS_GRID_VIEW (self->list_base))
+    {
+        nautilus_grid_view_clean_up (NAUTILUS_GRID_VIEW (self->list_base));
+    }
+}
+
+static void
+action_clean_up_selection (GSimpleAction *action,
+                         GVariant      *parameter,
+                         gpointer       user_data)
+{
+    NautilusFilesView *self = NAUTILUS_FILES_VIEW (user_data);
+
+    if (NAUTILUS_IS_GRID_VIEW (self->list_base))
+    {
+        nautilus_grid_view_clean_up_selection (NAUTILUS_GRID_VIEW (self->list_base));
+    }
+}
+
+static void
+action_clean_up_by_size (GSimpleAction *action,
+                         GVariant      *parameter,
+                         gpointer       user_data)
+{
+    NautilusFilesView *self = NAUTILUS_FILES_VIEW (user_data);
+
+    if (NAUTILUS_IS_GRID_VIEW (self->list_base))
+    {
+        nautilus_grid_view_clean_up_by_size (NAUTILUS_GRID_VIEW (self->list_base));
+    }
+}
+
+static void
+action_clean_up_by_type (GSimpleAction *action,
+                         GVariant      *parameter,
+                         gpointer       user_data)
+{
+    NautilusFilesView *self = NAUTILUS_FILES_VIEW (user_data);
+
+    if (NAUTILUS_IS_GRID_VIEW (self->list_base))
+    {
+        nautilus_grid_view_clean_up_by_type (NAUTILUS_GRID_VIEW (self->list_base));
+    }
+}
+
+static void
+action_clean_up_by_date (GSimpleAction *action,
+                         GVariant      *parameter,
+                         gpointer       user_data)
+{
+    NautilusFilesView *self = NAUTILUS_FILES_VIEW (user_data);
+
+    if (NAUTILUS_IS_GRID_VIEW (self->list_base))
+    {
+        nautilus_grid_view_clean_up_by_date (NAUTILUS_GRID_VIEW (self->list_base));
+    }
+}
+
+static void
+action_reset_icon_positions (GSimpleAction *action,
+                         GVariant      *parameter,
+                         gpointer       user_data)
+{
+    NautilusFilesView *self = NAUTILUS_FILES_VIEW (user_data);
+
+    if (NAUTILUS_IS_GRID_VIEW (self->list_base))
+    {
+        nautilus_grid_view_reset_icon_positions (NAUTILUS_GRID_VIEW (self->list_base));
+    }
+}
+
+static void
 action_sort_order_changed (GSimpleAction *action,
                            GVariant      *value,
                            gpointer       user_data)
@@ -6948,6 +7026,12 @@ const GActionEntry view_entries[] =
     { .name = "arrange-manually", .state = "false", .change_state = action_arrange_manually },
     { .name = "keep-aligned", .state = "false", .change_state = action_keep_aligned },
     { .name = "clean-up-by-name", .activate = action_clean_up_by_name },
+    { .name = "clean-up", .activate = action_clean_up },
+    { .name = "clean-up-selection", .activate = action_clean_up_selection },
+    { .name = "clean-up-by-size", .activate = action_clean_up_by_size },
+    { .name = "clean-up-by-type", .activate = action_clean_up_by_type },
+    { .name = "clean-up-by-date", .activate = action_clean_up_by_date },
+    { .name = "reset-icon-positions", .activate = action_reset_icon_positions },
     { .name = "visible-columns", .activate = action_visible_columns },
     { .name = "visible-captions", .activate = action_visible_captions },
     /* Background menu */
@@ -7818,6 +7902,10 @@ nautilus_files_view_update_actions_state (NautilusFilesView *self)
     g_simple_action_set_enabled (G_SIMPLE_ACTION (action),
                                  NAUTILUS_IS_LIST_VIEW (self->list_base));
 
+    static const char * const clean_up_actions[] = {
+        "clean-up", "clean-up-by-size", "clean-up-by-type", "clean-up-by-date", "reset-icon-positions"
+    };
+
     {
         gboolean is_grid = NAUTILUS_IS_GRID_VIEW (self->list_base);
         gboolean manual = is_grid && nautilus_grid_view_get_manual_layout (NAUTILUS_GRID_VIEW (self->list_base));
@@ -7836,6 +7924,13 @@ nautilus_files_view_update_actions_state (NautilusFilesView *self)
 
         action = g_action_map_lookup_action (G_ACTION_MAP (view_action_group), "clean-up-by-name");
         g_simple_action_set_enabled (G_SIMPLE_ACTION (action), manual);
+        for (guint i = 0; i < G_N_ELEMENTS (clean_up_actions); i++)
+        {
+            action = g_action_map_lookup_action (G_ACTION_MAP (view_action_group), clean_up_actions[i]);
+            g_simple_action_set_enabled (G_SIMPLE_ACTION (action), manual);
+        }
+        action = g_action_map_lookup_action (G_ACTION_MAP (view_action_group), "clean-up-selection");
+        g_simple_action_set_enabled (G_SIMPLE_ACTION (action), manual && selection != NULL);
     }
 
     action = g_action_map_lookup_action (G_ACTION_MAP (view_action_group),

@@ -25,6 +25,7 @@
 #include "nautilus-view-model.h"
 
 #include <adwaita.h>
+#include <math.h>
 #include <stdio.h>
 
 #define CANVAS_ORIGIN 12
@@ -428,37 +429,216 @@ nautilus_canvas_view_set_keep_aligned (NautilusCanvasView *self,
     self->keep_aligned = keep_aligned;
 }
 
-static int
-compare_by_name (gconstpointer a,
-                 gconstpointer b)
-{
-    const CanvasChild *ca = *(CanvasChild * const *) a;
-    const CanvasChild *cb = *(CanvasChild * const *) b;
 
-    return nautilus_file_compare_for_sort (nautilus_view_item_get_file (ca->item),
-                                           nautilus_view_item_get_file (cb->item),
-                                           NAUTILUS_FILE_SORT_BY_DISPLAY_NAME,
-                                           FALSE, FALSE);
+/* ---- Ammonite: Clean Up commands (GNOME 2 / Classic Mac OS style) ---- */
+
+typedef enum
+{
+    CLEAN_UP_NEAREST,
+    CLEAN_UP_BY_NAME,
+    CLEAN_UP_BY_SIZE,
+    CLEAN_UP_BY_TYPE,
+    CLEAN_UP_BY_DATE,
+} CleanUpMode;
+
+typedef struct
+{
+    CanvasChild *child;
+    int col;
+    int row;
+    double dist;
+} SnapCandidate;
+
+static int
+compare_snap_candidates (gconstpointer a,
+                         gconstpointer b)
+{
+    const SnapCandidate *ca = a;
+    const SnapCandidate *cb = b;
+
+    if (ca->dist < cb->dist)
+    {
+        return -1;
+    }
+    if (ca->dist > cb->dist)
+    {
+        return 1;
+    }
+    /* Tie-break: top-left first. */
+    if (ca->child->y != cb->child->y)
+    {
+        return ca->child->y < cb->child->y ? -1 : 1;
+    }
+    if (ca->child->x != cb->child->x)
+    {
+        return ca->child->x < cb->child->x ? -1 : 1;
+    }
+    return 0;
 }
 
-void
-nautilus_canvas_view_clean_up_by_name (NautilusCanvasView *self)
+static gboolean
+child_is_selected (NautilusCanvasView *self,
+                   CanvasChild        *child)
+{
+    return self->model != NULL &&
+           gtk_selection_model_is_selected (GTK_SELECTION_MODEL (self->model), child->position);
+}
+
+static void
+grid_cell_rect (int           col,
+                int           row,
+                int           cell_w,
+                int           slot_w,
+                int           slot_h,
+                GdkRectangle *rect)
+{
+    rect->x = CANVAS_ORIGIN + col * slot_w;
+    rect->y = CANVAS_ORIGIN + row * slot_h;
+    rect->width = cell_w;
+    rect->height = slot_h - CANVAS_SPACING;
+}
+
+/* Snaps icons to the nearest unoccupied grid cell, keeping approximate
+ * positions. Icons are placed in order of distance to their nearest cell
+ * (top-left first on ties). When selection_only is TRUE only selected icons
+ * move; unselected icons keep their place and block the cells they cover. */
+static void
+clean_up_nearest (NautilusCanvasView *self,
+                  gboolean            selection_only)
+{
+    int cell_w, slot_w, slot_h;
+    g_autoptr (GArray) occupied = g_array_new (FALSE, FALSE, sizeof (GdkRectangle));
+    g_autoptr (GArray) movers = g_array_new (FALSE, FALSE, sizeof (SnapCandidate));
+
+    get_cell_size (self, &cell_w, &slot_w, &slot_h);
+
+    for (guint i = 0; i < self->ordered->len; i++)
+    {
+        CanvasChild *child = g_ptr_array_index (self->ordered, i);
+
+        if (selection_only && !child_is_selected (self, child))
+        {
+            GdkRectangle rect = { child->x, child->y, cell_w, slot_h - CANVAS_SPACING };
+            g_array_append_val (occupied, rect);
+        }
+        else
+        {
+            SnapCandidate c = { child, 0, 0, 0.0 };
+            double dx, dy;
+
+            c.col = MAX (0, (int) lround ((child->x - CANVAS_ORIGIN) / (double) slot_w));
+            c.row = MAX (0, (int) lround ((child->y - CANVAS_ORIGIN) / (double) slot_h));
+            dx = child->x - (CANVAS_ORIGIN + c.col * slot_w);
+            dy = child->y - (CANVAS_ORIGIN + c.row * slot_h);
+            c.dist = dx * dx + dy * dy;
+            g_array_append_val (movers, c);
+        }
+    }
+
+    g_array_sort (movers, compare_snap_candidates);
+
+    for (guint i = 0; i < movers->len; i++)
+    {
+        SnapCandidate *c = &g_array_index (movers, SnapCandidate, i);
+        int best_col = -1, best_row = -1;
+        double best_dist = 0;
+
+        for (int radius = 0; best_col < 0 || radius <= (int) ceil (sqrt (best_dist) / MIN (slot_w, slot_h)) + 1; radius++)
+        {
+            for (int dr = -radius; dr <= radius; dr++)
+            {
+                for (int dc = -radius; dc <= radius; dc++)
+                {
+                    int col = c->col + dc;
+                    int row = c->row + dr;
+                    GdkRectangle rect;
+                    double ddx, ddy, dist;
+
+                    if (MAX (ABS (dr), ABS (dc)) != radius || col < 0 || row < 0)
+                    {
+                        continue;
+                    }
+                    grid_cell_rect (col, row, cell_w, slot_w, slot_h, &rect);
+                    if (rect_overlaps_any (&rect, occupied))
+                    {
+                        continue;
+                    }
+                    ddx = c->child->x - rect.x;
+                    ddy = c->child->y - rect.y;
+                    dist = ddx * ddx + ddy * ddy;
+                    if (best_col < 0 || dist < best_dist - 0.5 ||
+                        (fabs (dist - best_dist) <= 0.5 &&
+                         (row < best_row || (row == best_row && col < best_col))))
+                    {
+                        best_col = col;
+                        best_row = row;
+                        best_dist = dist;
+                    }
+                }
+            }
+            if (radius > 10000)
+            {
+                break;
+            }
+        }
+
+        if (best_col < 0)
+        {
+            best_col = c->col;
+            best_row = c->row;
+        }
+
+        {
+            GdkRectangle rect;
+
+            grid_cell_rect (best_col, best_row, cell_w, slot_w, slot_h, &rect);
+            g_array_append_val (occupied, rect);
+            c->child->x = rect.x;
+            c->child->y = rect.y;
+            c->child->has_position = TRUE;
+            gtk_fixed_move (GTK_FIXED (self), c->child->cell, c->child->x, c->child->y);
+            save_position (c->child);
+        }
+    }
+}
+
+static int
+compare_for_clean_up (gconstpointer a,
+                      gconstpointer b,
+                      gpointer      user_data)
+{
+    NautilusFileSortType clean_up_sort_type = GPOINTER_TO_INT (user_data);
+    const CanvasChild *ca = *(CanvasChild * const *) a;
+    const CanvasChild *cb = *(CanvasChild * const *) b;
+    gboolean dirs_first = g_settings_get_boolean (gtk_filechooser_preferences,
+                                                  NAUTILUS_PREFERENCES_SORT_DIRECTORIES_FIRST);
+    int result = nautilus_file_compare_for_sort (nautilus_view_item_get_file (ca->item),
+                                                 nautilus_view_item_get_file (cb->item),
+                                                 clean_up_sort_type,
+                                                 dirs_first, FALSE);
+
+    if (result == 0 && clean_up_sort_type != NAUTILUS_FILE_SORT_BY_DISPLAY_NAME)
+    {
+        result = nautilus_file_compare_for_sort (nautilus_view_item_get_file (ca->item),
+                                                 nautilus_view_item_get_file (cb->item),
+                                                 NAUTILUS_FILE_SORT_BY_DISPLAY_NAME,
+                                                 dirs_first, FALSE);
+    }
+    return result;
+}
+
+static void
+clean_up_sorted (NautilusCanvasView  *self,
+                 NautilusFileSortType sort_type)
 {
     int cell_w, slot_w, slot_h, n_columns;
     g_autoptr (GPtrArray) sorted = NULL;
-
-    g_return_if_fail (NAUTILUS_IS_CANVAS_VIEW (self));
-
-    if (self->reconcile_idle_id != 0)
-    {
-        reconcile (self);
-    }
 
     get_cell_size (self, &cell_w, &slot_w, &slot_h);
     n_columns = get_n_columns (self, slot_w);
 
     sorted = g_ptr_array_copy (self->ordered, NULL, NULL);
-    g_ptr_array_sort (sorted, compare_by_name);
+    g_ptr_array_sort_with_data (sorted, compare_for_clean_up, GINT_TO_POINTER (sort_type));
 
     for (guint i = 0; i < sorted->len; i++)
     {
@@ -470,6 +650,110 @@ nautilus_canvas_view_clean_up_by_name (NautilusCanvasView *self)
         gtk_fixed_move (GTK_FIXED (self), child->cell, child->x, child->y);
         save_position (child);
     }
+}
+
+static void
+clean_up (NautilusCanvasView *self,
+          CleanUpMode         mode,
+          gboolean            selection_only)
+{
+    g_return_if_fail (NAUTILUS_IS_CANVAS_VIEW (self));
+
+    if (self->reconcile_idle_id != 0)
+    {
+        reconcile (self);
+    }
+    if (self->ordered == NULL)
+    {
+        return;
+    }
+
+    switch (mode)
+    {
+        case CLEAN_UP_NEAREST:
+            clean_up_nearest (self, selection_only);
+            break;
+        case CLEAN_UP_BY_NAME:
+            clean_up_sorted (self, NAUTILUS_FILE_SORT_BY_DISPLAY_NAME);
+            break;
+        case CLEAN_UP_BY_SIZE:
+            clean_up_sorted (self, NAUTILUS_FILE_SORT_BY_SIZE);
+            break;
+        case CLEAN_UP_BY_TYPE:
+            clean_up_sorted (self, NAUTILUS_FILE_SORT_BY_TYPE);
+            break;
+        case CLEAN_UP_BY_DATE:
+            clean_up_sorted (self, NAUTILUS_FILE_SORT_BY_MTIME);
+            break;
+    }
+}
+
+void
+nautilus_canvas_view_clean_up (NautilusCanvasView *self)
+{
+    clean_up (self, CLEAN_UP_NEAREST, FALSE);
+}
+
+void
+nautilus_canvas_view_clean_up_selection (NautilusCanvasView *self)
+{
+    clean_up (self, CLEAN_UP_NEAREST, TRUE);
+}
+
+void
+nautilus_canvas_view_clean_up_by_name (NautilusCanvasView *self)
+{
+    clean_up (self, CLEAN_UP_BY_NAME, FALSE);
+}
+
+void
+nautilus_canvas_view_clean_up_by_size (NautilusCanvasView *self)
+{
+    clean_up (self, CLEAN_UP_BY_SIZE, FALSE);
+}
+
+void
+nautilus_canvas_view_clean_up_by_type (NautilusCanvasView *self)
+{
+    clean_up (self, CLEAN_UP_BY_TYPE, FALSE);
+}
+
+void
+nautilus_canvas_view_clean_up_by_date (NautilusCanvasView *self)
+{
+    clean_up (self, CLEAN_UP_BY_DATE, FALSE);
+}
+
+/* Forgets every stored icon position, so the folder goes back to the default
+ * auto-placed grid. The legacy GNOME 2 key is cleared too, otherwise it would
+ * be read back as a fallback. */
+void
+nautilus_canvas_view_reset_icon_positions (NautilusCanvasView *self)
+{
+    g_return_if_fail (NAUTILUS_IS_CANVAS_VIEW (self));
+
+    if (self->reconcile_idle_id != 0)
+    {
+        reconcile (self);
+    }
+
+    for (guint i = 0; self->ordered != NULL && i < self->ordered->len; i++)
+    {
+        CanvasChild *child = g_ptr_array_index (self->ordered, i);
+        NautilusFile *file = nautilus_view_item_get_file (child->item);
+
+        nautilus_file_set_metadata (file, NAUTILUS_METADATA_KEY_ICON_POSITION, NULL, NULL);
+        nautilus_file_set_metadata (file, NAUTILUS_METADATA_KEY_LEGACY_ICON_POSITION, NULL, NULL);
+        child->has_position = FALSE;
+        child->x = 0;
+        child->y = 0;
+    }
+
+    if (self->ordered != NULL)
+    {
+        auto_place (self);
+    }
+    gtk_widget_queue_resize (GTK_WIDGET (self));
 }
 
 void
@@ -591,7 +875,23 @@ on_click_pressed (GtkGestureClick *gesture,
     if (child == NULL)
     {
         /* Empty canvas: NautilusListBase's own background gesture clears the
-         * selection and pops the background menu. We only arm rubberbanding. */
+         * selection and pops the background menu. We only arm rubberbanding.
+         * Right-click pops the background menu ourselves and keeps the
+         * selection, so "Clean Up Selection" can act on it (Classic Mac OS). */
+        if (button == GDK_BUTTON_SECONDARY && n_press == 1)
+        {
+            graphene_point_t p;
+
+            if (!gtk_widget_compute_point (GTK_WIDGET (self), GTK_WIDGET (self->list_base),
+                                           &GRAPHENE_POINT_INIT ((float) x, (float) y), &p))
+            {
+                p = GRAPHENE_POINT_INIT ((float) x, (float) y);
+            }
+            gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_CLAIMED);
+            g_signal_emit_by_name (self->list_base, "popup-background-context-menu",
+                                   (double) p.x, (double) p.y);
+            return;
+        }
         if (button == GDK_BUTTON_PRIMARY && n_press == 1 &&
             !nautilus_view_model_get_single_selection (self->model))
         {
