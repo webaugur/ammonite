@@ -35,11 +35,21 @@ folder handler and D-Bus services start Ammonite. The two addons conflict with e
 To go back, reinstall <code>nautilus</code> (APT removes this package).</p>
 <pre>sudo apt install ammonite-purge-nautilus
 sudo apt install nautilus                  # back to stock Nautilus</pre>
+<h2>Optional: Ammonite on the desktop (replaces DING)</h2>
+<p><code>ammonite-desktop</code> ships the <code>ammonite-desktop@webaugur.com</code> GNOME Shell 50 extension, which runs
+<code>ammonite-shell --desktop</code> and pins its transparent <code>~/Desktop</code> window to the desktop layer: the same
+freeform icon canvas, Clean Up commands and menus as Ammonite folder windows. DING is not disabled for you; after
+installing, log out and back in, then switch:</p>
+<pre>sudo apt install ammonite-desktop
+gnome-extensions disable ding@rastersoft.com &amp;&amp; gnome-extensions enable ammonite-desktop@webaugur.com
+# back to DING:
+gnome-extensions disable ammonite-desktop@webaugur.com &amp;&amp; gnome-extensions enable ding@rastersoft.com</pre>
 <h2>Packages</h2>
 <ul>
-<li><a href="pool/main/a/ammonite-purge-nautilus/ammonite-purge-nautilus_0.3.2-1_all.deb">ammonite-purge-nautilus_0.3.2-1_all.deb</a></li>
-<li><a href="pool/main/a/ammonite-replace-nautilus/ammonite-replace-nautilus_0.3.2-1_all.deb">ammonite-replace-nautilus_0.3.2-1_all.deb</a></li>
-<li><a href="pool/main/a/ammonite-shell/ammonite-shell_0.3.2-1_amd64.deb">ammonite-shell_0.3.2-1_amd64.deb</a></li>
+<li><a href="pool/main/a/ammonite-desktop/ammonite-desktop_0.4.0-1_all.deb">ammonite-desktop_0.4.0-1_all.deb</a></li>
+<li><a href="pool/main/a/ammonite-purge-nautilus/ammonite-purge-nautilus_0.4.0-1_all.deb">ammonite-purge-nautilus_0.4.0-1_all.deb</a></li>
+<li><a href="pool/main/a/ammonite-replace-nautilus/ammonite-replace-nautilus_0.4.0-1_all.deb">ammonite-replace-nautilus_0.4.0-1_all.deb</a></li>
+<li><a href="pool/main/a/ammonite-shell/ammonite-shell_0.4.0-1_amd64.deb">ammonite-shell_0.4.0-1_amd64.deb</a></li>
 </ul>
 <h2>Signing key</h2>
 <p>Fingerprint: <code>97469AF382F47C60CFD47943A59DA460B1958BF6</code><br>
