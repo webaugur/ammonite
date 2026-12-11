@@ -507,6 +507,20 @@ template $NautilusPropertiesWidget: Adw.Bin {
                 }
               }
 
+              Adw.ActionRow zfs_navigation_row {
+                visible: false;
+                activatable: true;
+                selectable: false;
+                title: _("_ZFS");
+                use-underline: true;
+                use-markup: false;
+                activated => $navigate_zfs_page(template);
+
+                Image {
+                  icon-name: "go-next-symbolic";
+                }
+              }
+
               Adw.ActionRow permissions_navigation_row {
                 activatable: true;
                 selectable: false;
@@ -573,6 +587,183 @@ template $NautilusPropertiesWidget: Adw.Bin {
                   "destructive-action",
                 ]
               }
+            }
+          };
+        };
+      }
+
+      Adw.NavigationPage {
+        tag: "zfs";
+        title: _("ZFS Dataset");
+
+        child: Adw.ToolbarView {
+          [top]
+          Adw.HeaderBar {}
+
+          content: Adw.PreferencesPage {
+            Adw.PreferencesGroup {
+              title: _("Dataset");
+
+              Adw.ActionRow zfs_dataset_row {
+                title: _("Dataset");
+                selectable: false;
+                subtitle-selectable: true;
+
+                styles [
+                  "property",
+                ]
+              }
+
+              Adw.ActionRow zfs_mountpoint_row {
+                title: _("Mountpoint");
+                selectable: false;
+                subtitle-selectable: true;
+
+                styles [
+                  "property",
+                ]
+              }
+
+              Adw.ActionRow zfs_scope_row {
+                title: _("Scope");
+                selectable: false;
+                subtitle-selectable: true;
+
+                styles [
+                  "property",
+                ]
+              }
+
+            }
+
+            Adw.PreferencesGroup {
+              title: _("Storage &amp; Compression");
+
+              Adw.ActionRow zfs_compression_row {
+                title: _("Compression");
+                selectable: false;
+                subtitle-selectable: true;
+
+                styles [
+                  "property",
+                ]
+              }
+
+              Adw.ActionRow zfs_compressratio_row {
+                title: _("Compression Ratio");
+                selectable: false;
+                subtitle-selectable: true;
+
+                styles [
+                  "property",
+                ]
+              }
+
+              Adw.ActionRow zfs_recordsize_row {
+                title: _("Record Size");
+                selectable: false;
+                subtitle-selectable: true;
+
+                styles [
+                  "property",
+                ]
+              }
+
+              Adw.ActionRow zfs_atime_row {
+                title: _("Access Time");
+                selectable: false;
+                subtitle-selectable: true;
+
+                styles [
+                  "property",
+                ]
+              }
+
+              Adw.ActionRow zfs_dedup_row {
+                title: _("Deduplication");
+                selectable: false;
+                subtitle-selectable: true;
+
+                styles [
+                  "property",
+                ]
+              }
+
+              Adw.ActionRow zfs_encryption_row {
+                title: _("Encryption");
+                selectable: false;
+                subtitle-selectable: true;
+
+                styles [
+                  "property",
+                ]
+              }
+
+              Adw.ActionRow zfs_snapdir_row {
+                title: _("Snapshot Directory");
+                selectable: false;
+                subtitle-selectable: true;
+
+                styles [
+                  "property",
+                ]
+              }
+
+            }
+
+            Adw.PreferencesGroup {
+              title: _("Space &amp; Quotas");
+
+              Adw.ActionRow zfs_used_row {
+                title: _("Used");
+                selectable: false;
+                subtitle-selectable: true;
+
+                styles [
+                  "property",
+                ]
+              }
+
+              Adw.ActionRow zfs_referenced_row {
+                title: _("Referenced");
+                selectable: false;
+                subtitle-selectable: true;
+
+                styles [
+                  "property",
+                ]
+              }
+
+              Adw.ActionRow zfs_available_row {
+                title: _("Available");
+                selectable: false;
+                subtitle-selectable: true;
+
+                styles [
+                  "property",
+                ]
+              }
+
+              Adw.ActionRow zfs_quota_row {
+                title: _("Quota");
+                selectable: false;
+                subtitle-selectable: true;
+
+                styles [
+                  "property",
+                ]
+              }
+
+              Adw.ActionRow zfs_refquota_row {
+                title: _("Refquota");
+                selectable: false;
+                subtitle-selectable: true;
+
+                styles [
+                  "property",
+                ]
+              }
+
             }
           };
         };

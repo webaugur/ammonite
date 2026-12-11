@@ -27,6 +27,7 @@
 #include <glib/gi18n.h>
 #include <gio/gunixmounts.h>
 #include <nautilus-extension.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 
@@ -140,6 +141,26 @@ struct _NautilusPropertiesWidget
     GList *emblem_rows;
     gboolean updating_emblems;
     guint emblems_busy_timeout_id;
+
+    /* ZFS dataset page (Ammonite) */
+    GtkWidget *zfs_navigation_row;
+    GtkWidget *zfs_dataset_row;
+    GtkWidget *zfs_mountpoint_row;
+    GtkWidget *zfs_scope_row;
+    GtkWidget *zfs_compression_row;
+    GtkWidget *zfs_compressratio_row;
+    GtkWidget *zfs_recordsize_row;
+    GtkWidget *zfs_atime_row;
+    GtkWidget *zfs_dedup_row;
+    GtkWidget *zfs_encryption_row;
+    GtkWidget *zfs_snapdir_row;
+    GtkWidget *zfs_used_row;
+    GtkWidget *zfs_referenced_row;
+    GtkWidget *zfs_available_row;
+    GtkWidget *zfs_quota_row;
+    GtkWidget *zfs_refquota_row;
+    GCancellable *zfs_cancellable;
+    GSubprocess *zfs_process;
 
     GtkWidget *extension_models_group;
     GtkWidget *extension_models_list_box;
@@ -938,6 +959,224 @@ should_show_emblems (NautilusPropertiesWidget *self)
     }
 
     return self->files != NULL;
+}
+
+/* ---- ZFS dataset properties, read-only (Ammonite) ---------------------- */
+
+typedef struct
+{
+    const char *property;
+    gsize row_offset;
+} ZfsPropertyRow;
+
+#define ZFS_ROW(member) G_STRUCT_OFFSET (NautilusPropertiesWidget, member)
+
+static const ZfsPropertyRow zfs_property_rows[] =
+{
+    { "compression", ZFS_ROW (zfs_compression_row) },
+    { "compressratio", ZFS_ROW (zfs_compressratio_row) },
+    { "recordsize", ZFS_ROW (zfs_recordsize_row) },
+    { "atime", ZFS_ROW (zfs_atime_row) },
+    { "dedup", ZFS_ROW (zfs_dedup_row) },
+    { "encryption", ZFS_ROW (zfs_encryption_row) },
+    { "snapdir", ZFS_ROW (zfs_snapdir_row) },
+    { "used", ZFS_ROW (zfs_used_row) },
+    { "referenced", ZFS_ROW (zfs_referenced_row) },
+    { "available", ZFS_ROW (zfs_available_row) },
+    { "quota", ZFS_ROW (zfs_quota_row) },
+    { "refquota", ZFS_ROW (zfs_refquota_row) },
+};
+
+static GtkWidget *
+zfs_row (NautilusPropertiesWidget *self,
+         gsize                     offset)
+{
+    return *(GtkWidget **) ((char *) self + offset);
+}
+
+static void
+navigate_zfs_page (NautilusPropertiesWidget *self,
+                  GParamSpec               *params,
+                  GtkWidget                *widget)
+{
+    adw_navigation_view_push_by_tag (self->nav_view, "zfs");
+}
+
+static void
+zfs_get_done_cb (GObject      *source,
+                 GAsyncResult *result,
+                 gpointer      user_data)
+{
+    g_autoptr (NautilusPropertiesWidget) self = user_data; /* ref held for the async call */
+    g_autofree char *stdout_buf = NULL;
+    g_autofree char *stderr_buf = NULL;
+    g_autoptr (GError) error = NULL;
+    g_autoptr (GHashTable) values = NULL;
+    g_auto (GStrv) lines = NULL;
+
+    if (!g_subprocess_communicate_utf8_finish (G_SUBPROCESS (source), result,
+                                              &stdout_buf, &stderr_buf, &error) ||
+        g_cancellable_is_cancelled (self->zfs_cancellable))
+    {
+        return;
+    }
+
+    g_clear_object (&self->zfs_process);
+
+    if (!g_subprocess_get_successful (G_SUBPROCESS (source)) || stdout_buf == NULL)
+    {
+        g_autofree char *msg = g_strdup_printf (_("Could not read dataset properties: %s"),
+                                               stderr_buf != NULL ? g_strstrip (stderr_buf) : "");
+
+        adw_action_row_set_subtitle (ADW_ACTION_ROW (self->zfs_navigation_row), msg);
+        return;
+    }
+
+    /* "zfs get -H -o property,value,source" prints one tab-separated line per property. */
+    values = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, (GDestroyNotify) g_strfreev);
+    lines = g_strsplit (stdout_buf, "\n", -1);
+    for (guint i = 0; lines[i] != NULL; i++)
+    {
+        g_auto (GStrv) cols = g_strsplit (lines[i], "\t", 3);
+
+        if (cols[0] != NULL && cols[1] != NULL)
+        {
+            g_hash_table_insert (values, g_strdup (cols[0]),
+                                 g_strdupv ((char **) cols + 1));
+        }
+    }
+
+    for (guint i = 0; i < G_N_ELEMENTS (zfs_property_rows); i++)
+    {
+        char **pv = g_hash_table_lookup (values, zfs_property_rows[i].property);
+        GtkWidget *row = zfs_row (self, zfs_property_rows[i].row_offset);
+        g_autofree char *text = NULL;
+
+        if (pv == NULL)
+        {
+            adw_action_row_set_subtitle (ADW_ACTION_ROW (row), "—");
+            continue;
+        }
+
+        /* pv[0] = value, pv[1] = source ("-", "default", "local", "inherited from X") */
+        if (pv[1] != NULL && pv[1][0] != '\0' && g_strcmp0 (pv[1], "-") != 0)
+        {
+            text = g_strdup_printf (_("%s (%s)"), pv[0], pv[1]);
+        }
+        else
+        {
+            text = g_strdup (pv[0]);
+        }
+
+        adw_action_row_set_subtitle (ADW_ACTION_ROW (row), text);
+    }
+
+    {
+        const char *dataset = adw_action_row_get_subtitle (ADW_ACTION_ROW (self->zfs_dataset_row));
+        char **compression = g_hash_table_lookup (values, "compression");
+        char **ratio = g_hash_table_lookup (values, "compressratio");
+        g_autofree char *summary = NULL;
+
+        if (compression != NULL && ratio != NULL)
+        {
+            summary = g_strdup_printf ("%s · %s (%s)", dataset, compression[0], ratio[0]);
+        }
+        else if (compression != NULL)
+        {
+            summary = g_strdup_printf ("%s · %s", dataset, compression[0]);
+        }
+        else
+        {
+            summary = g_strdup (dataset);
+        }
+
+        adw_action_row_set_subtitle (ADW_ACTION_ROW (self->zfs_navigation_row), summary);
+    }
+}
+
+/* Shows the ZFS row and starts an async "zfs get" only for a single local item
+ * whose backing mount is ZFS and when the zfs binary is available. */
+static void
+setup_zfs_page (NautilusPropertiesWidget *self)
+{
+    NautilusFile *file;
+    g_autoptr (GFile) location = NULL;
+    g_autofree char *path = NULL;
+    g_autofree char *real_path = NULL;
+    g_autoptr (GUnixMountEntry) mount_entry = NULL;
+    g_autofree char *zfs_binary = NULL;
+    const char *dataset;
+    const char *mount_path;
+    g_autofree char *scope = NULL;
+    g_autoptr (GError) error = NULL;
+
+    if (self->files == NULL || self->files->next != NULL)
+    {
+        return;
+    }
+
+    file = NAUTILUS_FILE (self->files->data);
+    location = nautilus_file_get_location (file);
+    path = g_file_get_path (location);
+    if (path == NULL)
+    {
+        return;
+    }
+
+    real_path = realpath (path, NULL);
+    mount_entry = g_unix_mount_entry_for (real_path != NULL ? real_path : path, NULL);
+    if (mount_entry == NULL ||
+        g_strcmp0 (g_unix_mount_entry_get_fs_type (mount_entry), "zfs") != 0)
+    {
+        return;
+    }
+
+    zfs_binary = g_find_program_in_path ("zfs");
+    if (zfs_binary == NULL)
+    {
+        return;
+    }
+
+    dataset = g_unix_mount_entry_get_device_path (mount_entry);
+    mount_path = g_unix_mount_entry_get_mount_path (mount_entry);
+    if (dataset == NULL || mount_path == NULL)
+    {
+        return;
+    }
+
+    adw_action_row_set_subtitle (ADW_ACTION_ROW (self->zfs_dataset_row), dataset);
+    adw_action_row_set_subtitle (ADW_ACTION_ROW (self->zfs_mountpoint_row), mount_path);
+
+    if (g_strcmp0 (real_path != NULL ? real_path : path, mount_path) == 0)
+    {
+        scope = g_strdup (_("Dataset mountpoint"));
+    }
+    else
+    {
+        scope = g_strdup_printf (_("Subfolder of %s — properties apply to the whole dataset"),
+                                 mount_path);
+    }
+    adw_action_row_set_subtitle (ADW_ACTION_ROW (self->zfs_scope_row), scope);
+    adw_action_row_set_subtitle (ADW_ACTION_ROW (self->zfs_navigation_row), dataset);
+    gtk_widget_set_visible (self->zfs_navigation_row, TRUE);
+
+    self->zfs_cancellable = g_cancellable_new ();
+    self->zfs_process = g_subprocess_new (G_SUBPROCESS_FLAGS_STDOUT_PIPE |
+                                         G_SUBPROCESS_FLAGS_STDERR_PIPE,
+                                         &error,
+                                         zfs_binary, "get", "-H",
+                                         "-o", "property,value,source",
+                                         "compression,compressratio,recordsize,atime,dedup,encryption,quota,refquota,used,referenced,available,mountpoint,snapdir",
+                                         dataset,
+                                         NULL);
+    if (self->zfs_process == NULL)
+    {
+        adw_action_row_set_subtitle (ADW_ACTION_ROW (self->zfs_navigation_row), error->message);
+        return;
+    }
+
+    g_subprocess_communicate_utf8_async (self->zfs_process, NULL, self->zfs_cancellable,
+                                        zfs_get_done_cb, g_object_ref (self));
 }
 
 /* ---- Folder background (Ammonite) -------------------------------------- */
@@ -4132,6 +4371,8 @@ setup_properties_widget (NautilusPropertiesWidget *self)
 
     gtk_widget_set_visible (self->background_row, should_show_folder_background (self));
 
+    setup_zfs_page (self);
+
     if (should_show_exectution_switch (self))
     {
         gtk_widget_set_visible (GTK_WIDGET (self->execution_row), TRUE);
@@ -4370,6 +4611,17 @@ real_dispose (GObject *object)
     g_clear_handle_id (&self->emblems_busy_timeout_id, g_source_remove);
     g_clear_list (&self->emblem_rows, NULL);
 
+    if (self->zfs_cancellable != NULL)
+    {
+        g_cancellable_cancel (self->zfs_cancellable);
+    }
+    if (self->zfs_process != NULL)
+    {
+        g_subprocess_force_exit (self->zfs_process);
+    }
+    g_clear_object (&self->zfs_process);
+    g_clear_object (&self->zfs_cancellable);
+
     gtk_widget_dispose_template (GTK_WIDGET (self), NAUTILUS_TYPE_PROPERTIES_WIDGET);
 }
 
@@ -4533,6 +4785,22 @@ nautilus_properties_widget_class_init (NautilusPropertiesWidgetClass *klass)
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, permissions_value_label);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, emblems_navigation_row);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, background_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_navigation_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_dataset_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_mountpoint_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_scope_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_compression_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_compressratio_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_recordsize_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_atime_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_dedup_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_encryption_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_snapdir_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_used_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_referenced_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_available_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_quota_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_refquota_row);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, emblems_value_label);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, emblems_group);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, extension_models_group);
@@ -4566,6 +4834,7 @@ nautilus_properties_widget_class_init (NautilusPropertiesWidgetClass *klass)
     gtk_widget_class_bind_template_callback (widget_class, navigate_permissions_page);
     gtk_widget_class_bind_template_callback (widget_class, navigate_emblems_page);
     gtk_widget_class_bind_template_callback (widget_class, open_folder_background);
+    gtk_widget_class_bind_template_callback (widget_class, navigate_zfs_page);
     gtk_widget_class_bind_template_callback (widget_class, clear_emblems);
     gtk_widget_class_bind_template_callback (widget_class, reset_icon);
     gtk_widget_class_bind_template_callback (widget_class, select_image_button_callback);
