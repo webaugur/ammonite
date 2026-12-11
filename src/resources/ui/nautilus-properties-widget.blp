@@ -493,6 +493,20 @@ template $NautilusPropertiesWidget: Adw.Bin {
                 }
               }
 
+              Adw.ActionRow background_row {
+                visible: false;
+                activatable: true;
+                selectable: false;
+                title: _("_Background");
+                subtitle: _("Folder color or texture");
+                use-underline: true;
+                activated => $open_folder_background(template);
+
+                Image {
+                  icon-name: "go-next-symbolic";
+                }
+              }
+
               Adw.ActionRow permissions_navigation_row {
                 activatable: true;
                 selectable: false;

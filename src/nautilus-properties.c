@@ -43,6 +43,7 @@
 #include "nautilus-module.h"
 #include "nautilus-properties-model.h"
 #include "nautilus-properties-item.h"
+#include "nautilus-folder-background.h"
 #include "nautilus-scheme.h"
 #include "nautilus-signaller.h"
 #include "nautilus-tag-manager.h"
@@ -133,6 +134,7 @@ struct _NautilusPropertiesWidget
 
     /* Emblems page (Ammonite) */
     GtkWidget *emblems_navigation_row;
+    GtkWidget *background_row;
     GtkWidget *emblems_value_label;
     AdwPreferencesGroup *emblems_group;
     GList *emblem_rows;
@@ -738,6 +740,27 @@ should_show_emblems (NautilusPropertiesWidget *self)
     }
 
     return self->files != NULL;
+}
+
+/* ---- Folder background (Ammonite) -------------------------------------- */
+
+static gboolean
+should_show_folder_background (NautilusPropertiesWidget *self)
+{
+    return self->files != NULL && self->files->next == NULL &&
+           nautilus_file_is_directory (NAUTILUS_FILE (self->files->data)) &&
+           should_show_emblems (self);
+}
+
+static void
+open_folder_background (NautilusPropertiesWidget *self,
+                        GtkWidget                *row)
+{
+    if (should_show_folder_background (self))
+    {
+        nautilus_folder_background_dialog_present (NAUTILUS_FILE (self->files->data),
+                                                   GTK_WIDGET (self));
+    }
 }
 
 static void
@@ -3909,6 +3932,8 @@ setup_properties_widget (NautilusPropertiesWidget *self)
         setup_emblems_page (self);
     }
 
+    gtk_widget_set_visible (self->background_row, should_show_folder_background (self));
+
     if (should_show_exectution_switch (self))
     {
         gtk_widget_set_visible (GTK_WIDGET (self->execution_row), TRUE);
@@ -4309,6 +4334,7 @@ nautilus_properties_widget_class_init (NautilusPropertiesWidgetClass *klass)
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, permissions_navigation_row);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, permissions_value_label);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, emblems_navigation_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, background_row);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, emblems_value_label);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, emblems_group);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, extension_models_group);
@@ -4341,6 +4367,7 @@ nautilus_properties_widget_class_init (NautilusPropertiesWidgetClass *klass)
     gtk_widget_class_bind_template_callback (widget_class, open_link_target);
     gtk_widget_class_bind_template_callback (widget_class, navigate_permissions_page);
     gtk_widget_class_bind_template_callback (widget_class, navigate_emblems_page);
+    gtk_widget_class_bind_template_callback (widget_class, open_folder_background);
     gtk_widget_class_bind_template_callback (widget_class, clear_emblems);
     gtk_widget_class_bind_template_callback (widget_class, reset_icon);
     gtk_widget_class_bind_template_callback (widget_class, select_image_button_callback);
