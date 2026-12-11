@@ -1,3 +1,17 @@
+# Ammonite
+
+**Ammonite** is a fork of GNOME Files (Nautilus 50) that restores the classic GNOME 2 spatial
+file-manager experience on GNOME 50 / GTK4: one window per folder, a classic menu bar, a status
+bar, freeform icon positioning, per-folder colors and patterns, and an emblems picker. It also
+adds read-only ZFS dataset, size and snapshot information in Properties, and runs side by side
+with stock Nautilus.
+
+**[Features and screenshots: FEATURES.md](FEATURES.md)**
+
+---
+
+## Upstream Nautilus README
+
 # nautilus
 [![Pipeline status](https://gitlab.gnome.org/GNOME/nautilus/badges/main/pipeline.svg)](https://gitlab.gnome.org/GNOME/nautilus/commits/main)
 [![coverage report](https://gitlab.gnome.org/GNOME/nautilus/badges/main/coverage.svg)](https://gitlab.gnome.org/GNOME/nautilus/commits/main) 
