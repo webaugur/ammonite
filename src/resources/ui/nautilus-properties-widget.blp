@@ -472,6 +472,27 @@ template $NautilusPropertiesWidget: Adw.Bin {
             }
 
             Adw.PreferencesGroup {
+              Adw.ActionRow emblems_navigation_row {
+                visible: false;
+                activatable: true;
+                selectable: false;
+                title: _("_Emblems");
+                use-underline: true;
+                activated => $navigate_emblems_page(template);
+
+                Label emblems_value_label {
+                  ellipsize: end;
+
+                  styles [
+                    "dim-label",
+                  ]
+                }
+
+                Image {
+                  icon-name: "go-next-symbolic";
+                }
+              }
+
               Adw.ActionRow permissions_navigation_row {
                 activatable: true;
                 selectable: false;
@@ -508,6 +529,34 @@ template $NautilusPropertiesWidget: Adw.Bin {
 
                 styles [
                   "boxed-list",
+                ]
+              }
+            }
+          };
+        };
+      }
+
+      Adw.NavigationPage {
+        tag: "emblems";
+        title: _("Emblems");
+
+        child: Adw.ToolbarView {
+          [top]
+          Adw.HeaderBar {}
+
+          content: Adw.PreferencesPage {
+            Adw.PreferencesGroup emblems_group {
+              description: _("Emblems are small icons shown on top of the file or folder icon.");
+            }
+
+            Adw.PreferencesGroup {
+              Adw.ButtonRow {
+                title: _("_Clear All Emblems");
+                use-underline: true;
+                activated => $clear_emblems(template);
+
+                styles [
+                  "destructive-action",
                 ]
               }
             }

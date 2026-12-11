@@ -131,6 +131,14 @@ struct _NautilusPropertiesWidget
     GtkWidget *permissions_navigation_row;
     GtkWidget *permissions_value_label;
 
+    /* Emblems page (Ammonite) */
+    GtkWidget *emblems_navigation_row;
+    GtkWidget *emblems_value_label;
+    AdwPreferencesGroup *emblems_group;
+    GList *emblem_rows;
+    gboolean updating_emblems;
+    guint emblems_busy_timeout_id;
+
     GtkWidget *extension_models_group;
     GtkWidget *extension_models_list_box;
 
@@ -488,6 +496,256 @@ static NautilusFile *
 get_file (NautilusPropertiesWidget *self)
 {
     return NAUTILUS_FILE (self->files->data);
+}
+
+/* ---- Emblems (Ammonite) ------------------------------------------------ */
+
+/* Keywords are stored in metadata::emblems without the "emblem-" prefix, as
+ * classic Nautilus did; NautilusFile resolves them as "emblem-<keyword>". Only
+ * emblems that exist in the active icon theme are offered. */
+static const struct
+{
+    const char *keyword;
+    const char *label;
+} emblem_table[] =
+{
+    { "favorite", N_("Favorite") },
+    { "important", N_("Important") },
+    { "urgent", N_("Urgent") },
+    { "new", N_("New") },
+    { "default", N_("Default") },
+    { "documents", N_("Documents") },
+    { "downloads", N_("Downloads") },
+    { "mail", N_("Mail") },
+    { "music", N_("Music") },
+    { "package", N_("Package") },
+    { "personal", N_("Personal") },
+    { "photos", N_("Photos") },
+    { "videos", N_("Videos") },
+    { "web", N_("Web") },
+    { "shared", N_("Shared") },
+    { "synchronized", N_("Synchronized") },
+    { "symbolic-link", N_("Symbolic Link") },
+    { "readonly", N_("Read-only") },
+    { "unreadable", N_("Unreadable") },
+    { "system", N_("System") },
+};
+
+#define EMBLEM_METADATA_PREFIX "emblem-"
+
+static gboolean
+emblem_keyword_matches (const char *stored,
+                        const char *keyword)
+{
+    if (g_str_has_prefix (stored, EMBLEM_METADATA_PREFIX))
+    {
+        stored += strlen (EMBLEM_METADATA_PREFIX);
+    }
+
+    return g_strcmp0 (stored, keyword) == 0;
+}
+
+static gboolean
+file_has_emblem (NautilusFile *file,
+                 const char   *keyword)
+{
+    g_auto (GStrv) list = nautilus_file_get_metadata_list (file, NAUTILUS_METADATA_KEY_EMBLEMS);
+
+    for (guint i = 0; list != NULL && list[i] != NULL; i++)
+    {
+        if (emblem_keyword_matches (list[i], keyword))
+        {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+static gboolean
+emblems_busy_timeout_cb (gpointer user_data)
+{
+    NautilusPropertiesWidget *self = user_data;
+
+    self->emblems_busy_timeout_id = 0;
+    gtk_widget_set_sensitive (GTK_WIDGET (self->emblems_group), TRUE);
+
+    return G_SOURCE_REMOVE;
+}
+
+/* The write goes through GVfs asynchronously and the cached metadata only
+ * catches up when the file's "changed" signal fires. Lock the page until then
+ * (or a short timeout, if the location can't store metadata) so a quick second
+ * toggle can't be computed from stale data and drop the first one. */
+static void
+set_emblems_busy (NautilusPropertiesWidget *self)
+{
+    gtk_widget_set_sensitive (GTK_WIDGET (self->emblems_group), FALSE);
+    g_clear_handle_id (&self->emblems_busy_timeout_id, g_source_remove);
+    self->emblems_busy_timeout_id = g_timeout_add_seconds (3, emblems_busy_timeout_cb, self);
+}
+
+static void
+update_emblems_state (NautilusPropertiesWidget *self)
+{
+    guint n_active = 0;
+
+    if (self->emblem_rows == NULL)
+    {
+        return;
+    }
+
+    g_clear_handle_id (&self->emblems_busy_timeout_id, g_source_remove);
+    gtk_widget_set_sensitive (GTK_WIDGET (self->emblems_group), TRUE);
+
+    self->updating_emblems = TRUE;
+    for (GList *l = self->emblem_rows; l != NULL; l = l->next)
+    {
+        const char *keyword = g_object_get_data (G_OBJECT (l->data), "emblem-keyword");
+        gboolean all_have = self->files != NULL;
+
+        for (GList *f = self->files; f != NULL && all_have; f = f->next)
+        {
+            all_have = file_has_emblem (NAUTILUS_FILE (f->data), keyword);
+        }
+
+        adw_switch_row_set_active (ADW_SWITCH_ROW (l->data), all_have);
+        n_active += all_have ? 1 : 0;
+    }
+    self->updating_emblems = FALSE;
+
+    if (n_active == 0)
+    {
+        gtk_label_set_text (GTK_LABEL (self->emblems_value_label), _("None"));
+    }
+    else
+    {
+        g_autofree char *text = g_strdup_printf ("%u", n_active);
+
+        gtk_label_set_text (GTK_LABEL (self->emblems_value_label), text);
+    }
+}
+
+static void
+write_emblems (NautilusFile *file,
+               const char   *keyword, /* NULL: clear everything */
+               gboolean      active)
+{
+    g_autoptr (GPtrArray) kept = g_ptr_array_new_with_free_func (g_free);
+    g_auto (GStrv) old = NULL;
+
+    if (keyword != NULL)
+    {
+        old = nautilus_file_get_metadata_list (file, NAUTILUS_METADATA_KEY_EMBLEMS);
+        for (guint i = 0; old != NULL && old[i] != NULL; i++)
+        {
+            if (!emblem_keyword_matches (old[i], keyword))
+            {
+                g_ptr_array_add (kept, g_strdup (old[i]));
+            }
+        }
+        if (active)
+        {
+            g_ptr_array_add (kept, g_strdup (keyword));
+        }
+    }
+
+    if (kept->len == 0)
+    {
+        /* Unsets metadata::emblems */
+        nautilus_file_set_metadata_list (file, NAUTILUS_METADATA_KEY_EMBLEMS, NULL);
+    }
+    else
+    {
+        g_ptr_array_add (kept, NULL);
+        nautilus_file_set_metadata_list (file, NAUTILUS_METADATA_KEY_EMBLEMS,
+                                         (char **) kept->pdata);
+    }
+}
+
+static void
+on_emblem_row_active_changed (AdwSwitchRow             *row,
+                              GParamSpec               *pspec,
+                              NautilusPropertiesWidget *self)
+{
+    const char *keyword = g_object_get_data (G_OBJECT (row), "emblem-keyword");
+    gboolean active = adw_switch_row_get_active (row);
+
+    if (self->updating_emblems)
+    {
+        return;
+    }
+
+    set_emblems_busy (self);
+    for (GList *l = self->files; l != NULL; l = l->next)
+    {
+        write_emblems (NAUTILUS_FILE (l->data), keyword, active);
+    }
+}
+
+static void
+clear_emblems (NautilusPropertiesWidget *self)
+{
+    set_emblems_busy (self);
+    for (GList *l = self->files; l != NULL; l = l->next)
+    {
+        write_emblems (NAUTILUS_FILE (l->data), NULL, FALSE);
+    }
+}
+
+static void
+setup_emblems_page (NautilusPropertiesWidget *self)
+{
+    GtkIconTheme *theme = gtk_icon_theme_get_for_display (gdk_display_get_default ());
+
+    for (guint i = 0; i < G_N_ELEMENTS (emblem_table); i++)
+    {
+        g_autofree char *icon_name = g_strconcat (EMBLEM_METADATA_PREFIX, emblem_table[i].keyword, NULL);
+        GtkWidget *row;
+
+        if (!gtk_icon_theme_has_icon (theme, icon_name))
+        {
+            continue;
+        }
+
+        row = adw_switch_row_new ();
+        adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), _(emblem_table[i].label));
+        adw_action_row_add_prefix (ADW_ACTION_ROW (row), gtk_image_new_from_icon_name (icon_name));
+        g_object_set_data (G_OBJECT (row), "emblem-keyword", (gpointer) emblem_table[i].keyword);
+        g_signal_connect (row, "notify::active", G_CALLBACK (on_emblem_row_active_changed), self);
+        adw_preferences_group_add (self->emblems_group, row);
+        self->emblem_rows = g_list_append (self->emblem_rows, row);
+    }
+
+    gtk_widget_set_visible (self->emblems_navigation_row, self->emblem_rows != NULL);
+    update_emblems_state (self);
+}
+
+static gboolean
+should_show_emblems (NautilusPropertiesWidget *self)
+{
+    for (GList *l = self->files; l != NULL; l = l->next)
+    {
+        NautilusFile *file = NAUTILUS_FILE (l->data);
+
+        if (nautilus_file_is_in_trash (file) ||
+            nautilus_file_is_in_recent (file) ||
+            nautilus_file_is_in_search (file) ||
+            nautilus_file_is_in_starred (file))
+        {
+            return FALSE;
+        }
+    }
+
+    return self->files != NULL;
+}
+
+static void
+navigate_emblems_page (NautilusPropertiesWidget *self,
+                       GParamSpec               *params,
+                       GtkWidget                *widget)
+{
+    adw_navigation_view_push_by_tag (self->nav_view, "emblems");
 }
 
 static void
@@ -1331,6 +1589,7 @@ properties_widget_update (NautilusPropertiesWidget *self,
         g_list_foreach (self->value_rows,
                         (GFunc) value_row_update,
                         self);
+        update_emblems_state (self);
     }
 
     update_extension_list (self);
@@ -3645,6 +3904,11 @@ setup_properties_widget (NautilusPropertiesWidget *self)
         gtk_widget_set_visible (self->permissions_navigation_row, TRUE);
     }
 
+    if (should_show_emblems (self))
+    {
+        setup_emblems_page (self);
+    }
+
     if (should_show_exectution_switch (self))
     {
         gtk_widget_set_visible (GTK_WIDGET (self->execution_row), TRUE);
@@ -3880,6 +4144,8 @@ real_dispose (GObject *object)
 
     g_clear_handle_id (&self->update_directory_contents_timeout_id, g_source_remove);
     g_clear_handle_id (&self->update_files_timeout_id, g_source_remove);
+    g_clear_handle_id (&self->emblems_busy_timeout_id, g_source_remove);
+    g_clear_list (&self->emblem_rows, NULL);
 
     gtk_widget_dispose_template (GTK_WIDGET (self), NAUTILUS_TYPE_PROPERTIES_WIDGET);
 }
@@ -4042,6 +4308,9 @@ nautilus_properties_widget_class_init (NautilusPropertiesWidgetClass *klass)
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, accessed_row);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, permissions_navigation_row);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, permissions_value_label);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, emblems_navigation_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, emblems_value_label);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, emblems_group);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, extension_models_group);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, extension_models_list_box);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, free_space_value_label);
@@ -4071,6 +4340,8 @@ nautilus_properties_widget_class_init (NautilusPropertiesWidgetClass *klass)
     gtk_widget_class_bind_template_callback (widget_class, open_parent_folder);
     gtk_widget_class_bind_template_callback (widget_class, open_link_target);
     gtk_widget_class_bind_template_callback (widget_class, navigate_permissions_page);
+    gtk_widget_class_bind_template_callback (widget_class, navigate_emblems_page);
+    gtk_widget_class_bind_template_callback (widget_class, clear_emblems);
     gtk_widget_class_bind_template_callback (widget_class, reset_icon);
     gtk_widget_class_bind_template_callback (widget_class, select_image_button_callback);
     gtk_widget_class_bind_template_callback (widget_class, on_change_permissions_clicked);
