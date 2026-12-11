@@ -46,6 +46,33 @@ Description: Replace stock Nautilus completely with Ammonite
  service files start ammonite-shell. To go back to stock Nautilus, remove this
  package and reinstall nautilus.
 
+Package: ammonite-recent-nanny
+Version: 0.4.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 72
+Depends: python3
+Enhances: ammonite-shell
+Filename: pool/main/a/ammonite-recent-nanny/ammonite-recent-nanny_0.4.0-1_all.deb
+Size: 19224
+MD5sum: 9c9f4429a7aec6aca76f91e0ce9585fd
+SHA1: 135d6af11c140b1920c270b6a23148831b4a219b
+SHA256: 51b45c8055d1e73a42bfb1363bf1dc7ed9828c332feb07669e477d5fc6779e1a
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Keep GTK Recent Files clean and trimmed (Ammonite addon)
+ Optional addon that keeps ~/.local/share/recently-used.xbel, the Recent
+ Files list used by GTK Open/Save dialogs, clean and trimmed before you need
+ it. It drops entries for missing local files, files on removable or network
+ mounts that are not currently mounted (without ever touching them),
+ non-file URIs, entries older than 30 days, and all but the 100 newest.
+ .
+ A systemd user timer (hourly, and 2 minutes after boot) and a path unit
+ (whenever the list changes) run /usr/bin/ammonite-recent-nanny. The list is
+ rewritten only when something changed, atomically and with mode 0600.
+ Settings go in ~/.config/ammonite/recent-nanny.conf.
+
 Package: ammonite-replace-nautilus
 Version: 0.4.0-1
 Architecture: all
