@@ -2574,6 +2574,50 @@ action_show_hidden_files (GSimpleAction *action,
     g_simple_action_set_state (action, state);
 }
 
+/* Ammonite: GNOME 2 manual icon layout (icon view, local folders). */
+static void
+action_arrange_manually (GSimpleAction *action,
+                         GVariant      *state,
+                         gpointer       user_data)
+{
+    NautilusFilesView *self = NAUTILUS_FILES_VIEW (user_data);
+
+    if (NAUTILUS_IS_GRID_VIEW (self->list_base))
+    {
+        nautilus_grid_view_set_manual_layout (NAUTILUS_GRID_VIEW (self->list_base),
+                                              g_variant_get_boolean (state));
+    }
+    nautilus_files_view_update_actions_state (self);
+}
+
+static void
+action_keep_aligned (GSimpleAction *action,
+                     GVariant      *state,
+                     gpointer       user_data)
+{
+    NautilusFilesView *self = NAUTILUS_FILES_VIEW (user_data);
+
+    if (NAUTILUS_IS_GRID_VIEW (self->list_base))
+    {
+        nautilus_grid_view_set_keep_aligned (NAUTILUS_GRID_VIEW (self->list_base),
+                                             g_variant_get_boolean (state));
+    }
+    nautilus_files_view_update_actions_state (self);
+}
+
+static void
+action_clean_up_by_name (GSimpleAction *action,
+                         GVariant      *parameter,
+                         gpointer       user_data)
+{
+    NautilusFilesView *self = NAUTILUS_FILES_VIEW (user_data);
+
+    if (NAUTILUS_IS_GRID_VIEW (self->list_base))
+    {
+        nautilus_grid_view_clean_up_by_name (NAUTILUS_GRID_VIEW (self->list_base));
+    }
+}
+
 static void
 action_sort_order_changed (GSimpleAction *action,
                            GVariant      *value,
@@ -6854,6 +6898,9 @@ const GActionEntry view_entries[] =
     { .name = "zoom-standard", .activate = action_zoom_standard },
     { .name = "sort", .parameter_type = "(sb)", .state = "('invalid',false)", .change_state = action_sort_order_changed },
     { .name = "show-hidden-files", .state = "true", .change_state = action_show_hidden_files },
+    { .name = "arrange-manually", .state = "false", .change_state = action_arrange_manually },
+    { .name = "keep-aligned", .state = "false", .change_state = action_keep_aligned },
+    { .name = "clean-up-by-name", .activate = action_clean_up_by_name },
     { .name = "visible-columns", .activate = action_visible_columns },
     { .name = "visible-captions", .activate = action_visible_captions },
     /* Background menu */
@@ -7723,6 +7770,26 @@ nautilus_files_view_update_actions_state (NautilusFilesView *self)
                                          "visible-columns");
     g_simple_action_set_enabled (G_SIMPLE_ACTION (action),
                                  NAUTILUS_IS_LIST_VIEW (self->list_base));
+
+    {
+        gboolean is_grid = NAUTILUS_IS_GRID_VIEW (self->list_base);
+        gboolean manual = is_grid && nautilus_grid_view_get_manual_layout (NAUTILUS_GRID_VIEW (self->list_base));
+        gboolean can_manual = is_grid && mode == NAUTILUS_MODE_BROWSE &&
+                              nautilus_grid_view_can_manual_layout (NAUTILUS_GRID_VIEW (self->list_base));
+
+        action = g_action_map_lookup_action (G_ACTION_MAP (view_action_group), "arrange-manually");
+        g_simple_action_set_enabled (G_SIMPLE_ACTION (action), manual || can_manual);
+        g_simple_action_set_state (G_SIMPLE_ACTION (action), g_variant_new_boolean (manual));
+
+        action = g_action_map_lookup_action (G_ACTION_MAP (view_action_group), "keep-aligned");
+        g_simple_action_set_enabled (G_SIMPLE_ACTION (action), manual);
+        g_simple_action_set_state (G_SIMPLE_ACTION (action),
+                                   g_variant_new_boolean (is_grid &&
+                                                          nautilus_grid_view_get_keep_aligned (NAUTILUS_GRID_VIEW (self->list_base))));
+
+        action = g_action_map_lookup_action (G_ACTION_MAP (view_action_group), "clean-up-by-name");
+        g_simple_action_set_enabled (G_SIMPLE_ACTION (action), manual);
+    }
 
     action = g_action_map_lookup_action (G_ACTION_MAP (view_action_group),
                                          "visible-captions");
@@ -9752,6 +9819,13 @@ create_inner_view (NautilusFilesView *self,
     if (mode != NAUTILUS_MODE_BROWSE)
     {
         nautilus_list_base_disable_dnd (self->list_base);
+    }
+
+    if (NAUTILUS_IS_GRID_VIEW (self->list_base))
+    {
+        g_signal_connect_object (self->list_base, "notify::manual-layout",
+                                 G_CALLBACK (nautilus_files_view_update_actions_state), self,
+                                 G_CONNECT_SWAPPED);
     }
 
     gtk_overlay_set_child (GTK_OVERLAY (self->overlay), GTK_WIDGET (self->list_base));

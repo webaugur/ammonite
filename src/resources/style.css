@@ -171,6 +171,23 @@
   border-radius: 12px;
 }
 
+/* Ammonite: manual (freeform) icon canvas. GtkGridView draws selection on its
+ * child rows; the canvas has no rows, so the cell itself carries the state. */
+.nautilus-grid-view .ammonite-canvas {
+  background: none;
+  --accent-bg-color: #959595;
+  --accent-color: oklab(from var(--accent-bg-color) var(--standalone-color-oklab));
+}
+.nautilus-grid-view .ammonite-canvas > .nautilus-view-cell:hover {
+  background-color: color-mix(in srgb, currentColor 7%, transparent);
+}
+.nautilus-grid-view .ammonite-canvas > .nautilus-view-cell:selected {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 32%, transparent);
+}
+.nautilus-grid-view .ammonite-canvas > .nautilus-view-cell:selected:hover {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 40%, transparent);
+}
+
 /* Column view */
 
 /* Setup padding on the list. Horizontal padding must be set on the columnview

@@ -87,7 +87,8 @@ nautilus_folder_background_build_css (NautilusFile *directory)
     }
     g_string_append (css, "}\n"
                           "." BG_CLASS " scrolledwindow, ." BG_CLASS " viewport,\n"
-                          "." BG_CLASS " gridview, ." BG_CLASS " listview, ." BG_CLASS " columnview {\n"
+                          "." BG_CLASS " gridview, ." BG_CLASS " listview, ." BG_CLASS " columnview,\n"
+                          "." BG_CLASS " .ammonite-canvas {\n"
                           "  background: none;\n  background-color: transparent;\n");
     if (fg != NULL)
     {

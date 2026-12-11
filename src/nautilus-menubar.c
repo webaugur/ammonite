@@ -148,6 +148,13 @@ build_view_menu (void)
     g_clear_object (&section);
 
     section = g_menu_new ();
+    append_item (section, _("Arrange Items _Manually"), "win.view.arrange-manually");
+    append_item (section, _("_Keep Aligned"), "win.view.keep-aligned");
+    append_item (section, _("_Clean Up by Name"), "win.view.clean-up-by-name");
+    g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
+    g_clear_object (&section);
+
+    section = g_menu_new ();
     append_item (section, _("Show _Hidden Files"), "win.view.show-hidden-files");
     append_item (section, _("Show _Menu Bar"), "win.show-menubar");
     append_item (section, _("Show _Status Bar"), "win.show-statusbar");

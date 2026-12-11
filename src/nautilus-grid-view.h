@@ -16,4 +16,14 @@ G_DECLARE_FINAL_TYPE (NautilusGridView, nautilus_grid_view, NAUTILUS, GRID_VIEW,
 
 NautilusGridView *nautilus_grid_view_new (void);
 
+/* Ammonite: GNOME 2 style manual ("Arrange Items Manually") layout. */
+gboolean nautilus_grid_view_get_manual_layout     (NautilusGridView *self);
+gboolean nautilus_grid_view_can_manual_layout     (NautilusGridView *self);
+void     nautilus_grid_view_set_manual_layout     (NautilusGridView *self,
+                                                   gboolean          manual);
+gboolean nautilus_grid_view_get_keep_aligned      (NautilusGridView *self);
+void     nautilus_grid_view_set_keep_aligned      (NautilusGridView *self,
+                                                   gboolean          keep_aligned);
+void     nautilus_grid_view_clean_up_by_name      (NautilusGridView *self);
+
 G_END_DECLS

@@ -52,4 +52,11 @@
 #define NAUTILUS_METADATA_KEY_SPATIAL_ZOOM_LEVEL	"ammonite-spatial-zoom-level"
 #define NAUTILUS_METADATA_KEY_SPATIAL_SCROLL_Y		"ammonite-spatial-scroll-y"
 
+/* Ammonite: GNOME 2 style manual icon layout. The first two live on the
+ * folder, the positions ("x,y" in pixels) on each file. */
+#define NAUTILUS_METADATA_KEY_ICON_VIEW_AUTO_LAYOUT	"ammonite-icon-view-auto-layout"
+#define NAUTILUS_METADATA_KEY_ICON_VIEW_KEEP_ALIGNED	"ammonite-icon-view-keep-aligned"
+#define NAUTILUS_METADATA_KEY_ICON_POSITION		"ammonite-icon-position"
+#define NAUTILUS_METADATA_KEY_LEGACY_ICON_POSITION	"nautilus-icon-position"
+
 guint nautilus_metadata_get_id (const char *metadata);

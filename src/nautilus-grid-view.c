@@ -6,6 +6,10 @@
 
 #include "nautilus-grid-view.h"
 
+#include "nautilus-canvas-view.h"
+#include "nautilus-file-private.h"
+#include "nautilus-metadata.h"
+
 #include "nautilus-file.h"
 #include "nautilus-global-preferences.h"
 #include "nautilus-grid-cell.h"
@@ -30,7 +34,23 @@ struct _NautilusGridView
 
     GQuark sort_attribute;
     gboolean reversed;
+
+    /* Ammonite: manual (freeform) layout */
+    NautilusCanvasView *canvas;          /* owned (sunk) reference */
+    gboolean manual_active;
+    gboolean keep_aligned;
+    NautilusFile *watched_directory;     /* owned */
+    NautilusViewModel *watched_model;    /* owned */
 };
+
+enum
+{
+    PROP_0,
+    PROP_MANUAL_LAYOUT,
+    N_PROPS
+};
+
+static GParamSpec *properties[N_PROPS] = { NULL, };
 
 G_DEFINE_TYPE (NautilusGridView, nautilus_grid_view, NAUTILUS_TYPE_LIST_BASE)
 
@@ -94,6 +114,8 @@ update_sort_directories_first (NautilusGridView *self)
     }
 }
 
+static void watch_directory_file (NautilusGridView *self);
+
 static void
 nautilus_grid_view_setup_directory (NautilusListBase  *list_base,
                                     NautilusDirectory *new_directory)
@@ -103,6 +125,7 @@ nautilus_grid_view_setup_directory (NautilusListBase  *list_base,
     NAUTILUS_LIST_BASE_CLASS (nautilus_grid_view_parent_class)->setup_directory (list_base, new_directory);
 
     update_sort_directories_first (self);
+    watch_directory_file (self);
 }
 
 static guint
@@ -221,6 +244,13 @@ real_preview_selection_event (NautilusListBase *list_base,
 {
     NautilusGridView *self = NAUTILUS_GRID_VIEW (list_base);
     guint direction_keyval;
+
+    if (self->manual_active)
+    {
+        NAUTILUS_LIST_BASE_CLASS (nautilus_grid_view_parent_class)->preview_selection_event (list_base, direction);
+        return;
+    }
+
     g_autoptr (GtkShortcutTrigger) direction_trigger = NULL;
     g_autoptr (GListModel) controllers = NULL;
     gboolean success = FALSE;
@@ -345,6 +375,12 @@ real_scroll_to (NautilusListBase   *list_base_view,
 {
     NautilusGridView *self = NAUTILUS_GRID_VIEW (list_base_view);
 
+    if (self->manual_active)
+    {
+        nautilus_canvas_view_scroll_to (self->canvas, position, flags, scroll);
+        return;
+    }
+
     gtk_grid_view_scroll_to (self->view_ui, position, flags, scroll);
 }
 
@@ -399,6 +435,25 @@ on_captions_preferences_changed (NautilusGridView *self)
 static void
 dispose (GObject *object)
 {
+    NautilusGridView *self = NAUTILUS_GRID_VIEW (object);
+
+    if (self->watched_directory != NULL)
+    {
+        g_signal_handlers_disconnect_by_data (self->watched_directory, self);
+        g_clear_object (&self->watched_directory);
+    }
+    if (self->watched_model != NULL)
+    {
+        g_signal_handlers_disconnect_by_data (self->watched_model, self);
+        g_clear_object (&self->watched_model);
+    }
+    if (self->canvas != NULL)
+    {
+        nautilus_canvas_view_set_model (self->canvas, NULL);
+        g_clear_object (&self->canvas);
+    }
+    g_clear_object (&self->view_ui);
+
     G_OBJECT_CLASS (nautilus_grid_view_parent_class)->dispose (object);
 }
 
@@ -480,6 +535,213 @@ setup_cell (GtkSignalListItemFactory *factory,
     gtk_expression_bind (expression, listitem, "accessible-label", listitem);
 }
 
+/* ---- Ammonite: manual (freeform) layout ---- */
+
+static gboolean
+directory_allows_manual (NautilusGridView *self)
+{
+    NautilusFile *dir = nautilus_list_base_get_directory_as_file (NAUTILUS_LIST_BASE (self));
+    g_autoptr (GFile) location = NULL;
+
+    if (dir == NULL ||
+        nautilus_file_is_in_search (dir) ||
+        nautilus_file_is_in_recent (dir) ||
+        nautilus_file_is_in_starred (dir) ||
+        nautilus_file_is_in_trash (dir))
+    {
+        return FALSE;
+    }
+
+    location = nautilus_file_get_location (dir);
+    return location != NULL && g_file_is_native (location);
+}
+
+static gboolean
+manual_requested (NautilusGridView *self)
+{
+    NautilusFile *dir = nautilus_list_base_get_directory_as_file (NAUTILUS_LIST_BASE (self));
+
+    return dir != NULL &&
+           g_strcmp0 (nautilus_file_get_metadata (dir, NAUTILUS_METADATA_KEY_ICON_VIEW_AUTO_LAYOUT, "true"),
+                      "false") == 0;
+}
+
+static guint
+get_n_items (NautilusGridView *self)
+{
+    NautilusViewModel *model = nautilus_list_base_get_model (NAUTILUS_LIST_BASE (self));
+
+    return model != NULL ? g_list_model_get_n_items (G_LIST_MODEL (model)) : 0;
+}
+
+gboolean
+nautilus_grid_view_can_manual_layout (NautilusGridView *self)
+{
+    g_return_val_if_fail (NAUTILUS_IS_GRID_VIEW (self), FALSE);
+
+    return directory_allows_manual (self) &&
+           get_n_items (self) <= NAUTILUS_CANVAS_VIEW_MAX_ITEMS;
+}
+
+static void
+update_layout_mode (NautilusGridView *self)
+{
+    NautilusViewModel *model = nautilus_list_base_get_model (NAUTILUS_LIST_BASE (self));
+    GtkWidget *scrolled_window = nautilus_list_base_get_scrolled_window (NAUTILUS_LIST_BASE (self));
+    NautilusFile *dir = nautilus_list_base_get_directory_as_file (NAUTILUS_LIST_BASE (self));
+    gboolean want;
+
+    self->keep_aligned = (dir != NULL &&
+                          g_strcmp0 (nautilus_file_get_metadata (dir, NAUTILUS_METADATA_KEY_ICON_VIEW_KEEP_ALIGNED, "false"),
+                                     "true") == 0);
+    nautilus_canvas_view_set_keep_aligned (self->canvas, self->keep_aligned);
+
+    want = manual_requested (self) && nautilus_grid_view_can_manual_layout (self);
+    if (want == self->manual_active)
+    {
+        return;
+    }
+
+    self->manual_active = want;
+    if (want)
+    {
+        gtk_grid_view_set_model (self->view_ui, NULL);
+        gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scrolled_window), GTK_WIDGET (self->canvas));
+        nautilus_canvas_view_set_model (self->canvas, model);
+    }
+    else
+    {
+        nautilus_canvas_view_set_model (self->canvas, NULL);
+        gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scrolled_window), GTK_WIDGET (self->view_ui));
+        gtk_grid_view_set_model (self->view_ui, GTK_SELECTION_MODEL (model));
+    }
+
+    g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_MANUAL_LAYOUT]);
+}
+
+static void
+watch_directory_file (NautilusGridView *self)
+{
+    NautilusFile *dir = nautilus_list_base_get_directory_as_file (NAUTILUS_LIST_BASE (self));
+
+    if (dir != self->watched_directory)
+    {
+        if (self->watched_directory != NULL)
+        {
+            g_signal_handlers_disconnect_by_data (self->watched_directory, self);
+            g_clear_object (&self->watched_directory);
+        }
+        if (dir != NULL)
+        {
+            self->watched_directory = g_object_ref (dir);
+            g_signal_connect_swapped (dir, "changed", G_CALLBACK (update_layout_mode), self);
+        }
+    }
+
+    update_layout_mode (self);
+}
+
+/* Write folder metadata and update the cached copy right away, so the view
+ * does not wait for the GVfs round trip (which re-reads it later anyway). */
+static void
+set_directory_metadata (NautilusGridView *self,
+                        const char       *key,
+                        const char       *value)
+{
+    NautilusFile *dir = nautilus_list_base_get_directory_as_file (NAUTILUS_LIST_BASE (self));
+    g_autoptr (GFileInfo) info = g_file_info_new ();
+    g_autofree char *gio_key = g_strconcat ("metadata::", key, NULL);
+
+    if (dir == NULL)
+    {
+        return;
+    }
+
+    nautilus_file_set_metadata (dir, key, NULL, value);
+    g_file_info_set_attribute_string (info, gio_key, value);
+    nautilus_file_update_metadata_from_info (dir, info);
+}
+
+gboolean
+nautilus_grid_view_get_manual_layout (NautilusGridView *self)
+{
+    g_return_val_if_fail (NAUTILUS_IS_GRID_VIEW (self), FALSE);
+
+    return self->manual_active;
+}
+
+void
+nautilus_grid_view_set_manual_layout (NautilusGridView *self,
+                                      gboolean          manual)
+{
+    g_return_if_fail (NAUTILUS_IS_GRID_VIEW (self));
+
+    if (!directory_allows_manual (self))
+    {
+        return;
+    }
+
+    set_directory_metadata (self, NAUTILUS_METADATA_KEY_ICON_VIEW_AUTO_LAYOUT, manual ? "false" : "true");
+    update_layout_mode (self);
+}
+
+gboolean
+nautilus_grid_view_get_keep_aligned (NautilusGridView *self)
+{
+    g_return_val_if_fail (NAUTILUS_IS_GRID_VIEW (self), FALSE);
+
+    return self->keep_aligned;
+}
+
+void
+nautilus_grid_view_set_keep_aligned (NautilusGridView *self,
+                                     gboolean          keep_aligned)
+{
+    g_return_if_fail (NAUTILUS_IS_GRID_VIEW (self));
+
+    if (!directory_allows_manual (self))
+    {
+        return;
+    }
+
+    set_directory_metadata (self, NAUTILUS_METADATA_KEY_ICON_VIEW_KEEP_ALIGNED, keep_aligned ? "true" : "false");
+    update_layout_mode (self);
+}
+
+void
+nautilus_grid_view_clean_up_by_name (NautilusGridView *self)
+{
+    g_return_if_fail (NAUTILUS_IS_GRID_VIEW (self));
+
+    if (self->manual_active)
+    {
+        nautilus_canvas_view_clean_up_by_name (self->canvas);
+    }
+}
+
+static void
+get_property (GObject    *object,
+              guint       prop_id,
+              GValue     *value,
+              GParamSpec *pspec)
+{
+    NautilusGridView *self = NAUTILUS_GRID_VIEW (object);
+
+    switch (prop_id)
+    {
+        case PROP_MANUAL_LAYOUT:
+        {
+            g_value_set_boolean (value, self->manual_active);
+        }
+        break;
+
+        default:
+        {
+            G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
+        }
+    }
+}
+
 static void
 on_model_changed (NautilusGridView *self)
 {
@@ -491,7 +753,26 @@ on_model_changed (NautilusGridView *self)
                                              !nautilus_view_model_get_single_selection (model));
     }
 
-    gtk_grid_view_set_model (self->view_ui, GTK_SELECTION_MODEL (model));
+    if (self->watched_model != NULL)
+    {
+        g_signal_handlers_disconnect_by_data (self->watched_model, self);
+        g_clear_object (&self->watched_model);
+    }
+    if (model != NULL)
+    {
+        self->watched_model = g_object_ref (model);
+        g_signal_connect_swapped (model, "items-changed", G_CALLBACK (update_layout_mode), self);
+    }
+
+    if (self->manual_active)
+    {
+        nautilus_canvas_view_set_model (self->canvas, model);
+    }
+    else
+    {
+        gtk_grid_view_set_model (self->view_ui, GTK_SELECTION_MODEL (model));
+    }
+    update_layout_mode (self);
 }
 static GtkGridView *
 create_view_ui (NautilusGridView *self)
@@ -539,6 +820,12 @@ nautilus_grid_view_class_init (NautilusGridViewClass *klass)
 
     object_class->dispose = dispose;
     object_class->finalize = finalize;
+    object_class->get_property = get_property;
+
+    properties[PROP_MANUAL_LAYOUT] = g_param_spec_boolean ("manual-layout", NULL, NULL,
+                                                           FALSE,
+                                                           G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+    g_object_class_install_properties (object_class, N_PROPS, properties);
 
     list_base_view_class->get_icon_size = real_get_icon_size;
     list_base_view_class->get_sort_state = real_get_sort_state;
@@ -567,7 +854,9 @@ nautilus_grid_view_init (NautilusGridView *self)
                              G_CONNECT_SWAPPED);
 
 
-    self->view_ui = create_view_ui (self);
+    self->view_ui = g_object_ref_sink (create_view_ui (self));
+    self->canvas = g_object_ref_sink (nautilus_canvas_view_new (NAUTILUS_LIST_BASE (self),
+                                                                self->caption_attributes));
     nautilus_list_base_setup_gestures (NAUTILUS_LIST_BASE (self));
 
     g_signal_connect_swapped (self, "notify::model", G_CALLBACK (on_model_changed), self);
