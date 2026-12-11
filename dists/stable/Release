@@ -4,11 +4,11 @@ Suite: stable
 Codename: stable
 Architectures: amd64
 Components: main
-Date: Fri, 11 Dec 2026 21:28:33 UTC
+Date: Fri, 11 Dec 2026 21:55:11 UTC
 Description: Ammonite APT repository (ammonite-shell)
 MD5Sum:
- 8515146cc3fb0b62eb4767c73dacbcfd     1647 main/binary-amd64/Packages
- 384995abe9299dd575729803e6c73c69      914 main/binary-amd64/Packages.gz
+ 2e50ce3a87ee7bc6e350f7ba772c5581     1647 main/binary-amd64/Packages
+ 6c97a28e1a052c548c263a1bfe9696a9      918 main/binary-amd64/Packages.gz
 SHA256:
- 1e1646e8ff74ebb5ccc12b430801ad757abf3737f5cf20e0a988abe0a45da96c     1647 main/binary-amd64/Packages
- a31058c15ad9886ad68415d8d32d13db51593a313723b2f216cb2631772bed2e      914 main/binary-amd64/Packages.gz
+ 2d2452cb1dfc3ca04343d1710dcabac4f3cb74db0f04feb7d90aabcce23f53c9     1647 main/binary-amd64/Packages
+ da1465ef404c08d290b97d6d3698978dda4e485e971668fcd825ab95dd0b1cdf      918 main/binary-amd64/Packages.gz
