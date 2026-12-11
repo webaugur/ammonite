@@ -158,3 +158,41 @@ if appstreamcli.found()
 endif
 
 subdir('ontology')
+
+# Ammonite: optional classic GNOME 2 Nautilus folder background pattern pack
+# (see data/patterns/README.md). The dialog hides its Patterns section when
+# the installed folder is missing or empty.
+if get_option('pattern-pack')
+  install_data(
+    'patterns/README.md',
+    'patterns/blue_gray_rough.png',
+    'patterns/blue_ridge.png',
+    'patterns/blue_type.png',
+    'patterns/brushed_metal.png',
+    'patterns/burlap.jpg',
+    'patterns/camouflage.png',
+    'patterns/chalk.jpg',
+    'patterns/cork.png',
+    'patterns/countertop.png',
+    'patterns/dots.png',
+    'patterns/fibers.png',
+    'patterns/fleur_de_lis.png',
+    'patterns/floral.png',
+    'patterns/fossil.png',
+    'patterns/green_weave.png',
+    'patterns/ice.png',
+    'patterns/manila_paper.png',
+    'patterns/moss_ridge.png',
+    'patterns/numbers.png',
+    'patterns/ocean_stripes.png',
+    'patterns/purple_marble.png',
+    'patterns/ridged_paper.png',
+    'patterns/rough_paper.png',
+    'patterns/sky_ridge.png',
+    'patterns/snow_ridge.png',
+    'patterns/stucco.jpg',
+    'patterns/terracotta.png',
+    'patterns/wavy_white.png',
+    install_dir: join_paths(datadir, 'ammonite', 'patterns'),
+  )
+endif

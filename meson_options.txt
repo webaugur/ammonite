@@ -73,3 +73,10 @@ option(
   value: '',
   description: 'Build with specified application ID',
 )
+
+option(
+  'pattern-pack',
+  type: 'boolean',
+  value: true,
+  description: 'Install optional classic GNOME 2 folder background pattern pack',
+)

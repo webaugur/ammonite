@@ -6,6 +6,8 @@
 #include <adwaita.h>
 #include <glib/gi18n.h>
 
+#include <config.h>
+
 #include "nautilus-folder-background.h"
 #include "nautilus-metadata.h"
 
@@ -166,6 +168,191 @@ update_image_subtitle (DialogData *data)
     adw_action_row_set_subtitle (data->image_row, base != NULL ? base : _("None"));
 }
 
+/* ---- Pattern pack ----
+ *
+ * Optional classic GNOME 2 Nautilus tiled patterns, installed to
+ * <prefix>/share/ammonite/patterns when -Dpattern-pack=true. Patterns the user
+ * drops in ~/.local/share/ammonite/patterns are picked up too. */
+
+typedef struct
+{
+    char *path;
+    char *label;
+} Pattern;
+
+static void
+pattern_free (Pattern *pattern)
+{
+    g_free (pattern->path);
+    g_free (pattern->label);
+    g_free (pattern);
+}
+
+/* "blue_ridge.png" -> "Blue Ridge" */
+static char *
+pattern_label_from_name (const char *name)
+{
+    g_autofree char *stem = NULL;
+    g_auto (GStrv) words = NULL;
+    GString *label = g_string_new (NULL);
+    const char *dot = strrchr (name, '.');
+
+    stem = dot != NULL ? g_strndup (name, dot - name) : g_strdup (name);
+    g_strdelimit (stem, "_-", ' ');
+    words = g_strsplit (stem, " ", -1);
+    for (guint i = 0; words[i] != NULL; i++)
+    {
+        g_autofree char *up = NULL;
+
+        if (*words[i] == '\0')
+        {
+            continue;
+        }
+        up = g_utf8_strup (words[i], g_utf8_next_char (words[i]) - words[i]);
+        if (label->len > 0)
+        {
+            g_string_append_c (label, ' ');
+        }
+        g_string_append (label, up);
+        g_string_append (label, g_utf8_next_char (words[i]));
+    }
+    return g_string_free (label, FALSE);
+}
+
+static gboolean
+is_pattern_name (const char *name)
+{
+    static const char * const exts[] = { ".png", ".jpg", ".jpeg", ".svg", ".webp" };
+    g_autofree char *lower = g_ascii_strdown (name, -1);
+
+    if (*name == '.')
+    {
+        return FALSE;
+    }
+    for (guint i = 0; i < G_N_ELEMENTS (exts); i++)
+    {
+        if (g_str_has_suffix (lower, exts[i]))
+        {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+static void
+collect_patterns (GHashTable *by_name,
+                  const char *dir_path)
+{
+    g_autoptr (GDir) dir = g_dir_open (dir_path, 0, NULL);
+    const char *name;
+
+    if (dir == NULL)
+    {
+        return;
+    }
+    while ((name = g_dir_read_name (dir)) != NULL)
+    {
+        g_autofree char *path = NULL;
+        Pattern *pattern;
+
+        if (!is_pattern_name (name))
+        {
+            continue;
+        }
+        path = g_build_filename (dir_path, name, NULL);
+        if (!g_file_test (path, G_FILE_TEST_IS_REGULAR))
+        {
+            continue;
+        }
+        pattern = g_new0 (Pattern, 1);
+        pattern->path = g_steal_pointer (&path);
+        pattern->label = pattern_label_from_name (name);
+        /* A user pattern with the same file name replaces the bundled one. */
+        g_hash_table_replace (by_name, g_strdup (name), pattern);
+    }
+}
+
+static int
+compare_patterns (gconstpointer a,
+                  gconstpointer b)
+{
+    const Pattern *pa = *(Pattern * const *) a;
+    const Pattern *pb = *(Pattern * const *) b;
+
+    return g_utf8_collate (pa->label, pb->label);
+}
+
+/* Returns a GPtrArray of Pattern, sorted by label; empty if no pack is present. */
+static GPtrArray *
+load_patterns (void)
+{
+    g_autoptr (GHashTable) by_name = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, (GDestroyNotify) pattern_free);
+    g_autofree char *system_dir = g_build_filename (NAUTILUS_PREFIX_DATADIR, "ammonite", "patterns", NULL);
+    g_autofree char *user_dir = g_build_filename (g_get_user_data_dir (), "ammonite", "patterns", NULL);
+    GPtrArray *patterns = g_ptr_array_new_with_free_func ((GDestroyNotify) pattern_free);
+    GHashTableIter iter;
+    gpointer value;
+
+    collect_patterns (by_name, system_dir);
+    collect_patterns (by_name, user_dir);
+
+    g_hash_table_iter_init (&iter, by_name);
+    while (g_hash_table_iter_next (&iter, NULL, &value))
+    {
+        Pattern *pattern = value;
+
+        g_ptr_array_add (patterns, pattern);
+        g_hash_table_iter_steal (&iter);
+    }
+    g_ptr_array_sort (patterns, compare_patterns);
+    return patterns;
+}
+
+static void
+on_pattern_clicked (GtkButton *button,
+                    gpointer   user_data)
+{
+    DialogData *data = user_data;
+    const char *path = g_object_get_data (G_OBJECT (button), "ammonite-pattern");
+    g_autoptr (GFile) file = g_file_new_for_path (path);
+    g_autofree char *uri = g_file_get_uri (file);
+
+    /* Patterns are opaque textures, so drop any solid colour underneath to
+     * match what the swatch shows. */
+    nautilus_file_set_metadata (data->directory,
+                                NAUTILUS_METADATA_KEY_CUSTOM_BACKGROUND_IMAGE,
+                                NULL, uri);
+    nautilus_file_set_metadata (data->directory,
+                                NAUTILUS_METADATA_KEY_CUSTOM_BACKGROUND_COLOR,
+                                NULL, NULL);
+    /* Set the subtitle directly: the cached metadata only catches up once
+     * GVfs has finished writing. */
+    g_autofree char *base = g_path_get_basename (path);
+
+    adw_action_row_set_subtitle (data->image_row, base);
+}
+
+static GtkWidget *
+make_pattern_button (Pattern    *pattern,
+                     DialogData *data)
+{
+    GtkWidget *button = gtk_button_new ();
+    GtkWidget *picture = gtk_picture_new_for_filename (pattern->path);
+
+    gtk_picture_set_content_fit (GTK_PICTURE (picture), GTK_CONTENT_FIT_COVER);
+    gtk_picture_set_can_shrink (GTK_PICTURE (picture), TRUE);
+    gtk_widget_set_size_request (picture, 72, 54);
+    gtk_widget_set_overflow (picture, GTK_OVERFLOW_HIDDEN);
+    gtk_button_set_child (GTK_BUTTON (button), picture);
+    gtk_widget_add_css_class (button, "ammonite-pattern-swatch");
+    gtk_widget_set_tooltip_text (button, pattern->label);
+    gtk_accessible_update_property (GTK_ACCESSIBLE (button),
+                                    GTK_ACCESSIBLE_PROPERTY_LABEL, pattern->label, -1);
+    g_object_set_data_full (G_OBJECT (button), "ammonite-pattern", g_strdup (pattern->path), g_free);
+    g_signal_connect (button, "clicked", G_CALLBACK (on_pattern_clicked), data);
+    return button;
+}
+
 static void
 on_image_chosen (GObject      *source,
                  GAsyncResult *res,
@@ -234,6 +421,7 @@ ensure_swatch_css (void)
     done = TRUE;
 
     css = g_string_new (".ammonite-swatch { min-width: 44px; min-height: 32px; padding: 0; }\n");
+    g_string_append (css, ".ammonite-pattern-swatch { padding: 2px; }\n");
     for (guint i = 0; i < G_N_ELEMENTS (swatches); i++)
     {
         g_string_append_printf (css, ".ammonite-swatch-%u { background: %s; }\n", i, swatches[i].color);
@@ -332,6 +520,41 @@ nautilus_folder_background_dialog_present (NautilusFile *directory,
     adw_action_row_set_activatable_widget (ADW_ACTION_ROW (row), button);
     adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
     adw_preferences_page_add (ADW_PREFERENCES_PAGE (page), ADW_PREFERENCES_GROUP (group));
+
+    /* Patterns (optional pack) */
+    {
+        g_autoptr (GPtrArray) patterns = load_patterns ();
+
+        if (patterns->len > 0)
+        {
+            GtkWidget *scrolled;
+
+            group = adw_preferences_group_new ();
+            adw_preferences_group_set_title (ADW_PREFERENCES_GROUP (group), _("Patterns"));
+            adw_preferences_group_set_description (ADW_PREFERENCES_GROUP (group),
+                                                   _("Classic tiled patterns."));
+            flow = gtk_flow_box_new ();
+            gtk_flow_box_set_selection_mode (GTK_FLOW_BOX (flow), GTK_SELECTION_NONE);
+            gtk_flow_box_set_min_children_per_line (GTK_FLOW_BOX (flow), 3);
+            gtk_flow_box_set_max_children_per_line (GTK_FLOW_BOX (flow), 4);
+            gtk_flow_box_set_homogeneous (GTK_FLOW_BOX (flow), TRUE);
+            gtk_flow_box_set_row_spacing (GTK_FLOW_BOX (flow), 6);
+            gtk_flow_box_set_column_spacing (GTK_FLOW_BOX (flow), 6);
+            for (guint i = 0; i < patterns->len; i++)
+            {
+                gtk_flow_box_append (GTK_FLOW_BOX (flow),
+                                     make_pattern_button (g_ptr_array_index (patterns, i), data));
+            }
+            scrolled = gtk_scrolled_window_new ();
+            gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolled),
+                                            GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+            gtk_scrolled_window_set_propagate_natural_height (GTK_SCROLLED_WINDOW (scrolled), TRUE);
+            gtk_scrolled_window_set_max_content_height (GTK_SCROLLED_WINDOW (scrolled), 260);
+            gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scrolled), flow);
+            adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), scrolled);
+            adw_preferences_page_add (ADW_PREFERENCES_PAGE (page), ADW_PREFERENCES_GROUP (group));
+        }
+    }
 
     /* Reset */
     group = adw_preferences_group_new ();
