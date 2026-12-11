@@ -503,37 +503,238 @@ get_file (NautilusPropertiesWidget *self)
 /* ---- Emblems (Ammonite) ------------------------------------------------ */
 
 /* Keywords are stored in metadata::emblems without the "emblem-" prefix, as
- * classic Nautilus did; NautilusFile resolves them as "emblem-<keyword>". Only
- * emblems that exist in the active icon theme are offered. */
+ * classic Nautilus did; NautilusFile resolves them as "emblem-<keyword>" (and
+ * falls back to the stored string itself, so an entry written with the prefix,
+ * like "emblem-harddisk", still renders). The list is built from every
+ * "emblem-*" icon in the active icon theme, plus any emblem already set on the
+ * selected file(s), so an emblem that is set can always be seen and removed. */
+
+#define EMBLEM_METADATA_PREFIX "emblem-"
+#define EMBLEM_SYMBOLIC_SUFFIX "-symbolic"
+
+typedef struct
+{
+    char *keyword;
+    char *icon_name;
+    char *label;
+} EmblemChoice;
+
 static const struct
 {
     const char *keyword;
     const char *label;
-} emblem_table[] =
+} emblem_label_overrides[] =
 {
-    { "favorite", N_("Favorite") },
-    { "important", N_("Important") },
-    { "urgent", N_("Urgent") },
-    { "new", N_("New") },
-    { "default", N_("Default") },
-    { "documents", N_("Documents") },
-    { "downloads", N_("Downloads") },
-    { "mail", N_("Mail") },
-    { "music", N_("Music") },
-    { "package", N_("Package") },
-    { "personal", N_("Personal") },
-    { "photos", N_("Photos") },
-    { "videos", N_("Videos") },
-    { "web", N_("Web") },
-    { "shared", N_("Shared") },
-    { "synchronized", N_("Synchronized") },
-    { "symbolic-link", N_("Symbolic Link") },
     { "readonly", N_("Read-only") },
-    { "unreadable", N_("Unreadable") },
-    { "system", N_("System") },
+    { "harddisk", N_("Hard Disk") },
 };
 
-#define EMBLEM_METADATA_PREFIX "emblem-"
+static void
+emblem_choice_free (EmblemChoice *choice)
+{
+    g_free (choice->keyword);
+    g_free (choice->icon_name);
+    g_free (choice->label);
+    g_free (choice);
+}
+
+static const char *
+emblem_strip_prefix (const char *stored)
+{
+    if (g_str_has_prefix (stored, EMBLEM_METADATA_PREFIX))
+    {
+        return stored + strlen (EMBLEM_METADATA_PREFIX);
+    }
+
+    return stored;
+}
+
+static char *
+emblem_label_for_keyword (const char *keyword)
+{
+    g_autofree char *base = NULL;
+    g_auto (GStrv) words = NULL;
+    g_autoptr (GString) label = g_string_new (NULL);
+
+    for (guint i = 0; i < G_N_ELEMENTS (emblem_label_overrides); i++)
+    {
+        if (g_strcmp0 (keyword, emblem_label_overrides[i].keyword) == 0)
+        {
+            return g_strdup (_(emblem_label_overrides[i].label));
+        }
+    }
+
+    base = g_strdup (keyword);
+    if (g_str_has_suffix (base, EMBLEM_SYMBOLIC_SUFFIX) &&
+        strlen (base) > strlen (EMBLEM_SYMBOLIC_SUFFIX))
+    {
+        base[strlen (base) - strlen (EMBLEM_SYMBOLIC_SUFFIX)] = '\0';
+    }
+    g_strdelimit (base, "-_", ' ');
+
+    words = g_strsplit (base, " ", -1);
+    for (guint i = 0; words[i] != NULL; i++)
+    {
+        g_autofree char *first = NULL;
+        const char *rest;
+
+        if (words[i][0] == '\0')
+        {
+            continue;
+        }
+
+        rest = g_utf8_next_char (words[i]);
+        first = g_utf8_strup (words[i], rest - words[i]);
+        if (label->len > 0)
+        {
+            g_string_append_c (label, ' ');
+        }
+        g_string_append (label, first);
+        g_string_append (label, rest);
+    }
+
+    if (label->len == 0)
+    {
+        g_string_append (label, keyword);
+    }
+
+    return g_string_free (g_steal_pointer (&label), FALSE);
+}
+
+static void
+emblem_choices_add (GHashTable *choices,
+                    const char *keyword,
+                    const char *icon_name)
+{
+    EmblemChoice *choice;
+
+    if (keyword[0] == '\0' || g_hash_table_contains (choices, keyword))
+    {
+        return;
+    }
+
+    choice = g_new0 (EmblemChoice, 1);
+    choice->keyword = g_strdup (keyword);
+    choice->icon_name = g_strdup (icon_name);
+    choice->label = emblem_label_for_keyword (keyword);
+    g_hash_table_insert (choices, choice->keyword, choice);
+}
+
+static int
+emblem_choice_compare (gconstpointer a,
+                       gconstpointer b)
+{
+    const EmblemChoice *ca = *(EmblemChoice * const *) a;
+    const EmblemChoice *cb = *(EmblemChoice * const *) b;
+    g_autofree char *ka = g_utf8_casefold (ca->label, -1);
+    g_autofree char *kb = g_utf8_casefold (cb->label, -1);
+    int cmp = g_utf8_collate (ka, kb);
+
+    return cmp != 0 ? cmp : g_strcmp0 (ca->keyword, cb->keyword);
+}
+
+/* Returns a GPtrArray of EmblemChoice, sorted by label. */
+static GPtrArray *
+collect_emblem_choices (NautilusPropertiesWidget *self,
+                        GtkIconTheme             *theme)
+{
+    g_autoptr (GHashTable) choices = g_hash_table_new_full (g_str_hash, g_str_equal,
+                                                           NULL, (GDestroyNotify) emblem_choice_free);
+    g_autoptr (GHashTable) theme_names = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
+    g_autoptr (GHashTable) on_files = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
+    g_auto (GStrv) icon_names = gtk_icon_theme_get_icon_names (theme);
+    GPtrArray *result = g_ptr_array_new_with_free_func ((GDestroyNotify) emblem_choice_free);
+    GHashTableIter iter;
+    gpointer value;
+
+    /* Emblems currently set on the selected file(s), normalized to keywords. */
+    for (GList *f = self->files; f != NULL; f = f->next)
+    {
+        g_auto (GStrv) list = nautilus_file_get_metadata_list (NAUTILUS_FILE (f->data),
+                                                              NAUTILUS_METADATA_KEY_EMBLEMS);
+
+        for (guint i = 0; list != NULL && list[i] != NULL; i++)
+        {
+            g_hash_table_add (on_files, g_strdup (emblem_strip_prefix (list[i])));
+        }
+    }
+
+    for (guint i = 0; icon_names != NULL && icon_names[i] != NULL; i++)
+    {
+        if (g_str_has_prefix (icon_names[i], EMBLEM_METADATA_PREFIX) &&
+            icon_names[i][strlen (EMBLEM_METADATA_PREFIX)] != '\0')
+        {
+            g_hash_table_add (theme_names, g_strdup (icon_names[i]));
+        }
+    }
+
+    g_hash_table_iter_init (&iter, theme_names);
+    while (g_hash_table_iter_next (&iter, &value, NULL))
+    {
+        const char *icon_name = value;
+        const char *keyword = icon_name + strlen (EMBLEM_METADATA_PREFIX);
+        g_autofree char *base_icon = NULL;
+
+        /* Cloud-sync overlay noise, unless it is set on the file. */
+        if ((g_str_has_prefix (keyword, "dropbox-") || g_str_has_prefix (keyword, "insync-")) &&
+            !g_hash_table_contains (on_files, keyword))
+        {
+            continue;
+        }
+
+        /* "emblem-foo-symbolic" is a duplicate when "emblem-foo" exists; when it
+         * is the only variant, keep it under the keyword "foo" (GTK falls back
+         * from "emblem-foo" to "emblem-foo-symbolic" when drawing). */
+        if (g_str_has_suffix (keyword, EMBLEM_SYMBOLIC_SUFFIX) &&
+            strlen (keyword) > strlen (EMBLEM_SYMBOLIC_SUFFIX))
+        {
+            base_icon = g_strndup (icon_name, strlen (icon_name) - strlen (EMBLEM_SYMBOLIC_SUFFIX));
+            if (g_hash_table_contains (theme_names, base_icon))
+            {
+                continue;
+            }
+            keyword = base_icon + strlen (EMBLEM_METADATA_PREFIX);
+        }
+
+        emblem_choices_add (choices, keyword, icon_name);
+    }
+
+    /* Anything set on the file but missing from the theme (or skipped above). */
+    g_hash_table_iter_init (&iter, on_files);
+    while (g_hash_table_iter_next (&iter, &value, NULL))
+    {
+        const char *keyword = value;
+        g_autofree char *icon_name = g_strconcat (EMBLEM_METADATA_PREFIX, keyword, NULL);
+        g_autofree char *symbolic = NULL;
+
+        if (g_hash_table_contains (choices, keyword))
+        {
+            continue;
+        }
+
+        if (!g_hash_table_contains (theme_names, icon_name))
+        {
+            symbolic = g_strconcat (icon_name, EMBLEM_SYMBOLIC_SUFFIX, NULL);
+            if (g_hash_table_contains (theme_names, symbolic))
+            {
+                emblem_choices_add (choices, keyword, symbolic);
+                continue;
+            }
+        }
+
+        emblem_choices_add (choices, keyword, icon_name);
+    }
+
+    g_hash_table_iter_init (&iter, choices);
+    while (g_hash_table_iter_next (&iter, NULL, &value))
+    {
+        g_ptr_array_add (result, value);
+        g_hash_table_iter_steal (&iter);
+    }
+    g_ptr_array_sort (result, emblem_choice_compare);
+
+    return result;
+}
 
 static gboolean
 emblem_keyword_matches (const char *stored,
@@ -699,21 +900,18 @@ static void
 setup_emblems_page (NautilusPropertiesWidget *self)
 {
     GtkIconTheme *theme = gtk_icon_theme_get_for_display (gdk_display_get_default ());
+    g_autoptr (GPtrArray) choices = collect_emblem_choices (self, theme);
 
-    for (guint i = 0; i < G_N_ELEMENTS (emblem_table); i++)
+    for (guint i = 0; i < choices->len; i++)
     {
-        g_autofree char *icon_name = g_strconcat (EMBLEM_METADATA_PREFIX, emblem_table[i].keyword, NULL);
-        GtkWidget *row;
+        EmblemChoice *choice = g_ptr_array_index (choices, i);
+        GtkWidget *row = adw_switch_row_new ();
+        GtkWidget *image = gtk_image_new_from_icon_name (choice->icon_name);
 
-        if (!gtk_icon_theme_has_icon (theme, icon_name))
-        {
-            continue;
-        }
-
-        row = adw_switch_row_new ();
-        adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), _(emblem_table[i].label));
-        adw_action_row_add_prefix (ADW_ACTION_ROW (row), gtk_image_new_from_icon_name (icon_name));
-        g_object_set_data (G_OBJECT (row), "emblem-keyword", (gpointer) emblem_table[i].keyword);
+        adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), choice->label);
+        gtk_image_set_pixel_size (GTK_IMAGE (image), 24);
+        adw_action_row_add_prefix (ADW_ACTION_ROW (row), image);
+        g_object_set_data_full (G_OBJECT (row), "emblem-keyword", g_strdup (choice->keyword), g_free);
         g_signal_connect (row, "notify::active", G_CALLBACK (on_emblem_row_active_changed), self);
         adw_preferences_group_add (self->emblems_group, row);
         self->emblem_rows = g_list_append (self->emblem_rows, row);
