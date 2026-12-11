@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ammonite APT repository</title>
+<style>
+body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+pre { background: #f4f1ea; padding: 1rem; overflow-x: auto; border-radius: 6px; }
+</style>
+</head>
+<body>
+<h1>Ammonite APT repository</h1>
+<p><a href="https://github.com/webaugur/ammonite">Ammonite</a> is a fork of GNOME Files (Nautilus)
+that restores the classic GNOME 2 spatial file manager. The package is <code>ammonite-shell</code>
+and installs <code>/usr/bin/ammonite-shell</code> side by side with stock Nautilus.</p>
+<h2>Install on Ubuntu (amd64)</h2>
+<pre>sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://webaugur.github.io/ammonite/ammonite-archive-keyring.gpg | sudo tee /etc/apt/keyrings/ammonite-archive-keyring.gpg &gt;/dev/null
+echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/ammonite-archive-keyring.gpg] https://webaugur.github.io/ammonite stable main" | sudo tee /etc/apt/sources.list.d/ammonite.sources
+sudo apt update
+sudo apt install ammonite-shell</pre>
+<p>Then start it with <code>ammonite-shell</code>, or from the <strong>Ammonite</strong> launcher.</p>
+<h2>Packages</h2>
+<ul>
+<li><a href="pool/main/a/ammonite-shell/ammonite-shell_0.3.0-1_amd64.deb">ammonite-shell_0.3.0-1_amd64.deb</a></li>
+</ul>
+<h2>Signing key</h2>
+<p>Fingerprint: <code>97469AF382F47C60CFD47943A59DA460B1958BF6</code><br>
+<a href="ammonite-archive-keyring.gpg">ammonite-archive-keyring.gpg</a> &middot;
+<a href="ammonite-archive-keyring.asc">ammonite-archive-keyring.asc</a></p>
+</body>
+</html>

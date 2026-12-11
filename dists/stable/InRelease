@@ -1,0 +1,23 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Origin: Ammonite
+Label: Ammonite
+Suite: stable
+Codename: stable
+Architectures: amd64
+Components: main
+Description: Ammonite APT repository (ammonite-shell)
+MD5Sum:
+ 8515146cc3fb0b62eb4767c73dacbcfd     1647 main/binary-amd64/Packages
+ 384995abe9299dd575729803e6c73c69      914 main/binary-amd64/Packages.gz
+SHA256:
+ 1e1646e8ff74ebb5ccc12b430801ad757abf3737f5cf20e0a988abe0a45da96c     1647 main/binary-amd64/Packages
+ a31058c15ad9886ad68415d8d32d13db51593a313723b2f216cb2631772bed2e      914 main/binary-amd64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCaxxhOQAKCRClnaRgsZWL
+9kYBAP4mfgMg+J+n5F8ep6cNH4ldedRnl+X50Uvl8MfQKzwdTwEAwu06SqcLtD5y
+Fs2S9Olw7QtB/HlHs6o6kYGgCi1v3gY=
+=g1Sl
+-----END PGP SIGNATURE-----
