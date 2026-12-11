@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Publish ammonite-shell, ammonite-replace-nautilus and ammonite-purge-nautilus .deb(s) as a GPG-signed APT repo on the gh-pages branch.
+# Publish ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus and ammonite-desktop .deb(s) as a GPG-signed APT repo on the gh-pages branch.
 # Usage: packaging/publish-apt.sh [--push] [deb ...]
 #   default debs: newest packaging/out/ammonite-shell_*_amd64.deb and
 #   newest packaging/out/ammonite-replace-nautilus_*_all.deb and
-#   newest packaging/out/ammonite-purge-nautilus_*_all.deb
+#   newest packaging/out/ammonite-purge-nautilus_*_all.deb and
+#   newest packaging/out/ammonite-desktop_*_all.deb
 # Builds the repo in a temporary git worktree (../ammonite-gh-pages) and commits.
 # Pass --push to also push gh-pages to origin.
 set -euo pipefail
@@ -18,7 +19,8 @@ SUITE=stable
 if [ $# -gt 0 ]; then DEBS=("$@"); else
   DEBS=("$(ls -t "$REPO"/packaging/out/ammonite-shell_*_amd64.deb | head -1)"
         "$(ls -t "$REPO"/packaging/out/ammonite-replace-nautilus_*_all.deb | head -1)"
-        "$(ls -t "$REPO"/packaging/out/ammonite-purge-nautilus_*_all.deb | head -1)")
+        "$(ls -t "$REPO"/packaging/out/ammonite-purge-nautilus_*_all.deb | head -1)"
+        "$(ls -t "$REPO"/packaging/out/ammonite-desktop_*_all.deb | head -1)")
 fi
 
 # Create the signing key if missing (no passphrase, kept only in this user's keyring).
@@ -76,7 +78,7 @@ files.sort()
 out = ["Origin: Ammonite", "Label: Ammonite", f"Suite: {suite}", f"Codename: {suite}",
        "Architectures: amd64", "Components: main",
        f"Date: {datetime.now(timezone.utc).strftime('%a, %d %b %Y %H:%M:%S UTC')}",
-       "Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus)"]
+       "Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus, ammonite-desktop)"]
 for algo, h in (("MD5Sum", "md5"), ("SHA256", "sha256")):
     out.append(f"{algo}:")
     for f in files:
@@ -129,6 +131,15 @@ folder handler and D-Bus services start Ammonite. The two addons conflict with e
 To go back, reinstall <code>nautilus</code> (APT removes this package).</p>
 <pre>sudo apt install ammonite-purge-nautilus
 sudo apt install nautilus                  # back to stock Nautilus</pre>
+<h2>Optional: Ammonite on the desktop (replaces DING)</h2>
+<p><code>ammonite-desktop</code> ships the <code>ammonite-desktop@webaugur.com</code> GNOME Shell 50 extension, which runs
+<code>ammonite-shell --desktop</code> and pins its transparent <code>~/Desktop</code> window to the desktop layer: the same
+freeform icon canvas, Clean Up commands and menus as Ammonite folder windows. DING is not disabled for you; after
+installing, log out and back in, then switch:</p>
+<pre>sudo apt install ammonite-desktop
+gnome-extensions disable ding@rastersoft.com &amp;&amp; gnome-extensions enable ammonite-desktop@webaugur.com
+# back to DING:
+gnome-extensions disable ammonite-desktop@webaugur.com &amp;&amp; gnome-extensions enable ding@rastersoft.com</pre>
 <h2>Packages</h2>
 <ul>
 $(for d in pool/main/a/*/*.deb; do echo "<li><a href=\"$d\">$(basename "$d")</a></li>"; done)

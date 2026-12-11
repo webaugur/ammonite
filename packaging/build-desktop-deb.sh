@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Build the optional ammonite-desktop .deb (Architecture: all): the
+# ammonite-desktop@webaugur.com GNOME Shell 50 extension that pins
+# "ammonite-shell --desktop" to the desktop layer (an alternative to DING).
+# Usage: packaging/build-desktop-deb.sh [outdir]   (default: packaging/out)
+set -euo pipefail
+
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+OUT="${1:-$REPO/packaging/out}"
+PKG=ammonite-desktop
+UPSTREAM=0.4.0
+DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
+# --desktop / --close-desktop were added in ammonite-shell 0.4.0-1.
+MINSHELL="${AMMONITE_MIN_SHELL:-0.4.0-1}"
+UUID=ammonite-desktop@webaugur.com
+SRC="$REPO/extensions/$UUID"
+ROOT="${TMPDIR:-/tmp}/ammonite-desktop-root"
+EXTDIR=/usr/share/gnome-shell/extensions/$UUID
+
+for f in metadata.json extension.js; do
+  [ -f "$SRC/$f" ] || { echo "ERROR: missing $SRC/$f" >&2; exit 1; }
+done
+python3 -m json.tool "$SRC/metadata.json" >/dev/null
+if command -v node >/dev/null; then node --check "$SRC/extension.js"; fi
+
+rm -rf "$ROOT"
+mkdir -p "$ROOT/DEBIAN" "$ROOT$EXTDIR" "$ROOT/usr/share/doc/$PKG"
+install -m 644 "$SRC/metadata.json" "$SRC/extension.js" "$ROOT$EXTDIR/"
+
+cat > "$ROOT/DEBIAN/postinst" <<'EOF'
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+  echo "ammonite-desktop: DING is left enabled. To switch each user's desktop to Ammonite, run (as that user):"
+  echo "  gnome-extensions disable ding@rastersoft.com && gnome-extensions enable ammonite-desktop@webaugur.com"
+fi
+exit 0
+EOF
+chmod 755 "$ROOT" "$ROOT/DEBIAN" "$ROOT/DEBIAN/postinst"
+sh -n "$ROOT/DEBIAN/postinst"
+
+cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
+cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
+$PKG ($DEBVER) stable; urgency=medium
+
+  * New optional addon: ammonite-desktop@webaugur.com GNOME Shell 50
+    extension. Launches ammonite-shell --desktop as a trusted Wayland client
+    and pins its ~/Desktop window below all windows, on all workspaces,
+    fitted to the primary monitor work area and hidden from Alt+Tab, the dock
+    and the overview. Does not disable DING.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+EOF
+gzip -9n -f "$ROOT/usr/share/doc/$PKG/changelog.Debian"
+
+find "$ROOT/usr" -type d -exec chmod 755 {} +
+find "$ROOT/usr" -type f -exec chmod 644 {} +
+( cd "$ROOT" && find usr -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum > DEBIAN/md5sums )
+
+SIZE="$(du -ks "$ROOT/usr" | cut -f1)"
+cat > "$ROOT/DEBIAN/control" <<EOF
+Package: $PKG
+Version: $DEBVER
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: $SIZE
+Depends: ammonite-shell (>= $MINSHELL), gnome-shell (>= 50)
+Enhances: ammonite-shell
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+EOF
+
+mkdir -p "$OUT"
+DEB="$OUT/${PKG}_${DEBVER}_all.deb"
+SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "$REPO" log -1 --format=%ct)}" \
+  dpkg-deb --root-owner-group -Zxz --build "$ROOT" "$DEB" >/dev/null
+echo "Built: $DEB"

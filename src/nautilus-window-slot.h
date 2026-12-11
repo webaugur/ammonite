@@ -69,6 +69,7 @@ void     nautilus_window_slot_set_allow_stop		   (NautilusWindowSlot *slot,
 							    gboolean	        allow_stop);
 void     nautilus_window_slot_stop_loading                 (NautilusWindowSlot *slot);
 
+void nautilus_window_slot_force_grid_view (NautilusWindowSlot *slot);
 const gchar *nautilus_window_slot_get_title                (NautilusWindowSlot *slot);
 void         nautilus_window_slot_update_title		   (NautilusWindowSlot *slot);
 

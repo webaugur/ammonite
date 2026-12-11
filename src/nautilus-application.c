@@ -70,6 +70,7 @@
 #include "nautilus-trash-monitor.h"
 #include "nautilus-ui-utilities.h"
 #include "nautilus-menubar.h"
+#include "nautilus-metadata.h"
 #include "nautilus-window.h"
 
 struct _NautilusApplication
@@ -100,6 +101,11 @@ struct _NautilusApplication
     NautilusDBusLauncher *dbus_launcher;
 
     guint dbus_location_update_timeout_id;
+
+    /* Ammonite desktop instance (ammonite-shell --desktop) */
+    gboolean desktop_mode;
+    gboolean desktop_forward_bypass;
+    NautilusWindow *desktop_window; /* weak */
 };
 
 G_DEFINE_FINAL_TYPE (NautilusApplication, nautilus_application, ADW_TYPE_APPLICATION)
@@ -239,7 +245,9 @@ get_active_nautilus_window (NautilusApplication *self)
 {
     GtkWindow *window = gtk_application_get_active_window (GTK_APPLICATION (self));
 
-    return NAUTILUS_IS_WINDOW (window) ? NAUTILUS_WINDOW (window) : NULL;
+    /* Ammonite: the desktop window is never reused for other locations. */
+    return NAUTILUS_IS_WINDOW (window) && !nautilus_window_is_desktop (NAUTILUS_WINDOW (window))
+           ? NAUTILUS_WINDOW (window) : NULL;
 }
 
 static NautilusWindow *
@@ -273,6 +281,11 @@ get_window_with_location (NautilusApplication *self,
     {
         NautilusWindow *window = l->data;
 
+        if (nautilus_window_is_desktop (window))
+        {
+            continue;
+        }
+
         if (nautilus_window_has_open_location (window, location))
         {
             return window;
@@ -280,6 +293,121 @@ get_window_with_location (NautilusApplication *self,
     }
 
     return NULL;
+}
+
+/* ---- Ammonite desktop instance ---- */
+
+static void
+desktop_open_locally (NautilusApplication *self,
+                      GFile               *location)
+{
+    self->desktop_forward_bypass = TRUE;
+    nautilus_application_open_location_full (self, location, NAUTILUS_OPEN_FLAG_NEW_WINDOW, NULL, NULL);
+    self->desktop_forward_bypass = FALSE;
+}
+
+static void
+desktop_forward_cb (GObject      *source,
+                    GAsyncResult *result,
+                    gpointer      user_data)
+{
+    g_autoptr (GFile) location = user_data;
+    g_autoptr (GError) error = NULL;
+    g_autoptr (GVariant) ret = g_dbus_connection_call_finish (G_DBUS_CONNECTION (source), result, &error);
+
+    if (ret == NULL)
+    {
+        g_autofree char *uri = g_file_get_uri (location);
+
+        g_warning ("Ammonite desktop: could not hand %s to the main Ammonite instance (%s); opening it here",
+                   uri, error->message);
+        desktop_open_locally (NAUTILUS_APPLICATION (g_application_get_default ()), location);
+    }
+}
+
+/* Folders opened from the desktop go to the main ammonite-shell instance
+ * (org.freedesktop.Application.Open, D-Bus activating it if needed), so
+ * spatial windows stay one per folder across the whole session. */
+static void
+desktop_forward_open (NautilusApplication *self,
+                      GFile               *location)
+{
+    GDBusConnection *connection = g_application_get_dbus_connection (G_APPLICATION (self));
+    g_autofree char *uri = g_file_get_uri (location);
+    g_autofree char *path = g_strconcat ("/", APPLICATION_ID, NULL);
+    const char *uris[] = { uri, NULL };
+    GVariantBuilder platform_data;
+
+    if (connection == NULL)
+    {
+        desktop_open_locally (self, location);
+        return;
+    }
+
+    g_strdelimit (path, ".", '/');
+    g_variant_builder_init (&platform_data, G_VARIANT_TYPE_VARDICT);
+    g_dbus_connection_call (connection, APPLICATION_ID, path, "org.freedesktop.Application", "Open",
+                            g_variant_new ("(^assa{sv})", uris, "", &platform_data),
+                            NULL, G_DBUS_CALL_FLAGS_NONE, 25000, NULL,
+                            desktop_forward_cb, g_object_ref (location));
+}
+
+static void
+desktop_prepare_location (GFile *location)
+{
+    g_autoptr (GFileInfo) info = NULL;
+    const char *attr = "metadata::" NAUTILUS_METADATA_KEY_ICON_VIEW_AUTO_LAYOUT;
+
+    g_file_make_directory_with_parents (location, NULL, NULL);
+    info = g_file_query_info (location, attr, G_FILE_QUERY_INFO_NONE, NULL, NULL);
+    /* Freeform (manual) icon layout by default; the user's later choice wins. */
+    if (info != NULL && !g_file_info_has_attribute (info, attr))
+    {
+        g_autoptr (GError) error = NULL;
+
+        if (!g_file_set_attribute_string (location, attr, "false", G_FILE_QUERY_INFO_NONE, NULL, &error))
+        {
+            g_message ("Ammonite desktop: could not default to manual layout: %s", error->message);
+        }
+    }
+}
+
+static void
+nautilus_application_open_desktop (NautilusApplication *self)
+{
+    const char *dir = g_get_user_special_dir (G_USER_DIRECTORY_DESKTOP);
+    g_autoptr (GFile) location = NULL;
+
+    if (self->desktop_window != NULL)
+    {
+        return; /* idempotent: one desktop window per session */
+    }
+
+    location = dir != NULL ? g_file_new_for_path (dir)
+                           : g_file_new_build_filename (g_get_home_dir (), "Desktop", NULL);
+    desktop_prepare_location (location);
+
+    NautilusWindow *window = nautilus_window_new ();
+    nautilus_window_set_desktop (window);
+    g_set_weak_pointer (&self->desktop_window, window);
+    nautilus_window_open_location_full (window, location, 0, NULL);
+}
+
+static void
+nautilus_application_close_desktop (NautilusApplication *self)
+{
+    if (self->desktop_window != NULL)
+    {
+        nautilus_window_desktop_close (self->desktop_window);
+    }
+}
+
+gboolean
+nautilus_application_is_desktop_mode (NautilusApplication *self)
+{
+    g_return_val_if_fail (NAUTILUS_IS_APPLICATION (self), FALSE);
+
+    return self->desktop_mode;
 }
 
 NautilusWindow *
@@ -291,6 +419,12 @@ nautilus_application_open_location_full (NautilusApplication *self,
 {
     NautilusWindow *active_window;
     GdkDisplay *display;
+
+    if (self->desktop_mode && !self->desktop_forward_bypass)
+    {
+        desktop_forward_open (self, location);
+        return NULL;
+    }
 
     /* FIXME: We are having problems on getting the current focused window with
      * gtk_application_get_active_window, see https://bugzilla.gnome.org/show_bug.cgi?id=756499
@@ -685,6 +819,12 @@ nautilus_application_activate (GApplication *app)
         return;
     }
 
+    if (NAUTILUS_APPLICATION (app)->desktop_mode)
+    {
+        nautilus_application_open_desktop (NAUTILUS_APPLICATION (app));
+        return;
+    }
+
     files = g_malloc0 (2 * sizeof (GFile *));
     files[0] = g_file_new_for_path (g_get_home_dir ());
     nautilus_application_open (app, files, 1, NULL);
@@ -786,6 +926,16 @@ nautilus_application_command_line (GApplication            *application,
                                           "Ammonite " PACKAGE_VERSION "\n");
         return EXIT_SUCCESS;
     }
+    else if (g_variant_dict_contains (options, "close-desktop"))
+    {
+        nautilus_application_close_desktop (self);
+        return EXIT_SUCCESS;
+    }
+    else if (self->desktop_mode || g_variant_dict_contains (options, "desktop"))
+    {
+        nautilus_application_open_desktop (self);
+        return EXIT_SUCCESS;
+    }
     else if (!do_cmdline_sanity_checks (options))
     {
         return EXIT_FAILURE;
@@ -823,6 +973,14 @@ nautilus_application_init (NautilusApplication *self)
         {
             "select", 's', 0, G_OPTION_ARG_NONE, NULL,
             N_("Select specified URI in parent folder."), NULL
+        },
+        {
+            "desktop", '\0', 0, G_OPTION_ARG_NONE, NULL,
+            N_("Show ~/Desktop as the desktop (used by the Ammonite Desktop GNOME Shell extension)."), NULL
+        },
+        {
+            "close-desktop", '\0', 0, G_OPTION_ARG_NONE, NULL,
+            N_("Close the desktop opened with --desktop."), NULL
         },
         { G_OPTION_REMAINING, 0, 0, G_OPTION_ARG_STRING_ARRAY, NULL, NULL, N_("[URI…]") },
 
@@ -1020,8 +1178,10 @@ nautilus_application_startup (GApplication *app)
     /* Initialize GDK display (for wayland-x11-interop protocol) before GTK does
      * it during the chain-up. */
     g_autoptr (GError) error = NULL;
-    GdkDisplay *display = init_external_window_display (&error);
-    if (display == NULL || error != NULL)
+    /* The desktop instance must let GTK open its own display connection:
+     * the Shell extension hands it a trusted socket (WAYLAND_SOCKET). */
+    GdkDisplay *display = self->desktop_mode ? NULL : init_external_window_display (&error);
+    if (!self->desktop_mode && (display == NULL || error != NULL))
     {
         g_message ("Failed to initialize display server connection: %s",
                    error->message);
@@ -1090,6 +1250,13 @@ nautilus_application_dbus_register (GApplication     *app,
 {
     NautilusApplication *self = NAUTILUS_APPLICATION (app);
 
+    /* The desktop instance exports nothing: the main instance owns the
+     * file-operations, FileManager1, portal and search provider objects. */
+    if (self->desktop_mode)
+    {
+        return TRUE;
+    }
+
     self->dbus_manager = nautilus_dbus_manager_new ();
     if (!nautilus_dbus_manager_register (self->dbus_manager, connection, error))
     {
@@ -1143,6 +1310,11 @@ nautilus_application_dbus_unregister (GApplication    *app,
                                       const gchar     *object_path)
 {
     NautilusApplication *self = NAUTILUS_APPLICATION (app);
+
+    if (self->desktop_mode)
+    {
+        return;
+    }
 
     if (self->dbus_manager)
     {
@@ -1239,6 +1411,11 @@ schedule_dbus_location_update (NautilusApplication *self)
 {
     static guint dbus_update_delay_ms = 100;
 
+    if (self->desktop_mode)
+    {
+        return; /* no FileManager1 object in the desktop instance */
+    }
+
     /* Avoid updating too often by bundling multiple signals */
     if (self->dbus_location_update_timeout_id == 0)
     {
@@ -1301,6 +1478,23 @@ nautilus_application_handle_local_options (GApplication *app,
 {
     gchar *cwd;
 
+    /* --close-desktop with no desktop instance running: nothing to do, and
+     * don't start one just to close it. */
+    if (g_variant_dict_contains (options, "close-desktop"))
+    {
+        g_autoptr (GError) error = NULL;
+
+        if (!g_application_register (app, NULL, &error))
+        {
+            g_printerr ("%s\n", error->message);
+            return EXIT_FAILURE;
+        }
+        if (!g_application_get_is_remote (app))
+        {
+            return EXIT_SUCCESS;
+        }
+    }
+
     cwd = g_get_current_dir ();
     g_variant_dict_insert (options, "cwd", "s", cwd);
     g_free (cwd);
@@ -1330,6 +1524,19 @@ nautilus_application_class_init (NautilusApplicationClass *class)
     gtkapp_class = GTK_APPLICATION_CLASS (class);
     gtkapp_class->window_added = nautilus_application_window_added;
     gtkapp_class->window_removed = nautilus_application_window_removed;
+}
+
+NautilusApplication *
+nautilus_application_new_desktop (void)
+{
+    NautilusApplication *self = g_object_new (NAUTILUS_TYPE_APPLICATION,
+                                              "application-id", APPLICATION_ID ".Desktop",
+                                              "flags", G_APPLICATION_HANDLES_COMMAND_LINE,
+                                              NULL);
+
+    self->desktop_mode = TRUE;
+
+    return self;
 }
 
 NautilusApplication *

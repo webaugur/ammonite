@@ -122,6 +122,9 @@ struct _NautilusWindow
     GtkWidget *spatial_header_bar;
     GtkWidget *action_bar;
     gboolean browser_mode;
+    /* Ammonite desktop window */
+    gboolean is_desktop;
+    gboolean desktop_allow_close;
     GFile *spatial_location;        /* folder whose metadata this window owns */
     guint spatial_save_id;
     guint spatial_restore_id;
@@ -177,7 +180,7 @@ nautilus_window_is_spatial (NautilusWindow *window)
 {
     g_return_val_if_fail (NAUTILUS_IS_WINDOW (window), FALSE);
 
-    return !window->browser_mode &&
+    return !window->browser_mode && !window->is_desktop &&
            g_settings_get_boolean (nautilus_preferences, NAUTILUS_PREFERENCES_SPATIAL_MODE);
 }
 
@@ -511,6 +514,19 @@ update_spatial_chrome (NautilusWindow *window)
     gboolean spatial = nautilus_window_is_spatial (window);
     GAction *new_tab = g_action_map_lookup_action (G_ACTION_MAP (window), "new-tab");
 
+    if (window->is_desktop)
+    {
+        /* Chrome-free: no title/tool/tab/status bars, no sidebar. */
+        gtk_widget_set_visible (window->spatial_header_bar, FALSE);
+        gtk_widget_set_visible (window->toolbar, FALSE);
+        gtk_widget_set_visible (GTK_WIDGET (window->tab_bar), FALSE);
+        gtk_widget_set_visible (window->action_bar, FALSE);
+        gtk_widget_set_visible (window->menubar, FALSE);
+        gtk_widget_set_visible (window->status_bar, FALSE);
+        adw_overlay_split_view_set_show_sidebar (ADW_OVERLAY_SPLIT_VIEW (window->split_view), FALSE);
+        return;
+    }
+
     gboolean collapsed = adw_overlay_split_view_get_collapsed (ADW_OVERLAY_SPLIT_VIEW (window->split_view));
 
     /* Ammonite: spatial windows keep the modern Nautilus toolbar (sidebar
@@ -537,6 +553,12 @@ static void
 spatial_on_collapsed_changed (NautilusWindow *window)
 {
     gboolean collapsed = adw_overlay_split_view_get_collapsed (ADW_OVERLAY_SPLIT_VIEW (window->split_view));
+
+    if (window->is_desktop)
+    {
+        adw_overlay_split_view_set_show_sidebar (ADW_OVERLAY_SPLIT_VIEW (window->split_view), FALSE);
+        return;
+    }
 
     g_object_set (window->toolbar, "show-sidebar-button",
                   nautilus_window_is_spatial (window) || collapsed, NULL);
@@ -813,7 +835,8 @@ nautilus_window_set_proxied_action_group (NautilusWindow *window,
 static void
 update_menubar_visibility (NautilusWindow *window)
 {
-    gboolean show = g_settings_get_boolean (nautilus_preferences, NAUTILUS_PREFERENCES_SHOW_MENUBAR);
+    gboolean show = g_settings_get_boolean (nautilus_preferences, NAUTILUS_PREFERENCES_SHOW_MENUBAR) &&
+                    !window->is_desktop;
 
     gtk_widget_set_visible (window->menubar, show && !window->top_menubar_docked);
     g_debug ("Ammonite: in-window menubar %s (top panel menubar %s)",
@@ -1136,6 +1159,11 @@ static NautilusWindowSlot *
 nautilus_window_create_and_init_slot (NautilusWindow *window)
 {
     g_autoptr (NautilusWindowSlot) slot = nautilus_window_slot_new (NAUTILUS_MODE_BROWSE);
+
+    if (window->is_desktop)
+    {
+        nautilus_window_slot_force_grid_view (slot);
+    }
 
     g_signal_connect_swapped (slot, "notify::allow-stop",
                               G_CALLBACK (update_cursor), window);
@@ -2051,6 +2079,11 @@ nautilus_window_save_geometry (NautilusWindow *window)
     gint height;
     GVariant *initial_size;
 
+    if (window->is_desktop)
+    {
+        return; /* never save the full-screen desktop size as the default */
+    }
+
     gtk_window_get_default_size (GTK_WINDOW (window), &width, &height);
     initial_size = g_variant_new_parsed ("(%i, %i)", width, height);
 
@@ -2059,10 +2092,90 @@ nautilus_window_save_geometry (NautilusWindow *window)
                           initial_size);
 }
 
+/* ---- Ammonite desktop window ---- */
+
+static void
+desktop_lock_title (NautilusWindow *window)
+{
+    if (window->is_desktop &&
+        g_strcmp0 (gtk_window_get_title (GTK_WINDOW (window)), NAUTILUS_DESKTOP_WINDOW_TITLE) != 0)
+    {
+        gtk_window_set_title (GTK_WINDOW (window), NAUTILUS_DESKTOP_WINDOW_TITLE);
+    }
+}
+
+static gboolean
+desktop_on_close_request (NautilusWindow *window)
+{
+    /* TRUE stops the emission: the desktop survives Alt+F4. */
+    return window->is_desktop && !window->desktop_allow_close;
+}
+
+void
+nautilus_window_set_desktop (NautilusWindow *window)
+{
+    g_return_if_fail (NAUTILUS_IS_WINDOW (window));
+    g_return_if_fail (window->slots == NULL);
+
+    window->is_desktop = TRUE;
+    gtk_window_set_decorated (GTK_WINDOW (window), FALSE);
+    gtk_widget_add_css_class (GTK_WIDGET (window), "ammonite-desktop-window");
+
+    /* The slot title binding would rename us; keep the marker title. */
+    g_signal_connect (window, "notify::title", G_CALLBACK (desktop_lock_title), NULL);
+    desktop_lock_title (window);
+    g_signal_connect (window, "close-request", G_CALLBACK (desktop_on_close_request), NULL);
+
+    g_settings_unbind (window->status_bar, "visible");
+    GAction *toggle_sidebar = g_action_map_lookup_action (G_ACTION_MAP (window), "toggle-sidebar");
+    if (G_IS_SIMPLE_ACTION (toggle_sidebar))
+    {
+        g_simple_action_set_enabled (G_SIMPLE_ACTION (toggle_sidebar), FALSE);
+    }
+    update_spatial_chrome (window);
+    update_menubar_visibility (window);
+
+    /* Start at the primary monitor's size; the Shell extension then fits
+     * the window to the work area and pins it below everything. */
+    GListModel *monitors = gdk_display_get_monitors (gdk_display_get_default ());
+    g_autoptr (GdkMonitor) monitor = monitors != NULL ? g_list_model_get_item (monitors, 0) : NULL;
+    if (monitor != NULL)
+    {
+        GdkRectangle geometry;
+
+        gdk_monitor_get_geometry (monitor, &geometry);
+        gtk_window_set_default_size (GTK_WINDOW (window), geometry.width, geometry.height);
+    }
+}
+
+gboolean
+nautilus_window_is_desktop (NautilusWindow *window)
+{
+    g_return_val_if_fail (NAUTILUS_IS_WINDOW (window), FALSE);
+
+    return window->is_desktop;
+}
+
+void
+nautilus_window_desktop_close (NautilusWindow *window)
+{
+    g_return_if_fail (NAUTILUS_IS_WINDOW (window));
+
+    window->desktop_allow_close = TRUE;
+    nautilus_window_close (window);
+}
+
 void
 nautilus_window_close (NautilusWindow *window)
 {
     g_return_if_fail (NAUTILUS_IS_WINDOW (window));
+
+    /* Ammonite: Ctrl+W, Alt+F4, Close All/Quit never close the desktop;
+     * only ammonite-shell --close-desktop does. */
+    if (window->is_desktop && !window->desktop_allow_close)
+    {
+        return;
+    }
 
     spatial_save_now (window);
     nautilus_window_save_geometry (window);

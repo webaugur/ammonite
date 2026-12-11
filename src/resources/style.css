@@ -407,3 +407,28 @@ rubberband {
 .toolbar.no-bottom-padding {
   padding-bottom: 0px;
 }
+
+/* Ammonite desktop (ammonite-shell --desktop): transparent so the GNOME
+ * wallpaper shows through; popovers and dialogs keep their own backgrounds
+ * (their contents/sheet nodes are not listed here). */
+window.ammonite-desktop-window,
+window.ammonite-desktop-window toastoverlay,
+window.ammonite-desktop-window overlay-split-view,
+window.ammonite-desktop-window toolbarview,
+window.ammonite-desktop-window tabview,
+window.ammonite-desktop-window stack,
+window.ammonite-desktop-window scrolledwindow,
+window.ammonite-desktop-window viewport,
+window.ammonite-desktop-window gridview,
+window.ammonite-desktop-window .view,
+window.ammonite-desktop-window .content-pane,
+window.ammonite-desktop-window .nautilus-grid-view,
+window.ammonite-desktop-window .ammonite-canvas {
+  background: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}
+window.ammonite-desktop-window .nautilus-view-cell label {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}

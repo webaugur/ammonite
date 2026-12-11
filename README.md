@@ -57,6 +57,27 @@ Build the main package with `packaging/build-deb.sh` (output in `packaging/out/`
 
 ## Upstream Nautilus README
 
+# Ammonite Desktop (optional, GNOME Shell 50)
+
+`ammonite-desktop` replaces Ubuntu's DING desktop icons with Ammonite itself: the
+`ammonite-desktop@webaugur.com` GNOME Shell extension starts `ammonite-shell --desktop`
+(a chrome-free, transparent window showing `~/Desktop` in the freeform icon canvas) and
+pins it below all windows, on every workspace, sized to the primary monitor's work area and
+hidden from Alt+Tab, the dock and the overview. Folders opened from the desktop open in
+normal Ammonite spatial windows.
+
+```sh
+sudo apt update && sudo apt install ammonite-desktop
+# per user, after logging out and back in (Wayland loads new extensions at login):
+gnome-extensions disable ding@rastersoft.com && gnome-extensions enable ammonite-desktop@webaugur.com
+# back to DING:
+gnome-extensions disable ammonite-desktop@webaugur.com && gnome-extensions enable ding@rastersoft.com
+```
+
+`ammonite-shell --desktop` / `ammonite-shell --close-desktop` open and close the desktop by hand
+(the desktop runs as its own instance, `com.webaugur.Ammonite.Desktop`). Alt+F4 and Ctrl+W
+never close it.
+
 # nautilus
 [![Pipeline status](https://gitlab.gnome.org/GNOME/nautilus/badges/main/pipeline.svg)](https://gitlab.gnome.org/GNOME/nautilus/commits/main)
 [![coverage report](https://gitlab.gnome.org/GNOME/nautilus/badges/main/coverage.svg)](https://gitlab.gnome.org/GNOME/nautilus/commits/main) 

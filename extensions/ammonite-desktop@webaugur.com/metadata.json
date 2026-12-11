@@ -1,0 +1,9 @@
+{
+    "uuid": "ammonite-desktop@webaugur.com",
+    "name": "Ammonite Desktop",
+    "description": "Pins Ammonite's --desktop window to the GNOME Shell desktop layer (replaces DING).",
+    "shell-version": [
+        "50"
+    ],
+    "url": "https://github.com/webaugur/ammonite"
+}

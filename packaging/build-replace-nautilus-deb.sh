@@ -12,7 +12,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-replace-nautilus
-UPSTREAM=0.3.2
+UPSTREAM=0.4.0
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 # Needs ammonite-shell that claims org.freedesktop.FileManager1 + org.gnome.Nautilus
 # when <datadir>/ammonite/replace-nautilus exists (added in 0.3.2-1).

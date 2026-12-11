@@ -66,7 +66,18 @@ main (int   argc,
 
     nautilus_register_resource ();
     /* Run the nautilus application. */
-    application = nautilus_application_new ();
+    /* Ammonite: --desktop / --close-desktop talk to a separate desktop
+     * instance (APPLICATION_ID ".Desktop"), so the ammonite-desktop GNOME
+     * Shell extension can launch it as a trusted Wayland client of its own. */
+    gboolean desktop = FALSE;
+    for (int i = 1; i < argc; i++)
+    {
+        if (g_strcmp0 (argv[i], "--desktop") == 0 || g_strcmp0 (argv[i], "--close-desktop") == 0)
+        {
+            desktop = TRUE;
+        }
+    }
+    application = desktop ? nautilus_application_new_desktop () : nautilus_application_new ();
 
     /* hold indefinitely if we're asked to persist */
     if (g_getenv ("NAUTILUS_PERSIST") != NULL)

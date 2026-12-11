@@ -31,6 +31,8 @@ G_DECLARE_FINAL_TYPE (NautilusApplication, nautilus_application,
                       NAUTILUS, APPLICATION, AdwApplication)
 
 NautilusApplication * nautilus_application_new (void);
+NautilusApplication * nautilus_application_new_desktop (void);
+gboolean nautilus_application_is_desktop_mode (NautilusApplication *self);
 
 NautilusWindow *
 nautilus_application_create_window (NautilusApplication *self,

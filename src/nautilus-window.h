@@ -97,6 +97,13 @@ void nautilus_window_set_proxied_action_group (NautilusWindow *window,
                                                const char     *prefix,
                                                GActionGroup   *group);
 
+/* Ammonite desktop window (ammonite-shell --desktop). The title is the
+ * marker the ammonite-desktop@webaugur.com Shell extension matches. */
+#define NAUTILUS_DESKTOP_WINDOW_TITLE "@!ammonite-desktop:0"
+void     nautilus_window_set_desktop   (NautilusWindow *window);
+gboolean nautilus_window_is_desktop    (NautilusWindow *window);
+void     nautilus_window_desktop_close (NautilusWindow *window);
+
 /* Ammonite spatial mode */
 gboolean nautilus_window_is_spatial               (NautilusWindow *window);
 void     nautilus_window_set_browser_mode         (NautilusWindow *window,

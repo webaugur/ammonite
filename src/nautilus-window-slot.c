@@ -270,6 +270,15 @@ nautilus_window_slot_set_view_id (NautilusWindowSlot *self,
     g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_TOOLTIP]);
 }
 
+void
+nautilus_window_slot_force_grid_view (NautilusWindowSlot *self)
+{
+    g_return_if_fail (NAUTILUS_IS_WINDOW_SLOT (self));
+
+    /* Icon view without touching the global default-folder-viewer. */
+    self->default_view_id = NAUTILUS_VIEW_GRID_ID;
+}
+
 static guint
 nautilus_window_slot_get_view_id_for_location (NautilusWindowSlot *self,
                                                GFile              *location)
@@ -1433,6 +1442,20 @@ nautilus_window_slot_open_location_full (NautilusWindowSlot *self,
 {
     GFile *old_location = nautilus_window_slot_get_location (self);
     GtkRoot *root = gtk_widget_get_root (GTK_WIDGET (self));
+
+    /* Ammonite desktop: the desktop window never navigates away from
+     * ~/Desktop; other folders open in normal (spatial) windows. */
+    if (old_location != NULL && !g_file_equal (old_location, location) &&
+        NAUTILUS_IS_WINDOW (root) && nautilus_window_is_desktop (NAUTILUS_WINDOW (root)))
+    {
+        if (!g_file_has_uri_scheme (location, SCHEME_SEARCH))
+        {
+            nautilus_application_open_location_full (NAUTILUS_APPLICATION (g_application_get_default ()),
+                                                     location, NAUTILUS_OPEN_FLAG_NEW_WINDOW,
+                                                     new_selection, NULL);
+        }
+        return;
+    }
 
     /* Ammonite spatial mode: a folder window never navigates away; the new
      * location is raised if already open, or gets a window of its own. */

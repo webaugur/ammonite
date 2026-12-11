@@ -6,7 +6,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-shell
-UPSTREAM=0.3.2
+UPSTREAM=0.4.0
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 ARCH="$(dpkg --print-architecture)"
 MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH)"
@@ -22,7 +22,7 @@ else
   nice -n19 meson setup --reconfigure "$BUILD" --prefix=/usr --buildtype=release \
     -Dtests=none -Dextensions=false -Ddocs=false -Dpattern-pack=true >/dev/null
 fi
-nice -n19 ionice -c3 ninja -C "$BUILD" -j"$(nproc)"
+nice -n19 ionice -c3 ninja -C "$BUILD" -j8
 
 rm -rf "$STAGE" "$ROOT"
 DESTDIR="$STAGE" nice -n19 ionice -c3 ninja -C "$BUILD" install
