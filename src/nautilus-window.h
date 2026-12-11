@@ -90,4 +90,11 @@ void nautilus_window_search (NautilusWindow *window,
 void nautilus_window_back_or_forward_in_new_tab (NautilusWindow              *window,
                                                  NautilusNavigationDirection  back);
 
+/* Ammonite: mirror an action group inserted on the window ("slot" or "view")
+ * into the window's own action map as "<prefix>.<name>", so it is exported
+ * over org.gtk.Actions with the win.* group. NULL clears it. */
+void nautilus_window_set_proxied_action_group (NautilusWindow *window,
+                                               const char     *prefix,
+                                               GActionGroup   *group);
+
 G_END_DECLS

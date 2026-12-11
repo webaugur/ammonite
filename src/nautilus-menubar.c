@@ -28,7 +28,7 @@ append_uri_item (GMenu      *menu,
 {
     g_autoptr (GMenuItem) item = g_menu_item_new (label, NULL);
 
-    g_menu_item_set_action_and_target (item, "slot.open-location", "s", uri);
+    g_menu_item_set_action_and_target (item, "win.slot.open-location", "s", uri);
     g_menu_append_item (menu, item);
 }
 
@@ -39,7 +39,7 @@ append_view_mode_item (GMenu      *menu,
 {
     g_autoptr (GMenuItem) item = g_menu_item_new (label, NULL);
 
-    g_menu_item_set_action_and_target (item, "slot.files-view-mode", "u", view_id);
+    g_menu_item_set_action_and_target (item, "win.slot.files-view-mode", "u", view_id);
     g_menu_append_item (menu, item);
 }
 
@@ -67,14 +67,14 @@ build_file_menu (void)
 
     append_item (section, _("New _Window"), "app.clone-window");
     append_item (section, _("New _Tab"), "win.new-tab");
-    append_item (section, _("New _Folder"), "view.new-folder");
+    append_item (section, _("New _Folder"), "win.view.new-folder");
     g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
     g_clear_object (&section);
 
     section = g_menu_new ();
-    append_item (section, _("_Open"), "view.open-with-default-application");
-    append_item (section, _("_Properties"), "view.properties");
-    append_item (section, _("Folder P_roperties"), "view.current-directory-properties");
+    append_item (section, _("_Open"), "win.view.open-with-default-application");
+    append_item (section, _("_Properties"), "win.view.properties");
+    append_item (section, _("Folder P_roperties"), "win.view.current-directory-properties");
     g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
     g_clear_object (&section);
 
@@ -98,22 +98,22 @@ build_edit_menu (void)
     g_clear_object (&section);
 
     section = g_menu_new ();
-    append_item (section, _("Cu_t"), "view.cut");
-    append_item (section, _("_Copy"), "view.copy");
-    append_item (section, _("_Paste"), "view.paste");
+    append_item (section, _("Cu_t"), "win.view.cut");
+    append_item (section, _("_Copy"), "win.view.copy");
+    append_item (section, _("_Paste"), "win.view.paste");
     g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
     g_clear_object (&section);
 
     section = g_menu_new ();
-    append_item (section, _("Folder Back_ground…"), "view.folder-background");
-    append_item (section, _("_Rename…"), "view.rename");
-    append_item (section, _("Mo_ve to Trash"), "view.move-to-trash");
+    append_item (section, _("Folder Back_ground…"), "win.view.folder-background");
+    append_item (section, _("_Rename…"), "win.view.rename");
+    append_item (section, _("Mo_ve to Trash"), "win.view.move-to-trash");
     g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
     g_clear_object (&section);
 
     section = g_menu_new ();
-    append_item (section, _("Select _All"), "view.select-all");
-    append_item (section, _("_Invert Selection"), "view.invert-selection");
+    append_item (section, _("Select _All"), "win.view.select-all");
+    append_item (section, _("_Invert Selection"), "win.view.invert-selection");
     g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
     g_clear_object (&section);
 
@@ -130,14 +130,14 @@ build_view_menu (void)
     GMenu *menu = g_menu_new ();
     g_autoptr (GMenu) section = g_menu_new ();
 
-    append_item (section, _("_Reload"), "slot.reload");
+    append_item (section, _("_Reload"), "win.slot.reload");
     g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
     g_clear_object (&section);
 
     section = g_menu_new ();
-    append_item (section, _("Zoom _In"), "view.zoom-in");
-    append_item (section, _("Zoom _Out"), "view.zoom-out");
-    append_item (section, _("_Normal Size"), "view.zoom-standard");
+    append_item (section, _("Zoom _In"), "win.view.zoom-in");
+    append_item (section, _("Zoom _Out"), "win.view.zoom-out");
+    append_item (section, _("_Normal Size"), "win.view.zoom-standard");
     g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
     g_clear_object (&section);
 
@@ -148,7 +148,7 @@ build_view_menu (void)
     g_clear_object (&section);
 
     section = g_menu_new ();
-    append_item (section, _("Show _Hidden Files"), "view.show-hidden-files");
+    append_item (section, _("Show _Hidden Files"), "win.view.show-hidden-files");
     append_item (section, _("Show _Menu Bar"), "win.show-menubar");
     append_item (section, _("Show _Status Bar"), "win.show-statusbar");
     g_menu_append_section (menu, NULL, G_MENU_MODEL (section));
@@ -161,9 +161,9 @@ build_go_menu (void)
 {
     GMenu *menu = g_menu_new ();
 
-    append_item (menu, _("_Back"), "slot.back");
-    append_item (menu, _("_Forward"), "slot.forward");
-    append_item (menu, _("Open _Parent"), "slot.up");
+    append_item (menu, _("_Back"), "win.slot.back");
+    append_item (menu, _("_Forward"), "win.slot.forward");
+    append_item (menu, _("Open _Parent"), "win.slot.up");
 
     return menu;
 }

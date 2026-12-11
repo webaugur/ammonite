@@ -56,6 +56,8 @@
 #include "nautilus-file-utilities.h"
 #include "nautilus-global-preferences.h"
 #include "nautilus-menubar.h"
+
+#include <string.h>
 #include "nautilus-metadata.h"
 #include "nautilus-network-address-bar.h"
 #include "nautilus-mime-actions.h"
@@ -107,6 +109,9 @@ struct _NautilusWindow
     /* Ammonite chrome */
     GtkWidget *menubar;
     GtkWidget *status_bar;
+    guint top_menubar_watch_id;
+    gboolean top_menubar_docked;
+    GActionGroup *proxied_groups[2]; /* 0: slot, 1: view */
 
     /* Side Pane */
     NautilusSidebar *places_sidebar;
@@ -131,6 +136,266 @@ struct _NautilusWindow
      * break reference-counting cycles during finalization. */
     GtkPadController *pad_controller;
 };
+
+/* Ammonite: top panel menubar docking and slot/view action proxies */
+static const char * const proxied_prefixes[] = { "slot", "view" };
+
+static int
+proxied_index_for_group (NautilusWindow *window,
+                         GActionGroup   *group)
+{
+    for (guint i = 0; i < G_N_ELEMENTS (proxied_prefixes); i++)
+    {
+        if (window->proxied_groups[i] == group)
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static GActionGroup *
+proxied_group_for_action (NautilusWindow  *window,
+                          GAction         *action,
+                          const char     **name_out)
+{
+    const char *full = g_action_get_name (action);
+    const char *dot = strchr (full, '.');
+
+    if (dot == NULL)
+    {
+        return NULL;
+    }
+    for (guint i = 0; i < G_N_ELEMENTS (proxied_prefixes); i++)
+    {
+        if (strlen (proxied_prefixes[i]) == (gsize) (dot - full) &&
+            strncmp (full, proxied_prefixes[i], dot - full) == 0)
+        {
+            *name_out = dot + 1;
+            return window->proxied_groups[i];
+        }
+    }
+    return NULL;
+}
+
+static void
+on_proxy_activate (GSimpleAction *action,
+                   GVariant      *parameter,
+                   gpointer       user_data)
+{
+    const char *name;
+    GActionGroup *group = proxied_group_for_action (user_data, G_ACTION (action), &name);
+
+    if (group != NULL && g_action_group_has_action (group, name))
+    {
+        g_action_group_activate_action (group, name, parameter);
+    }
+}
+
+static void
+on_proxy_change_state (GSimpleAction *action,
+                       GVariant      *value,
+                       gpointer       user_data)
+{
+    const char *name;
+    GActionGroup *group = proxied_group_for_action (user_data, G_ACTION (action), &name);
+
+    /* The proxy's own state follows the real action's action-state-changed. */
+    if (group != NULL && g_action_group_has_action (group, name))
+    {
+        g_action_group_change_action_state (group, name, value);
+    }
+}
+
+static void
+proxy_add_action (NautilusWindow *window,
+                  const char     *prefix,
+                  GActionGroup   *group,
+                  const char     *name)
+{
+    g_autofree char *full = g_strconcat (prefix, ".", name, NULL);
+    const GVariantType *parameter_type = NULL;
+    g_autoptr (GVariant) state = NULL;
+    g_autoptr (GSimpleAction) proxy = NULL;
+    gboolean enabled;
+
+    if (!g_action_name_is_valid (full) ||
+        !g_action_group_query_action (group, name, &enabled, &parameter_type, NULL, NULL, &state))
+    {
+        return;
+    }
+
+    proxy = state != NULL ? g_simple_action_new_stateful (full, parameter_type, state)
+                          : g_simple_action_new (full, parameter_type);
+    g_simple_action_set_enabled (proxy, enabled);
+    g_signal_connect_object (proxy, "activate", G_CALLBACK (on_proxy_activate), window, 0);
+    if (state != NULL)
+    {
+        g_signal_connect_object (proxy, "change-state", G_CALLBACK (on_proxy_change_state), window, 0);
+    }
+    g_action_map_add_action (G_ACTION_MAP (window), G_ACTION (proxy));
+}
+
+static GSimpleAction *
+proxy_lookup (NautilusWindow *window,
+              GActionGroup   *group,
+              const char     *name)
+{
+    int i = proxied_index_for_group (window, group);
+    g_autofree char *full = NULL;
+    GAction *action;
+
+    if (i < 0)
+    {
+        return NULL;
+    }
+    full = g_strconcat (proxied_prefixes[i], ".", name, NULL);
+    action = g_action_map_lookup_action (G_ACTION_MAP (window), full);
+    return G_IS_SIMPLE_ACTION (action) ? G_SIMPLE_ACTION (action) : NULL;
+}
+
+static void
+on_proxied_action_added (GActionGroup   *group,
+                         const char     *name,
+                         NautilusWindow *window)
+{
+    int i = proxied_index_for_group (window, group);
+
+    if (i >= 0)
+    {
+        proxy_add_action (window, proxied_prefixes[i], group, name);
+    }
+}
+
+static void
+on_proxied_action_removed (GActionGroup   *group,
+                           const char     *name,
+                           NautilusWindow *window)
+{
+    int i = proxied_index_for_group (window, group);
+
+    if (i >= 0)
+    {
+        g_autofree char *full = g_strconcat (proxied_prefixes[i], ".", name, NULL);
+        g_action_map_remove_action (G_ACTION_MAP (window), full);
+    }
+}
+
+static void
+on_proxied_action_enabled_changed (GActionGroup   *group,
+                                   const char     *name,
+                                   gboolean        enabled,
+                                   NautilusWindow *window)
+{
+    GSimpleAction *proxy = proxy_lookup (window, group, name);
+
+    if (proxy != NULL)
+    {
+        g_simple_action_set_enabled (proxy, enabled);
+    }
+}
+
+static void
+on_proxied_action_state_changed (GActionGroup   *group,
+                                 const char     *name,
+                                 GVariant       *value,
+                                 NautilusWindow *window)
+{
+    GSimpleAction *proxy = proxy_lookup (window, group, name);
+
+    if (proxy != NULL && g_action_get_state_type (G_ACTION (proxy)) != NULL &&
+        g_variant_is_of_type (value, g_action_get_state_type (G_ACTION (proxy))))
+    {
+        g_simple_action_set_state (proxy, value);
+    }
+}
+
+void
+nautilus_window_set_proxied_action_group (NautilusWindow *window,
+                                          const char     *prefix,
+                                          GActionGroup   *group)
+{
+    int i = -1;
+
+    g_return_if_fail (NAUTILUS_IS_WINDOW (window));
+
+    for (guint j = 0; j < G_N_ELEMENTS (proxied_prefixes); j++)
+    {
+        if (g_str_equal (prefix, proxied_prefixes[j]))
+        {
+            i = j;
+        }
+    }
+    g_return_if_fail (i >= 0);
+
+    if (window->proxied_groups[i] == group)
+    {
+        return;
+    }
+
+    if (window->proxied_groups[i] != NULL)
+    {
+        g_auto (GStrv) names = g_action_group_list_actions (window->proxied_groups[i]);
+
+        g_signal_handlers_disconnect_by_data (window->proxied_groups[i], window);
+        for (guint k = 0; names[k] != NULL; k++)
+        {
+            g_autofree char *full = g_strconcat (prefix, ".", names[k], NULL);
+            g_action_map_remove_action (G_ACTION_MAP (window), full);
+        }
+        g_clear_object (&window->proxied_groups[i]);
+    }
+
+    if (group != NULL)
+    {
+        g_auto (GStrv) names = g_action_group_list_actions (group);
+
+        window->proxied_groups[i] = g_object_ref (group);
+        for (guint k = 0; names[k] != NULL; k++)
+        {
+            proxy_add_action (window, prefix, group, names[k]);
+        }
+        g_signal_connect (group, "action-added", G_CALLBACK (on_proxied_action_added), window);
+        g_signal_connect (group, "action-removed", G_CALLBACK (on_proxied_action_removed), window);
+        g_signal_connect (group, "action-enabled-changed", G_CALLBACK (on_proxied_action_enabled_changed), window);
+        g_signal_connect (group, "action-state-changed", G_CALLBACK (on_proxied_action_state_changed), window);
+    }
+}
+
+static void
+update_menubar_visibility (NautilusWindow *window)
+{
+    gboolean show = g_settings_get_boolean (nautilus_preferences, NAUTILUS_PREFERENCES_SHOW_MENUBAR);
+
+    gtk_widget_set_visible (window->menubar, show && !window->top_menubar_docked);
+    g_debug ("Ammonite: in-window menubar %s (top panel menubar %s)",
+             show && !window->top_menubar_docked ? "shown" : "hidden",
+             window->top_menubar_docked ? "docked" : "absent");
+}
+
+static void
+on_top_menubar_appeared (GDBusConnection *connection,
+                         const char      *name,
+                         const char      *owner,
+                         gpointer         user_data)
+{
+    NautilusWindow *window = user_data;
+
+    window->top_menubar_docked = TRUE;
+    update_menubar_visibility (window);
+}
+
+static void
+on_top_menubar_vanished (GDBusConnection *connection,
+                         const char      *name,
+                         gpointer         user_data)
+{
+    NautilusWindow *window = user_data;
+
+    window->top_menubar_docked = FALSE;
+    update_menubar_visibility (window);
+}
+
 
 enum
 {
@@ -1272,6 +1537,16 @@ nautilus_window_dispose (GObject *object)
 
     g_clear_weak_pointer (&window->active_slot);
 
+    g_clear_handle_id (&window->top_menubar_watch_id, g_bus_unwatch_name);
+    for (guint i = 0; i < G_N_ELEMENTS (window->proxied_groups); i++)
+    {
+        if (window->proxied_groups[i] != NULL)
+        {
+            g_signal_handlers_disconnect_by_data (window->proxied_groups[i], window);
+            g_clear_object (&window->proxied_groups[i]);
+        }
+    }
+
     gtk_widget_dispose_template (GTK_WIDGET (window), NAUTILUS_TYPE_WINDOW);
 
     G_OBJECT_CLASS (nautilus_window_parent_class)->dispose (object);
@@ -1602,8 +1877,15 @@ nautilus_window_init (NautilusWindow *window)
         g_autoptr (GMenuModel) menubar_model = nautilus_menubar_model_new ();
 
         gtk_popover_menu_bar_set_menu_model (GTK_POPOVER_MENU_BAR (window->menubar), menubar_model);
-        g_settings_bind (nautilus_preferences, NAUTILUS_PREFERENCES_SHOW_MENUBAR,
-                         window->menubar, "visible", G_SETTINGS_BIND_GET);
+        /* Hidden while the top-menubar@webaugur.com Shell extension owns
+         * com.webaugur.TopMenubar and shows our exported menubar instead. */
+        g_signal_connect_object (nautilus_preferences, "changed::" NAUTILUS_PREFERENCES_SHOW_MENUBAR,
+                                 G_CALLBACK (update_menubar_visibility), window, G_CONNECT_SWAPPED);
+        update_menubar_visibility (window);
+        window->top_menubar_watch_id = g_bus_watch_name (G_BUS_TYPE_SESSION, "com.webaugur.TopMenubar",
+                                                         G_BUS_NAME_WATCHER_FLAGS_NONE,
+                                                         on_top_menubar_appeared, on_top_menubar_vanished,
+                                                         window, NULL);
         g_settings_bind (nautilus_preferences, NAUTILUS_PREFERENCES_SHOW_STATUSBAR,
                          window->status_bar, "visible", G_SETTINGS_BIND_GET);
         g_autoptr (GAction) show_menubar = G_ACTION (g_settings_create_action (nautilus_preferences,

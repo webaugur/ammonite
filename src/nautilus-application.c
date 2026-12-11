@@ -69,6 +69,7 @@
 #include "nautilus-localsearch-utilities.h"
 #include "nautilus-trash-monitor.h"
 #include "nautilus-ui-utilities.h"
+#include "nautilus-menubar.h"
 #include "nautilus-window.h"
 
 struct _NautilusApplication
@@ -1008,6 +1009,14 @@ nautilus_application_startup (GApplication *app)
 
     /* initialize preferences and create the global GSettings objects */
     nautilus_global_preferences_init ();
+
+    /* Ammonite: export the classic menubar over org.gtk.Menus so a top panel
+     * menubar (top-menubar@webaugur.com) can show it. */
+    {
+        g_autoptr (GMenuModel) menubar = nautilus_menubar_model_new ();
+
+        gtk_application_set_menubar (GTK_APPLICATION (self), menubar);
+    }
 
     /* initialize data preference watchers */
     nautilus_date_setup_preferences ();

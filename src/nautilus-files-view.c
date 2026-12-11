@@ -80,6 +80,7 @@
 #include "nautilus-view-item.h"
 #include "nautilus-view-model.h"
 #include "nautilus-window-slot.h"
+#include "nautilus-window.h"
 
 /* Minimum starting update interval */
 #define UPDATE_INTERVAL_MIN 100
@@ -139,6 +140,19 @@ static char *scripts_directory_uri = NULL;
 static int scripts_directory_uri_length;
 
 static GHashTable *script_accels = NULL;
+
+/* Ammonite: mirror the active view's actions as win.view.* for the exported menubar. */
+static void
+ammonite_proxy_view_group (GtkWidget    *widget,
+                           GActionGroup *group)
+{
+    GtkRoot *root = gtk_widget_get_root (widget);
+
+    if (NAUTILUS_IS_WINDOW (root))
+    {
+        nautilus_window_set_proxied_action_group (NAUTILUS_WINDOW (root), "view", group);
+    }
+}
 
 struct _NautilusFilesView
 {
@@ -3077,6 +3091,7 @@ slot_active_changed (NautilusWindowSlot *slot,
         gtk_widget_insert_action_group (GTK_WIDGET (gtk_widget_get_root (GTK_WIDGET (view))),
                                         "view",
                                         G_ACTION_GROUP (view->view_action_group));
+        ammonite_proxy_view_group (GTK_WIDGET (view), G_ACTION_GROUP (view->view_action_group));
     }
     else
     {
@@ -3084,6 +3099,7 @@ slot_active_changed (NautilusWindowSlot *slot,
         gtk_widget_insert_action_group (GTK_WIDGET (gtk_widget_get_root (GTK_WIDGET (view))),
                                         "view",
                                         NULL);
+        ammonite_proxy_view_group (GTK_WIDGET (view), NULL);
     }
 }
 
@@ -9052,6 +9068,7 @@ on_parent_changed (GObject    *object,
             gtk_widget_insert_action_group (GTK_WIDGET (gtk_widget_get_root (widget)),
                                             "view",
                                             G_ACTION_GROUP (self->view_action_group));
+            ammonite_proxy_view_group (widget, G_ACTION_GROUP (self->view_action_group));
         }
     }
     else
@@ -9066,6 +9083,7 @@ on_parent_changed (GObject    *object,
             gtk_widget_insert_action_group (GTK_WIDGET (gtk_widget_get_root (GTK_WIDGET (self->slot))),
                                             "view",
                                             NULL);
+            ammonite_proxy_view_group (GTK_WIDGET (self->slot), NULL);
         }
     }
 }

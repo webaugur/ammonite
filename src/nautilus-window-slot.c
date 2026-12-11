@@ -23,6 +23,7 @@
 #include "config.h"
 
 #include "nautilus-window-slot.h"
+#include "nautilus-window.h"
 
 #include "nautilus-application.h"
 #include "nautilus-bookmark.h"
@@ -3153,10 +3154,19 @@ nautilus_window_slot_set_active (NautilusWindowSlot *self,
             nautilus_window_slot_sync_actions (self);
 
             gtk_widget_insert_action_group (GTK_WIDGET (window), "slot", self->slot_action_group);
+            if (NAUTILUS_IS_WINDOW (window))
+            {
+                nautilus_window_set_proxied_action_group (NAUTILUS_WINDOW (window), "slot",
+                                                          self->slot_action_group);
+            }
         }
         else
         {
             gtk_widget_insert_action_group (GTK_WIDGET (window), "slot", NULL);
+            if (NAUTILUS_IS_WINDOW (window))
+            {
+                nautilus_window_set_proxied_action_group (NAUTILUS_WINDOW (window), "slot", NULL);
+            }
         }
 
         g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_ACTIVE]);

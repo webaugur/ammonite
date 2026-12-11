@@ -10,8 +10,10 @@
 G_BEGIN_DECLS
 
 /* Builds the File/Edit/View/Go/Places/Help menu model used by the window's
- * GtkPopoverMenuBar. Every item targets an action that exists in the "app.",
- * "win.", "slot." or "view." groups of a NautilusWindow. */
+ * GtkPopoverMenuBar and exported with gtk_application_set_menubar(). Items only
+ * target "app." and "win." actions, the two groups GTK exports over
+ * org.gtk.Actions; slot/view actions are reached through the window's
+ * "win.slot.*" / "win.view.*" proxies (nautilus_window_set_proxied_action_group). */
 GMenuModel *nautilus_menubar_model_new (void);
 
 G_END_DECLS
