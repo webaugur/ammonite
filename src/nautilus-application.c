@@ -80,6 +80,7 @@ struct _NautilusApplication
     NautilusDBusManager *dbus_manager;
     NautilusFreedesktopDBus *fdb_manager;
     gboolean fdb_registered;
+    guint gnome_nautilus_name_id;
     NautilusPortal *portal_implementation;
 
     NautilusBookmarkList *bookmark_list;
@@ -1095,17 +1096,28 @@ nautilus_application_dbus_register (GApplication     *app,
         return FALSE;
     }
 
-    /* Ammonite: stock Nautilus owns org.freedesktop.FileManager1. Only claim
-     * it when explicitly asked, so we never queue behind (and later steal it
-     * from) the stock file manager. */
+    /* Ammonite: stock Nautilus owns org.freedesktop.FileManager1 (and
+     * org.gnome.Nautilus). Only claim them when explicitly asked, so we never
+     * queue behind (and later steal them from) the stock file manager:
+     *  - AMMONITE_CLAIM_FILEMANAGER1 is set in the environment, or
+     *  - the optional ammonite-replace-nautilus package is installed (it ships
+     *    the marker file <datadir>/ammonite/replace-nautilus and diverts
+     *    stock Nautilus' D-Bus service files to ammonite-shell).
+     * Claiming org.gnome.Nautilus too lets D-Bus activation of the diverted
+     * service file and the GNOME Shell search provider reach Ammonite. */
     self->fdb_manager = nautilus_freedesktop_dbus_new ();
-    if (g_getenv ("AMMONITE_CLAIM_FILEMANAGER1") != NULL)
+    if (g_getenv ("AMMONITE_CLAIM_FILEMANAGER1") != NULL ||
+        g_file_test (NAUTILUS_PREFIX_DATADIR "/ammonite/replace-nautilus", G_FILE_TEST_EXISTS))
     {
         if (!nautilus_freedesktop_dbus_register (self->fdb_manager, connection, error))
         {
             return FALSE;
         }
         self->fdb_registered = TRUE;
+        self->gnome_nautilus_name_id = g_bus_own_name_on_connection (connection,
+                                                                     "org.gnome.Nautilus",
+                                                                     G_BUS_NAME_OWNER_FLAGS_NONE,
+                                                                     NULL, NULL, NULL, NULL);
     }
 
     self->portal_implementation = nautilus_portal_new ();
@@ -1136,6 +1148,12 @@ nautilus_application_dbus_unregister (GApplication    *app,
     {
         nautilus_dbus_manager_unregister (self->dbus_manager);
         g_clear_object (&self->dbus_manager);
+    }
+
+    if (self->gnome_nautilus_name_id != 0)
+    {
+        g_bus_unown_name (self->gnome_nautilus_name_id);
+        self->gnome_nautilus_name_id = 0;
     }
 
     if (self->fdb_manager)

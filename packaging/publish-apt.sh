@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Publish ammonite-shell .deb(s) as a GPG-signed APT repo on the gh-pages branch.
+# Publish ammonite-shell and ammonite-replace-nautilus .deb(s) as a GPG-signed APT repo on the gh-pages branch.
 # Usage: packaging/publish-apt.sh [--push] [deb ...]
-#   default deb: newest packaging/out/ammonite-shell_*_amd64.deb
+#   default debs: newest packaging/out/ammonite-shell_*_amd64.deb and
+#   newest packaging/out/ammonite-replace-nautilus_*_all.deb
 # Builds the repo in a temporary git worktree (../ammonite-gh-pages) and commits.
 # Pass --push to also push gh-pages to origin.
 set -euo pipefail
@@ -14,7 +15,8 @@ WT="${AMMONITE_PAGES_WORKTREE:-$(dirname "$REPO")/ammonite-gh-pages}"
 SUITE=stable
 
 if [ $# -gt 0 ]; then DEBS=("$@"); else
-  DEBS=("$(ls -t "$REPO"/packaging/out/ammonite-shell_*_amd64.deb | head -1)")
+  DEBS=("$(ls -t "$REPO"/packaging/out/ammonite-shell_*_amd64.deb | head -1)"
+        "$(ls -t "$REPO"/packaging/out/ammonite-replace-nautilus_*_all.deb | head -1)")
 fi
 
 # Create the signing key if missing (no passphrase, kept only in this user's keyring).
@@ -44,8 +46,12 @@ cd "$WT"
 git symbolic-ref -q HEAD | grep -qx refs/heads/gh-pages || git checkout -q gh-pages
 # regenerate repo contents, keep .git
 find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-mkdir -p pool/main/a/ammonite-shell "dists/$SUITE/main/binary-amd64"
-cp "${DEBS[@]}" pool/main/a/ammonite-shell/
+mkdir -p "dists/$SUITE/main/binary-amd64"
+for d in "${DEBS[@]}"; do
+  pkgname="$(dpkg-deb -f "$d" Package)"
+  mkdir -p "pool/main/a/$pkgname"
+  cp "$d" "pool/main/a/$pkgname/"
+done
 
 gpg --batch --yes --export "$FPR" > ammonite-archive-keyring.gpg
 gpg --batch --yes --armor --export "$FPR" > ammonite-archive-keyring.asc
@@ -68,7 +74,7 @@ files.sort()
 out = ["Origin: Ammonite", "Label: Ammonite", f"Suite: {suite}", f"Codename: {suite}",
        "Architectures: amd64", "Components: main",
        f"Date: {datetime.now(timezone.utc).strftime('%a, %d %b %Y %H:%M:%S UTC')}",
-       "Description: Ammonite APT repository (ammonite-shell)"]
+       "Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus)"]
 for algo, h in (("MD5Sum", "md5"), ("SHA256", "sha256")):
     out.append(f"{algo}:")
     for f in files:
@@ -107,9 +113,16 @@ echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/ammonite-archive-keyring.gpg] 
 sudo apt update
 sudo apt install ammonite-shell</pre>
 <p>Then start it with <code>ammonite-shell</code>, or from the <strong>Ammonite</strong> launcher.</p>
+<h2>Optional: use Ammonite instead of Nautilus</h2>
+<p><code>ammonite-replace-nautilus</code> uses <code>dpkg-divert</code> so stock Nautilus stays installed
+but <code>/usr/bin/nautilus</code>, the Files launcher, the folder handler and the
+<code>org.freedesktop.FileManager1</code> / <code>org.gnome.Nautilus</code> D-Bus services start Ammonite.
+Removing it restores stock Nautilus.</p>
+<pre>sudo apt install ammonite-replace-nautilus
+sudo apt remove ammonite-replace-nautilus   # back to stock Nautilus</pre>
 <h2>Packages</h2>
 <ul>
-$(for d in pool/main/a/ammonite-shell/*.deb; do echo "<li><a href=\"$d\">$(basename "$d")</a></li>"; done)
+$(for d in pool/main/a/*/*.deb; do echo "<li><a href=\"$d\">$(basename "$d")</a></li>"; done)
 </ul>
 <h2>Signing key</h2>
 <p>Fingerprint: <code>$FPR</code><br>

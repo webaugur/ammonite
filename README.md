@@ -26,7 +26,19 @@ sudo apt install ammonite-shell
 Then run `ammonite-shell`, or start **Ammonite** from the app grid. ZFS dataset information in
 Properties is optional and uses `zfsutils-linux` (Recommends).
 
-Build the package with `packaging/build-deb.sh` (output in `packaging/out/`) and publish it to the
+### Optional: make Ammonite the system file manager (replaces Nautilus)
+
+```sh
+sudo apt install ammonite-replace-nautilus     # optional addon
+sudo apt remove ammonite-replace-nautilus      # restore stock Nautilus
+```
+
+The addon uses `dpkg-divert` (no `Conflicts`/`Replaces`), so stock `nautilus` stays installed.
+It diverts `/usr/bin/nautilus`, `org.gnome.Nautilus.desktop` (the folder handler) and the
+`org.freedesktop.FileManager1` / `org.gnome.Nautilus` D-Bus service files to `ammonite-shell`; removing
+it puts every original file back. Build it with `packaging/build-replace-nautilus-deb.sh`.
+
+Build the main package with `packaging/build-deb.sh` (output in `packaging/out/`) and publish it to the
 `gh-pages` branch with `packaging/publish-apt.sh --push`.
 
 ---
