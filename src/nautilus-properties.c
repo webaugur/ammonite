@@ -162,6 +162,16 @@ struct _NautilusPropertiesWidget
     GCancellable *zfs_cancellable;
     GSubprocess *zfs_process;
 
+    /* ZFS snapshots + instant dataset size (Ammonite) */
+    AdwPreferencesGroup *zfs_snapshots_group;
+    GCancellable *zfs_snap_cancellable;
+    GSubprocess *zfs_snap_process;
+    char *zfs_mount_path;
+    char *zfs_item_path;
+    GtkWidget *contents_count_button;
+    gboolean zfs_defer_deep_count;
+    char *zfs_size_text;
+
     GtkWidget *extension_models_group;
     GtkWidget *extension_models_list_box;
 
@@ -455,6 +465,9 @@ permission_value_to_string (PermissionValue permission_value,
 
 static void schedule_directory_contents_update (NautilusPropertiesWidget *self);
 static void directory_contents_value_field_update (NautilusPropertiesWidget *self);
+static void stop_spinner (NautilusPropertiesWidget *self);
+static void setup_contents_field (NautilusPropertiesWidget *self);
+static void zfs_deferred_count_fallback (NautilusPropertiesWidget *self);
 static void file_changed_callback (NautilusFile *file,
                                    gpointer      user_data);
 static void update_execution_row (GtkWidget       *row,
@@ -1029,6 +1042,7 @@ zfs_get_done_cb (GObject      *source,
                                                stderr_buf != NULL ? g_strstrip (stderr_buf) : "");
 
         adw_action_row_set_subtitle (ADW_ACTION_ROW (self->zfs_navigation_row), msg);
+        zfs_deferred_count_fallback (self);
         return;
     }
 
@@ -1092,6 +1106,291 @@ zfs_get_done_cb (GObject      *source,
 
         adw_action_row_set_subtitle (ADW_ACTION_ROW (self->zfs_navigation_row), summary);
     }
+
+    if (self->zfs_defer_deep_count)
+    {
+        char **logical = g_hash_table_lookup (values, "logicalreferenced");
+        char **referenced = g_hash_table_lookup (values, "referenced");
+        gboolean have_logical = logical != NULL && logical[0] != NULL && logical[0][0] != '\0' &&
+                                g_strcmp0 (logical[0], "-") != 0;
+        gboolean have_referenced = referenced != NULL && referenced[0] != NULL && referenced[0][0] != '\0' &&
+                                   g_strcmp0 (referenced[0], "-") != 0;
+
+        g_clear_pointer (&self->zfs_size_text, g_free);
+        if (have_logical && have_referenced)
+        {
+            self->zfs_size_text = g_strdup_printf (_("%s (%s on disk)"), logical[0], referenced[0]);
+        }
+        else if (have_referenced)
+        {
+            self->zfs_size_text = g_strdup_printf (_("%s on disk"), referenced[0]);
+        }
+        else if (have_logical)
+        {
+            self->zfs_size_text = g_strdup (logical[0]);
+        }
+
+        if (self->zfs_size_text != NULL)
+        {
+            gtk_label_set_text (GTK_LABEL (self->contents_value_label), self->zfs_size_text);
+            gtk_widget_set_tooltip_text (self->contents_value_label,
+                                         _("ZFS dataset size (logical size, and space used on disk). Use Count Items for an exact item count."));
+            stop_spinner (self);
+            gtk_widget_set_visible (self->contents_count_button, TRUE);
+        }
+        else
+        {
+            zfs_deferred_count_fallback (self);
+        }
+    }
+}
+
+
+/* ---- ZFS snapshots and instant dataset size (Ammonite) ----------------- */
+
+static void
+zfs_deferred_count_fallback (NautilusPropertiesWidget *self)
+{
+    if (!self->zfs_defer_deep_count)
+    {
+        return;
+    }
+
+    /* Could not get the dataset size: behave like a normal folder. */
+    self->zfs_defer_deep_count = FALSE;
+    gtk_widget_set_visible (self->contents_count_button, FALSE);
+    setup_contents_field (self);
+}
+
+static void
+contents_count_button_clicked (NautilusPropertiesWidget *self,
+                              GtkButton                *button)
+{
+    if (!self->zfs_defer_deep_count)
+    {
+        return;
+    }
+
+    self->zfs_defer_deep_count = FALSE;
+    gtk_widget_set_visible (self->contents_count_button, FALSE);
+    setup_contents_field (self);
+}
+
+/* TRUE when self shows a single local folder that is the mountpoint of a ZFS
+ * dataset and the zfs binary exists. */
+static gboolean
+zfs_is_dataset_mountpoint_folder (NautilusPropertiesWidget *self)
+{
+    NautilusFile *file;
+    g_autoptr (GFile) location = NULL;
+    g_autofree char *path = NULL;
+    g_autofree char *real_path = NULL;
+    g_autoptr (GUnixMountEntry) mount_entry = NULL;
+    g_autofree char *zfs_binary = NULL;
+
+    if (self->files == NULL || self->files->next != NULL)
+    {
+        return FALSE;
+    }
+
+    file = NAUTILUS_FILE (self->files->data);
+    if (!nautilus_file_is_directory (file))
+    {
+        return FALSE;
+    }
+
+    location = nautilus_file_get_location (file);
+    path = g_file_get_path (location);
+    if (path == NULL)
+    {
+        return FALSE;
+    }
+
+    real_path = realpath (path, NULL);
+    mount_entry = g_unix_mount_entry_for (real_path != NULL ? real_path : path, NULL);
+    if (mount_entry == NULL ||
+        g_strcmp0 (g_unix_mount_entry_get_fs_type (mount_entry), "zfs") != 0 ||
+        g_strcmp0 (real_path != NULL ? real_path : path,
+                   g_unix_mount_entry_get_mount_path (mount_entry)) != 0)
+    {
+        return FALSE;
+    }
+
+    zfs_binary = g_find_program_in_path ("zfs");
+    return zfs_binary != NULL;
+}
+
+typedef struct
+{
+    char *mount_path;
+    char *item_path;
+    char *snap_name;
+} ZfsSnapshotTarget;
+
+static void
+zfs_snapshot_target_free (gpointer data)
+{
+    ZfsSnapshotTarget *t = data;
+
+    g_free (t->mount_path);
+    g_free (t->item_path);
+    g_free (t->snap_name);
+    g_free (t);
+}
+
+static void
+zfs_snapshot_row_activated (AdwActionRow *row,
+                           gpointer      user_data)
+{
+    ZfsSnapshotTarget *t = g_object_get_data (G_OBJECT (row), "zfs-snapshot-target");
+    g_autofree char *snap_root = NULL;
+    g_autofree char *target = NULL;
+    g_autoptr (GFile) location = NULL;
+
+    if (t == NULL)
+    {
+        return;
+    }
+
+    snap_root = g_build_filename (t->mount_path, ".zfs", "snapshot", t->snap_name, NULL);
+    target = g_strdup (snap_root);
+
+    /* Properties opened on a subfolder: open the same subfolder inside the
+     * snapshot when it existed then, otherwise the snapshot root. */
+    if (g_str_has_prefix (t->item_path, t->mount_path))
+    {
+        const char *rel = t->item_path + strlen (t->mount_path);
+
+        while (*rel == '/')
+        {
+            rel++;
+        }
+        if (*rel != '\0')
+        {
+            g_autofree char *candidate = g_build_filename (snap_root, rel, NULL);
+
+            if (g_file_test (candidate, G_FILE_TEST_IS_DIR))
+            {
+                g_free (target);
+                target = g_steal_pointer (&candidate);
+            }
+        }
+    }
+
+    location = g_file_new_for_path (target);
+    nautilus_application_open_location (NAUTILUS_APPLICATION (g_application_get_default ()),
+                                        location, NULL, NULL);
+}
+
+static void
+zfs_snapshots_done_cb (GObject      *source,
+                       GAsyncResult *result,
+                       gpointer      user_data)
+{
+    g_autoptr (NautilusPropertiesWidget) self = user_data;
+    g_autofree char *stdout_buf = NULL;
+    g_autofree char *stderr_buf = NULL;
+    g_autoptr (GError) error = NULL;
+    g_auto (GStrv) lines = NULL;
+    GPtrArray *snaps;
+    guint total;
+
+    if (!g_subprocess_communicate_utf8_finish (G_SUBPROCESS (source), result,
+                                              &stdout_buf, &stderr_buf, &error) ||
+        g_cancellable_is_cancelled (self->zfs_snap_cancellable))
+    {
+        return;
+    }
+
+    g_clear_object (&self->zfs_snap_process);
+
+    snaps = g_ptr_array_new_with_free_func ((GDestroyNotify) g_strfreev);
+    if (g_subprocess_get_successful (G_SUBPROCESS (source)) && stdout_buf != NULL)
+    {
+        lines = g_strsplit (stdout_buf, "\n", -1);
+        for (guint i = 0; lines[i] != NULL; i++)
+        {
+            GStrv cols;
+
+            if (lines[i][0] == '\0')
+            {
+                continue;
+            }
+            cols = g_strsplit (lines[i], "\t", 3);
+            if (cols[0] != NULL && strchr (cols[0], '@') != NULL)
+            {
+                g_ptr_array_add (snaps, cols);
+            }
+            else
+            {
+                g_strfreev (cols);
+            }
+        }
+    }
+
+    total = snaps->len;
+    if (total == 0)
+    {
+        GtkWidget *row = adw_action_row_new ();
+
+        adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), _("No snapshots"));
+        gtk_widget_add_css_class (row, "dim-label");
+        gtk_widget_set_sensitive (row, FALSE);
+        adw_preferences_group_add (self->zfs_snapshots_group, row);
+        g_ptr_array_unref (snaps);
+        return;
+    }
+
+    if (total > 20)
+    {
+        g_autofree char *desc = g_strdup_printf (_("Showing 20 most recent of %u snapshots"), total);
+
+        adw_preferences_group_set_description (self->zfs_snapshots_group, desc);
+    }
+
+    for (guint i = 0; i < MIN (total, 20u); i++)
+    {
+        GStrv cols = g_ptr_array_index (snaps, i);
+        const char *at = strchr (cols[0], '@');
+        const char *snap = at + 1;
+        GtkWidget *row = adw_action_row_new ();
+        GtkWidget *icon;
+        g_autofree char *subtitle = NULL;
+        ZfsSnapshotTarget *t;
+
+        if (cols[1] != NULL && cols[2] != NULL)
+        {
+            subtitle = g_strdup_printf (_("%s · %s used"), cols[1], cols[2]);
+        }
+        else if (cols[1] != NULL)
+        {
+            subtitle = g_strdup (cols[1]);
+        }
+
+        adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), snap);
+        adw_action_row_set_subtitle_lines (ADW_ACTION_ROW (row), 1);
+        if (subtitle != NULL)
+        {
+            adw_action_row_set_subtitle (ADW_ACTION_ROW (row), subtitle);
+        }
+        gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (row), TRUE);
+
+        icon = gtk_image_new_from_icon_name ("folder-open-symbolic");
+        adw_action_row_add_suffix (ADW_ACTION_ROW (row), icon);
+        icon = gtk_image_new_from_icon_name ("go-next-symbolic");
+        adw_action_row_add_suffix (ADW_ACTION_ROW (row), icon);
+
+        t = g_new0 (ZfsSnapshotTarget, 1);
+        t->mount_path = g_strdup (self->zfs_mount_path);
+        t->item_path = g_strdup (self->zfs_item_path);
+        t->snap_name = g_strdup (snap);
+        g_object_set_data_full (G_OBJECT (row), "zfs-snapshot-target", t, zfs_snapshot_target_free);
+        g_signal_connect (row, "activated", G_CALLBACK (zfs_snapshot_row_activated), NULL);
+
+        adw_preferences_group_add (self->zfs_snapshots_group, row);
+    }
+
+    g_ptr_array_unref (snaps);
 }
 
 /* Shows the ZFS row and starts an async "zfs get" only for a single local item
@@ -1147,6 +1446,22 @@ setup_zfs_page (NautilusPropertiesWidget *self)
     adw_action_row_set_subtitle (ADW_ACTION_ROW (self->zfs_dataset_row), dataset);
     adw_action_row_set_subtitle (ADW_ACTION_ROW (self->zfs_mountpoint_row), mount_path);
 
+    self->zfs_mount_path = g_strdup (mount_path);
+    self->zfs_item_path = g_strdup (real_path != NULL ? real_path : path);
+    self->zfs_snap_cancellable = g_cancellable_new ();
+    self->zfs_snap_process = g_subprocess_new (G_SUBPROCESS_FLAGS_STDOUT_PIPE |
+                                              G_SUBPROCESS_FLAGS_STDERR_PIPE,
+                                              NULL,
+                                              zfs_binary, "list", "-H", "-t", "snapshot",
+                                              "-o", "name,creation,used", "-S", "creation",
+                                              dataset,
+                                              NULL);
+    if (self->zfs_snap_process != NULL)
+    {
+        g_subprocess_communicate_utf8_async (self->zfs_snap_process, NULL, self->zfs_snap_cancellable,
+                                            zfs_snapshots_done_cb, g_object_ref (self));
+    }
+
     if (g_strcmp0 (real_path != NULL ? real_path : path, mount_path) == 0)
     {
         scope = g_strdup (_("Dataset mountpoint"));
@@ -1166,12 +1481,13 @@ setup_zfs_page (NautilusPropertiesWidget *self)
                                          &error,
                                          zfs_binary, "get", "-H",
                                          "-o", "property,value,source",
-                                         "compression,compressratio,recordsize,atime,dedup,encryption,quota,refquota,used,referenced,available,mountpoint,snapdir",
+                                         "compression,compressratio,recordsize,atime,dedup,encryption,quota,refquota,used,referenced,logicalreferenced,available,mountpoint,snapdir",
                                          dataset,
                                          NULL);
     if (self->zfs_process == NULL)
     {
         adw_action_row_set_subtitle (ADW_ACTION_ROW (self->zfs_navigation_row), error->message);
+        zfs_deferred_count_fallback (self);
         return;
     }
 
@@ -2728,6 +3044,11 @@ directory_contents_value_field_update (NautilusPropertiesWidget *self)
 
     g_assert (NAUTILUS_IS_PROPERTIES_WIDGET (self));
 
+    if (self->zfs_defer_deep_count)
+    {
+        return;
+    }
+
     total_count = 0;
     total_size = 0;
     unreadable_directory_count = FALSE;
@@ -2878,6 +3199,14 @@ schedule_directory_contents_update (NautilusPropertiesWidget *self)
 static void
 setup_contents_field (NautilusPropertiesWidget *self)
 {
+    if (self->zfs_defer_deep_count)
+    {
+        gtk_label_set_text (GTK_LABEL (self->contents_value_label),
+                            self->zfs_size_text != NULL ? self->zfs_size_text : "…");
+        stop_spinner (self);
+        return;
+    }
+
     g_list_foreach (self->files,
                     (GFunc) start_deep_count_for_file,
                     self);
@@ -3372,7 +3701,9 @@ setup_basic_page (NautilusPropertiesWidget *self)
         nautilus_file_is_directory (get_file (self)))
     {
         /* We have a more efficient way to measure used space in volumes. */
-        if (!is_volume_properties (self))
+        /* Dataset mountpoints are volume properties (no Contents line); still
+         * show the instant ZFS dataset size and the Count Items button. */
+        if (!is_volume_properties (self) || self->zfs_defer_deep_count)
         {
             gtk_widget_set_visible (self->contents_box, TRUE);
             setup_contents_field (self);
@@ -4334,6 +4665,10 @@ file_changed_callback (NautilusFile *file,
 static void
 setup_properties_widget (NautilusPropertiesWidget *self)
 {
+    /* ZFS dataset mountpoint: skip the recursive deep count (it crosses into
+     * child datasets) and show the instant dataset size instead. */
+    self->zfs_defer_deep_count = zfs_is_dataset_mountpoint_folder (self);
+
     for (NautilusFileList *l = self->files; l != NULL; l = l->next)
     {
         NautilusFile *file;
@@ -4342,7 +4677,7 @@ setup_properties_widget (NautilusPropertiesWidget *self)
         file = NAUTILUS_FILE (l->data);
 
         attributes = NAUTILUS_FILE_ATTRIBUTES_FOR_ICON;
-        if (nautilus_file_is_directory (file))
+        if (nautilus_file_is_directory (file) && !self->zfs_defer_deep_count)
         {
             attributes |= NAUTILUS_FILE_ATTRIBUTE_DEEP_COUNTS;
         }
@@ -4622,6 +4957,17 @@ real_dispose (GObject *object)
     g_clear_object (&self->zfs_process);
     g_clear_object (&self->zfs_cancellable);
 
+    if (self->zfs_snap_cancellable != NULL)
+    {
+        g_cancellable_cancel (self->zfs_snap_cancellable);
+    }
+    if (self->zfs_snap_process != NULL)
+    {
+        g_subprocess_force_exit (self->zfs_snap_process);
+    }
+    g_clear_object (&self->zfs_snap_process);
+    g_clear_object (&self->zfs_snap_cancellable);
+
     gtk_widget_dispose_template (GTK_WIDGET (self), NAUTILUS_TYPE_PROPERTIES_WIDGET);
 }
 
@@ -4634,6 +4980,9 @@ real_finalize (GObject *object)
 
     g_free (self->mime_type);
     g_free (self->device_identifier);
+    g_free (self->zfs_mount_path);
+    g_free (self->zfs_item_path);
+    g_free (self->zfs_size_text);
     g_clear_object (&self->extensions_list);
 
     G_OBJECT_CLASS (nautilus_properties_widget_parent_class)->finalize (object);
@@ -4801,6 +5150,8 @@ nautilus_properties_widget_class_init (NautilusPropertiesWidgetClass *klass)
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_available_row);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_quota_row);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_refquota_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, zfs_snapshots_group);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, contents_count_button);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, emblems_value_label);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, emblems_group);
     gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, extension_models_group);
@@ -4835,6 +5186,7 @@ nautilus_properties_widget_class_init (NautilusPropertiesWidgetClass *klass)
     gtk_widget_class_bind_template_callback (widget_class, navigate_emblems_page);
     gtk_widget_class_bind_template_callback (widget_class, open_folder_background);
     gtk_widget_class_bind_template_callback (widget_class, navigate_zfs_page);
+    gtk_widget_class_bind_template_callback (widget_class, contents_count_button_clicked);
     gtk_widget_class_bind_template_callback (widget_class, clear_emblems);
     gtk_widget_class_bind_template_callback (widget_class, reset_icon);
     gtk_widget_class_bind_template_callback (widget_class, select_image_button_callback);

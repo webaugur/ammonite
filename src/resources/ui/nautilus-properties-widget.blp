@@ -210,6 +210,20 @@ template $NautilusPropertiesWidget: Adw.Bin {
                     Adw.Spinner contents_spinner {
                       visible: false;
                     }
+
+                    Button contents_count_button {
+                      label: _("Count Items");
+                      visible: false;
+                      valign: center;
+                      tooltip-text: _("Count every item in this dataset, including folders mounted inside it");
+
+                      styles [
+                        "flat",
+                        "caption",
+                      ]
+
+                      clicked => $contents_count_button_clicked(template);
+                    }
                   }
 
                   Label free_space_value_label {
@@ -764,6 +778,10 @@ template $NautilusPropertiesWidget: Adw.Bin {
                 ]
               }
 
+            }
+
+            Adw.PreferencesGroup zfs_snapshots_group {
+              title: _("Snapshots");
             }
           };
         };
