@@ -2,11 +2,12 @@
 <component type="desktop-application">
   <id>@appid@</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <name>Files</name>
-  <summary>Access and organize files</summary>
+  <name>Ammonite</name>
+  <summary>Spatial file manager in the style of GNOME 2</summary>
   <description>
     <p>
-      Files, also known as Nautilus, is the default file manager of the GNOME desktop.
+      Ammonite is a fork of GNOME Files (Nautilus) that restores the classic GNOME 2 spatial file manager.
+      It tracks Nautilus bug fixes upstream; nothing is sent back.
       It provides a  simple and integrated way of managing your files and browsing your file system.
     </p>
     <p>

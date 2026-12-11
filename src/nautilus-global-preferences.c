@@ -86,6 +86,49 @@ mouse_forward_button_changed (gpointer callback_data)
     mouse_forward_button = new_forward_button;
 }
 
+/* Ammonite: its GSettings schemas (com.webaugur.ammonite.*) live in the install
+ * prefix, which is not in XDG_DATA_DIRS. Look in the default schema source
+ * first, then fall back to the schemas installed next to this binary, so that
+ * running "ammonite" from any shell works without extra environment. */
+static GSettings *
+ammonite_settings_new (const char *schema_id)
+{
+    static GSettingsSchemaSource *prefix_source = NULL;
+    static gboolean prefix_source_tried = FALSE;
+    GSettingsSchemaSource *default_source = g_settings_schema_source_get_default ();
+    g_autoptr (GSettingsSchema) schema = NULL;
+
+    if (default_source != NULL)
+    {
+        schema = g_settings_schema_source_lookup (default_source, schema_id, TRUE);
+    }
+
+    if (schema == NULL && !prefix_source_tried)
+    {
+        g_autofree char *dir = g_build_filename (NAUTILUS_PREFIX_DATADIR, "glib-2.0", "schemas", NULL);
+        g_autoptr (GError) error = NULL;
+
+        prefix_source_tried = TRUE;
+        prefix_source = g_settings_schema_source_new_from_directory (dir, default_source, TRUE, &error);
+        if (prefix_source == NULL)
+        {
+            g_critical ("Could not load Ammonite GSettings schemas from %s: %s", dir, error->message);
+        }
+    }
+
+    if (schema == NULL && prefix_source != NULL)
+    {
+        schema = g_settings_schema_source_lookup (prefix_source, schema_id, FALSE);
+    }
+
+    if (schema == NULL)
+    {
+        g_error ("GSettings schema '%s' is not installed. Run 'ninja -C _build install'.", schema_id);
+    }
+
+    return g_settings_new_full (schema, NULL, NULL);
+}
+
 void
 nautilus_global_preferences_init (void)
 {
@@ -98,11 +141,11 @@ nautilus_global_preferences_init (void)
 
     initialized = TRUE;
 
-    nautilus_preferences = g_settings_new ("org.gnome.nautilus.preferences");
-    nautilus_compression_preferences = g_settings_new ("org.gnome.nautilus.compression");
-    nautilus_window_state = g_settings_new ("org.gnome.nautilus.window-state");
-    nautilus_icon_view_preferences = g_settings_new ("org.gnome.nautilus.icon-view");
-    nautilus_list_view_preferences = g_settings_new ("org.gnome.nautilus.list-view");
+    nautilus_preferences = ammonite_settings_new ("com.webaugur.ammonite.preferences");
+    nautilus_compression_preferences = ammonite_settings_new ("com.webaugur.ammonite.compression");
+    nautilus_window_state = ammonite_settings_new ("com.webaugur.ammonite.window-state");
+    nautilus_icon_view_preferences = ammonite_settings_new ("com.webaugur.ammonite.icon-view");
+    nautilus_list_view_preferences = ammonite_settings_new ("com.webaugur.ammonite.list-view");
     /* Some settings such as show hidden files are shared between Nautilus and GTK file chooser */
     gtk_filechooser_preferences = g_settings_new_with_path ("org.gtk.gtk4.Settings.FileChooser",
                                                             "/org/gtk/gtk4/settings/file-chooser/");

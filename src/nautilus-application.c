@@ -78,6 +78,7 @@ struct _NautilusApplication
     NautilusProgressPersistenceHandler *progress_handler;
     NautilusDBusManager *dbus_manager;
     NautilusFreedesktopDBus *fdb_manager;
+    gboolean fdb_registered;
     NautilusPortal *portal_implementation;
 
     NautilusBookmarkList *bookmark_list;
@@ -752,7 +753,7 @@ nautilus_application_command_line (GApplication            *application,
     if (g_variant_dict_contains (options, "version"))
     {
         g_application_command_line_print (command_line,
-                                          "GNOME nautilus " PACKAGE_VERSION "\n");
+                                          "Ammonite " PACKAGE_VERSION " (based on GNOME nautilus " PACKAGE_VERSION ")\n");
         return EXIT_SUCCESS;
     }
     else if (!do_cmdline_sanity_checks (options))
@@ -1057,10 +1058,17 @@ nautilus_application_dbus_register (GApplication     *app,
         return FALSE;
     }
 
+    /* Ammonite: stock Nautilus owns org.freedesktop.FileManager1. Only claim
+     * it when explicitly asked, so we never queue behind (and later steal it
+     * from) the stock file manager. */
     self->fdb_manager = nautilus_freedesktop_dbus_new ();
-    if (!nautilus_freedesktop_dbus_register (self->fdb_manager, connection, error))
+    if (g_getenv ("AMMONITE_CLAIM_FILEMANAGER1") != NULL)
     {
-        return FALSE;
+        if (!nautilus_freedesktop_dbus_register (self->fdb_manager, connection, error))
+        {
+            return FALSE;
+        }
+        self->fdb_registered = TRUE;
     }
 
     self->portal_implementation = nautilus_portal_new ();
@@ -1095,7 +1103,11 @@ nautilus_application_dbus_unregister (GApplication    *app,
 
     if (self->fdb_manager)
     {
-        nautilus_freedesktop_dbus_unregister (self->fdb_manager);
+        if (self->fdb_registered)
+        {
+            nautilus_freedesktop_dbus_unregister (self->fdb_manager);
+            self->fdb_registered = FALSE;
+        }
         g_clear_object (&self->fdb_manager);
     }
 

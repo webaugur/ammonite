@@ -21,8 +21,8 @@ desktop_conf.set('icon', application_id)
 
 desktop = i18n.merge_file(
   input: configure_file(
-    input: files('org.gnome.Nautilus.desktop.in.in'),
-    output: 'org.gnome.Nautilus.desktop.in',
+    input: files('com.webaugur.Ammonite.desktop.in.in'),
+    output: 'com.webaugur.Ammonite.desktop.in',
     configuration: desktop_conf
   ),
   output: '@0@.desktop'.format(application_id),
@@ -56,8 +56,8 @@ appdata_conf.set('release-version', release_version)
 
 appdata = i18n.merge_file(
   input: configure_file(
-    input: files('org.gnome.Nautilus.metainfo.xml.in.in'),
-    output: 'org.gnome.Nautilus.metainfo.xml.in',
+    input: files('com.webaugur.Ammonite.metainfo.xml.in.in'),
+    output: 'com.webaugur.Ammonite.metainfo.xml.in',
     configuration: appdata_conf
   ),
   output: '@0@.metainfo.xml'.format(application_id),
@@ -71,17 +71,18 @@ service_conf.set('appid', application_id)
 service_conf.set('bindir', join_paths(prefix, bindir))
 
 configure_file(
-  input: 'org.gnome.Nautilus.service.in',
+  input: 'com.webaugur.Ammonite.service.in',
   output: '@0@.service'.format(application_id),
   configuration: service_conf,
   install_dir: servicedir
 )
 
+# Ammonite: do NOT install org.freedesktop.FileManager1.service. Stock Nautilus
+# owns that name; Ammonite only claims it when AMMONITE_CLAIM_FILEMANAGER1 is set.
 configure_file(
   input: 'org.freedesktop.FileManager1.service.in',
   output: 'org.freedesktop.FileManager1.service',
-  configuration: service_conf,
-  install_dir: servicedir
+  configuration: service_conf
 )
 
 search_provider_conf = configuration_data()
@@ -91,18 +92,18 @@ search_provider_conf.set('profile', profile)
 
 configure_file(
   configuration: search_provider_conf,
-  input: files('org.gnome.Nautilus.search-provider.ini.in'),
-  install_dir: join_paths(datadir, 'gnome-shell', 'search-providers'),
+  input: files('com.webaugur.Ammonite.search-provider.ini.in'),
+  # Ammonite: not installed, so GNOME Shell search keeps using stock Nautilus.
   output: '@0@.search-provider.ini'.format(application_id)
 )
 
 gnome.compile_schemas(
   build_by_default: true,
-  depend_files: 'org.gnome.nautilus.gschema.xml'
+  depend_files: 'com.webaugur.ammonite.gschema.xml'
 )
 
 install_data(
-  'org.gnome.nautilus.gschema.xml',
+  'com.webaugur.ammonite.gschema.xml',
   install_dir: join_paths(datadir, 'glib-2.0', 'schemas')
 )
 

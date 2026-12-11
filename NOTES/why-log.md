@@ -2,6 +2,16 @@
 
 Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Ammonite
 
+## 2026-12-11 - Phase 1A / commit 1: side-by-side identity (Pictor)
+- **What:** app ID `com.webaugur.Ammonite` (meson.build `application_id`); binary `ammonite` (src/meson.build); GSettings schemas renamed `org.gnome.nautilus.*` -> `com.webaugur.ammonite.*` with paths `/com/webaugur/ammonite/...` (data/com.webaugur.ammonite.gschema.xml, enum ids too); D-Bus object paths `/com/webaugur/Ammonite[PROFILE]/{FileOperations2,SearchProvider}`; data files renamed with git mv to `com.webaugur.Ammonite.*` (desktop, service, search-provider ini, metainfo). Desktop entry/metainfo/--version now say Ammonite.
+- **Decisions:**
+  - Phase map said `org.webaugur.Ammonite`; David's brief says `com.webaugur.Ammonite`, which is what is used.
+  - Kept the gresource prefix `/org/gnome/nautilus` and all `nautilus-*.c` file names: they are process-internal (no runtime collision) and keeping them keeps merges from upstream gnome-50 cheap. Kept D-Bus interface name `org.gnome.Nautilus.FileOperations2` (a protocol name, not an identity), and the org.gnome.NautilusPreviewer client names (we use the stock previewer service).
+  - **Schemas without env vars:** the prefix is not in XDG_DATA_DIRS, so `nautilus-global-preferences.c` has `ammonite_settings_new()`: look in the default schema source, else load `$prefix/share/glib-2.0/schemas` (compile-time `NAUTILUS_PREFIX_DATADIR`). No wrapper script is needed; `~/.local/bin/ammonite` is a plain symlink to the real binary. For the `gsettings` CLI use `gsettings --schemadir ~/.local/opt/ammonite/share/glib-2.0/schemas ...`.
+  - **FileManager1 / shell search:** `org.freedesktop.FileManager1.service` is no longer installed and the object only claims the bus name if env `AMMONITE_CLAIM_FILEMANAGER1` is set (otherwise g_bus_own_name with FLAGS_NONE would queue behind stock and take the name over when stock quits). The GNOME Shell search-provider .ini is generated but not installed, so Shell search keeps using stock Nautilus.
+  - Desktop entry: dropped `MimeType=` (inode/directory + archives) and X-Purism so Ammonite never competes as a default handler until David chooses to replace stock.
+- **Verified (Tower5810, live Wayland session, stock `/usr/bin/nautilus --gapplication-service` pid 47665 running):** incremental rebuild 135 steps ~9 s, install ok; `ammonite --version` (no dbus-run-session) -> `Ammonite 50.6 (based on GNOME nautilus 50.6)`; stock untouched. Schemas listed from the prefix.
+
 ## 2026-12-11 - Phase 0: clone, deps, baseline build (Pictor)
 - **What:** Cloned GNOME/nautilus branch gnome-50 (single-branch) into this folder; local working branch `ammonite-main` off `gnome-50`. `gnome-50` stays a clean upstream-tracking branch.
 - **Why:** David named the fork "Ammonite" (a previous, spiral-shelled form) to restore GNOME 2 spatial file-manager behaviour on GNOME 50 / GTK4.
