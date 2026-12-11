@@ -463,9 +463,9 @@ nautilus_folder_background_dialog_present (NautilusFile *directory,
     adw_toolbar_view_set_content (ADW_TOOLBAR_VIEW (toolbar), page);
     adw_dialog_set_child (dialog, toolbar);
 
-    /* Colour */
+    /* Colors (classic GNOME 2 wording) */
     group = adw_preferences_group_new ();
-    adw_preferences_group_set_title (ADW_PREFERENCES_GROUP (group), _("Color"));
+    adw_preferences_group_set_title (ADW_PREFERENCES_GROUP (group), _("Colors"));
     flow = gtk_flow_box_new ();
     gtk_flow_box_set_selection_mode (GTK_FLOW_BOX (flow), GTK_SELECTION_NONE);
     gtk_flow_box_set_max_children_per_line (GTK_FLOW_BOX (flow), 6);
@@ -504,14 +504,15 @@ nautilus_folder_background_dialog_present (NautilusFile *directory,
     adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
     adw_preferences_page_add (ADW_PREFERENCES_PAGE (page), ADW_PREFERENCES_GROUP (group));
 
-    /* Image */
+    /* Patterns: classic GNOME 2 "Patterns" -- custom image picker on top,
+     * bundled pattern swatches below. */
     group = adw_preferences_group_new ();
-    adw_preferences_group_set_title (ADW_PREFERENCES_GROUP (group), _("Texture"));
+    adw_preferences_group_set_title (ADW_PREFERENCES_GROUP (group), _("Patterns"));
     adw_preferences_group_set_description (ADW_PREFERENCES_GROUP (group),
-                                           _("The image is tiled behind the files."));
+                                           _("Tiled behind the files."));
     row = adw_action_row_new ();
     data->image_row = ADW_ACTION_ROW (row);
-    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), _("Tiled Image"));
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), _("Custom Pattern"));
     update_image_subtitle (data);
     button = gtk_button_new_with_mnemonic (_("_Choose…"));
     gtk_widget_set_valign (button, GTK_ALIGN_CENTER);
@@ -519,9 +520,8 @@ nautilus_folder_background_dialog_present (NautilusFile *directory,
     adw_action_row_add_suffix (ADW_ACTION_ROW (row), button);
     adw_action_row_set_activatable_widget (ADW_ACTION_ROW (row), button);
     adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
-    adw_preferences_page_add (ADW_PREFERENCES_PAGE (page), ADW_PREFERENCES_GROUP (group));
 
-    /* Patterns (optional pack) */
+    /* Bundled pattern swatches (optional pack); hidden when none are found. */
     {
         g_autoptr (GPtrArray) patterns = load_patterns ();
 
@@ -529,10 +529,6 @@ nautilus_folder_background_dialog_present (NautilusFile *directory,
         {
             GtkWidget *scrolled;
 
-            group = adw_preferences_group_new ();
-            adw_preferences_group_set_title (ADW_PREFERENCES_GROUP (group), _("Patterns"));
-            adw_preferences_group_set_description (ADW_PREFERENCES_GROUP (group),
-                                                   _("Classic tiled patterns."));
             flow = gtk_flow_box_new ();
             gtk_flow_box_set_selection_mode (GTK_FLOW_BOX (flow), GTK_SELECTION_NONE);
             gtk_flow_box_set_min_children_per_line (GTK_FLOW_BOX (flow), 3);
@@ -548,13 +544,18 @@ nautilus_folder_background_dialog_present (NautilusFile *directory,
             scrolled = gtk_scrolled_window_new ();
             gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolled),
                                             GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+            /* Keep the scrollbar visible so it is obvious there are more swatches. */
+            gtk_scrolled_window_set_overlay_scrolling (GTK_SCROLLED_WINDOW (scrolled), FALSE);
             gtk_scrolled_window_set_propagate_natural_height (GTK_SCROLLED_WINDOW (scrolled), TRUE);
-            gtk_scrolled_window_set_max_content_height (GTK_SCROLLED_WINDOW (scrolled), 260);
+            /* About 3.5 rows of swatches, so a partial row hints at scrolling. */
+            gtk_scrolled_window_set_min_content_height (GTK_SCROLLED_WINDOW (scrolled), 220);
+            gtk_scrolled_window_set_max_content_height (GTK_SCROLLED_WINDOW (scrolled), 220);
+            gtk_widget_set_margin_top (scrolled, 6);
             gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scrolled), flow);
             adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), scrolled);
-            adw_preferences_page_add (ADW_PREFERENCES_PAGE (page), ADW_PREFERENCES_GROUP (group));
         }
     }
+    adw_preferences_page_add (ADW_PREFERENCES_PAGE (page), ADW_PREFERENCES_GROUP (group));
 
     /* Reset */
     group = adw_preferences_group_new ();
