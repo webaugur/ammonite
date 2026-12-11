@@ -1,12 +1,12 @@
-/* Ammonite: classic GNOME 2 style status bar with a parent-folder popup.
+/* Ammonite: classic GNOME 2 style status bar.
  *
- * Layout: [ folder-icon  current-folder-name v ]  ...  [ N items · Free space: X ]
+ * Layout: [ N items · Free space: X ]  (right aligned)
  *
  * The bar follows the :window-slot it is given (the window's active slot):
- *  - the parent-folder button lists the current folder and every ancestor and
- *    navigates the slot when an ancestor is chosen;
- *  - the text shows the item count of the folder, or the selection summary,
- *    followed by the free space of the folder's filesystem (queried async).
+ * the text shows the item count of the folder, or the selection summary,
+ * followed by the free space of the folder's filesystem (queried async).
+ * The classic GNOME 2 parent-folder popup that used to sit at the left was
+ * removed at David's request (2026-12-11); the sidebar and path bar navigate.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -18,7 +18,6 @@
 #include <glib/gi18n.h>
 
 #include "nautilus-file.h"
-#include "nautilus-file-utilities.h"
 #include "nautilus-files-view.h"
 #include "nautilus-view-model.h"
 #include "nautilus-window-slot.h"
@@ -27,9 +26,6 @@ struct _NautilusStatusBar
 {
     GtkBox parent_instance;
 
-    GtkWidget *parent_button;
-    GtkWidget *parent_icon;
-    GtkWidget *parent_label;
     GtkWidget *status_label;
 
     NautilusWindowSlot *window_slot;     /* weak, see on_slot_destroyed() */
@@ -238,148 +234,6 @@ update_free_space (NautilusStatusBar *self)
     update_status_text (self);
 }
 
-/* ---- parent folder popup ---------------------------------------------- */
-
-static const char *
-get_folder_icon_name (GFile *location)
-{
-    if (nautilus_is_home_directory (location))
-    {
-        return "user-home-symbolic";
-    }
-    if (g_file_has_uri_scheme (location, "trash"))
-    {
-        return "user-trash-symbolic";
-    }
-    if (g_file_has_uri_scheme (location, "file") && g_file_get_parent (location) == NULL)
-    {
-        return "drive-harddisk-symbolic";
-    }
-    return "folder-symbolic";
-}
-
-static char *
-get_folder_display_name (GFile *location)
-{
-    g_autoptr (NautilusFile) file = NULL;
-
-    if (nautilus_is_home_directory (location))
-    {
-        return g_strdup (_("Home"));
-    }
-
-    if (g_file_has_uri_scheme (location, "file") && g_file_get_parent (location) == NULL)
-    {
-        return g_strdup (_("File System"));
-    }
-
-    file = nautilus_file_get (location);
-
-    return g_strdup (nautilus_file_get_display_name (file));
-}
-
-static void
-update_parent_button (NautilusStatusBar *self)
-{
-    GFile *location = self->window_slot != NULL ?
-                      nautilus_window_slot_get_location (self->window_slot) : NULL;
-
-    if (location == NULL)
-    {
-        gtk_label_set_text (GTK_LABEL (self->parent_label), "");
-        gtk_widget_set_sensitive (self->parent_button, FALSE);
-    }
-    else
-    {
-        g_autofree char *name = NULL;
-
-        if (g_file_has_uri_scheme (location, "search"))
-        {
-            name = g_strdup (_("Search"));
-        }
-        else
-        {
-            name = get_folder_display_name (location);
-        }
-
-        gtk_image_set_from_icon_name (GTK_IMAGE (self->parent_icon), get_folder_icon_name (location));
-        gtk_label_set_text (GTK_LABEL (self->parent_label), name);
-        gtk_widget_set_sensitive (self->parent_button, TRUE);
-    }
-}
-
-static void
-parent_row_activated_cb (GtkListBox    *list,
-                         GtkListBoxRow *row,
-                         gpointer       user_data)
-{
-    NautilusStatusBar *self = NAUTILUS_STATUS_BAR (user_data);
-    GFile *target = g_object_get_data (G_OBJECT (row), "ammonite-location");
-    GFile *current = self->window_slot != NULL ?
-                     nautilus_window_slot_get_location (self->window_slot) : NULL;
-
-    gtk_menu_button_popdown (GTK_MENU_BUTTON (self->parent_button));
-
-    if (target != NULL && self->window_slot != NULL &&
-        (current == NULL || !g_file_equal (target, current)))
-    {
-        nautilus_window_slot_open_location_full (self->window_slot, target, NULL);
-    }
-}
-
-static GtkWidget *
-create_parent_row (GFile *location)
-{
-    g_autofree char *name = get_folder_display_name (location);
-    GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *label = gtk_label_new (name);
-    GtkWidget *row = gtk_list_box_row_new ();
-
-    gtk_box_append (GTK_BOX (box), gtk_image_new_from_icon_name (get_folder_icon_name (location)));
-    gtk_label_set_xalign (GTK_LABEL (label), 0.0);
-    gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_MIDDLE);
-    gtk_label_set_max_width_chars (GTK_LABEL (label), 40);
-    gtk_box_append (GTK_BOX (box), label);
-    gtk_list_box_row_set_child (GTK_LIST_BOX_ROW (row), box);
-    g_object_set_data_full (G_OBJECT (row), "ammonite-location",
-                            g_object_ref (location), g_object_unref);
-
-    return row;
-}
-
-/* GtkMenuButtonCreatePopupFunc: rebuilt on each open so it is always current */
-static void
-create_parent_popup (GtkMenuButton *button,
-                     gpointer       user_data)
-{
-    NautilusStatusBar *self = NAUTILUS_STATUS_BAR (user_data);
-    GFile *location = self->window_slot != NULL ?
-                      nautilus_window_slot_get_location (self->window_slot) : NULL;
-    GtkWidget *popover = gtk_popover_new ();
-    GtkWidget *list = gtk_list_box_new ();
-    g_autoptr (GFile) walker = NULL;
-
-    gtk_widget_add_css_class (list, "navigation-sidebar");
-    gtk_list_box_set_selection_mode (GTK_LIST_BOX (list), GTK_SELECTION_NONE);
-    gtk_popover_set_child (GTK_POPOVER (popover), list);
-    g_signal_connect (list, "row-activated", G_CALLBACK (parent_row_activated_cb), self);
-
-    if (location != NULL && !g_file_has_uri_scheme (location, "search"))
-    {
-        walker = g_object_ref (location);
-        while (walker != NULL)
-        {
-            GFile *parent = g_file_get_parent (walker);
-
-            gtk_list_box_append (GTK_LIST_BOX (list), create_parent_row (walker));
-            g_set_object (&walker, parent);
-            g_clear_object (&parent);
-        }
-    }
-
-    gtk_menu_button_set_popover (button, popover);
-}
-
 /* ---- slot tracking ------------------------------------------------------ */
 
 static void
@@ -428,7 +282,6 @@ static void
 on_slot_location_changed (NautilusStatusBar *self)
 {
     track_current_model (self);
-    update_parent_button (self);
     update_free_space (self);
 }
 
@@ -459,7 +312,6 @@ on_slot_destroyed (gpointer  data,
 
     self->window_slot = NULL;
     track_current_model (self);
-    update_parent_button (self);
     update_free_space (self);
 }
 
@@ -489,7 +341,6 @@ nautilus_status_bar_set_window_slot (NautilusStatusBar  *self,
     }
 
     track_current_model (self);
-    update_parent_button (self);
     update_free_space (self);
     g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_WINDOW_SLOT]);
 }
@@ -597,32 +448,6 @@ nautilus_status_bar_class_init (NautilusStatusBarClass *klass)
 static void
 nautilus_status_bar_init (NautilusStatusBar *self)
 {
-    GtkWidget *button_box;
-
-    gtk_orientable_set_orientation (GTK_ORIENTABLE (self), GTK_ORIENTATION_HORIZONTAL);
-    gtk_box_set_spacing (GTK_BOX (self), 12);
-    gtk_widget_add_css_class (GTK_WIDGET (self), "toolbar");
-    gtk_widget_add_css_class (GTK_WIDGET (self), "ammonite-status-bar");
-
-    /* Left: parent-folder popup */
-    self->parent_button = gtk_menu_button_new ();
-    gtk_menu_button_set_direction (GTK_MENU_BUTTON (self->parent_button), GTK_ARROW_UP);
-    gtk_menu_button_set_always_show_arrow (GTK_MENU_BUTTON (self->parent_button), TRUE);
-    gtk_menu_button_set_create_popup_func (GTK_MENU_BUTTON (self->parent_button),
-                                           create_parent_popup, self, NULL);
-    gtk_widget_add_css_class (self->parent_button, "flat");
-    gtk_widget_set_tooltip_text (self->parent_button, _("Parent folders"));
-
-    button_box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
-    self->parent_icon = gtk_image_new_from_icon_name ("folder-symbolic");
-    self->parent_label = gtk_label_new ("");
-    gtk_label_set_ellipsize (GTK_LABEL (self->parent_label), PANGO_ELLIPSIZE_MIDDLE);
-    gtk_label_set_max_width_chars (GTK_LABEL (self->parent_label), 28);
-    gtk_box_append (GTK_BOX (button_box), self->parent_icon);
-    gtk_box_append (GTK_BOX (button_box), self->parent_label);
-    gtk_menu_button_set_child (GTK_MENU_BUTTON (self->parent_button), button_box);
-    gtk_box_append (GTK_BOX (self), self->parent_button);
-
     /* Right: item count / selection summary + free space */
     self->status_label = gtk_label_new ("");
     gtk_widget_set_hexpand (self->status_label, TRUE);

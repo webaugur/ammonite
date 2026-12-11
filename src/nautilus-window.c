@@ -511,17 +511,35 @@ update_spatial_chrome (NautilusWindow *window)
     gboolean spatial = nautilus_window_is_spatial (window);
     GAction *new_tab = g_action_map_lookup_action (G_ACTION_MAP (window), "new-tab");
 
-    gtk_widget_set_visible (window->spatial_header_bar, spatial);
-    gtk_widget_set_visible (window->toolbar, !spatial);
+    gboolean collapsed = adw_overlay_split_view_get_collapsed (ADW_OVERLAY_SPLIT_VIEW (window->split_view));
+
+    /* Ammonite: spatial windows keep the modern Nautilus toolbar (sidebar
+     * toggle, back/forward, path bar / location entry, view controls), the
+     * Places sidebar and the menu bar; only the tab bar and the plain spatial
+     * title bar stay out (David, 2026-12-11). */
+    gtk_widget_set_visible (window->spatial_header_bar, FALSE);
+    gtk_widget_set_visible (window->toolbar, TRUE);
     gtk_widget_set_visible (GTK_WIDGET (window->tab_bar), !spatial);
-    gtk_widget_set_visible (window->action_bar, !spatial);
-    adw_overlay_split_view_set_show_sidebar (ADW_OVERLAY_SPLIT_VIEW (window->split_view),
-                                             !spatial &&
-                                             !adw_overlay_split_view_get_collapsed (ADW_OVERLAY_SPLIT_VIEW (window->split_view)));
+    gtk_widget_set_visible (window->action_bar, TRUE);
+    /* Always offer the sidebar toggle so the sidebar can be hidden/shown on
+     * wide windows too (upstream only shows it when collapsed). */
+    g_object_set (window->toolbar, "show-sidebar-button", spatial || collapsed, NULL);
+    adw_overlay_split_view_set_show_sidebar (ADW_OVERLAY_SPLIT_VIEW (window->split_view), !collapsed);
     if (G_IS_SIMPLE_ACTION (new_tab))
     {
         g_simple_action_set_enabled (G_SIMPLE_ACTION (new_tab), !spatial);
     }
+}
+
+/* Keep the sidebar toggle button offered in spatial mode even after the
+ * narrow-width breakpoint restores upstream's show-sidebar-button value. */
+static void
+spatial_on_collapsed_changed (NautilusWindow *window)
+{
+    gboolean collapsed = adw_overlay_split_view_get_collapsed (ADW_OVERLAY_SPLIT_VIEW (window->split_view));
+
+    g_object_set (window->toolbar, "show-sidebar-button",
+                  nautilus_window_is_spatial (window) || collapsed, NULL);
 }
 
 static void
@@ -2357,6 +2375,8 @@ nautilus_window_init (NautilusWindow *window)
         g_signal_connect (window, "notify::default-width", G_CALLBACK (spatial_schedule_save), NULL);
         g_signal_connect (window, "notify::default-height", G_CALLBACK (spatial_schedule_save), NULL);
         g_signal_connect (window, "close-request", G_CALLBACK (spatial_on_close_request), NULL);
+        g_signal_connect_swapped (window->split_view, "notify::collapsed",
+                                  G_CALLBACK (spatial_on_collapsed_changed), window);
     }
 
     g_signal_connect (window, "notify::maximized",
