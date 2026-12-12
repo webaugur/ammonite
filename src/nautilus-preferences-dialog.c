@@ -185,6 +185,9 @@ nautilus_preferences_dialog_setup (GtkBuilder *builder)
     bind_builder_bool (builder, nautilus_preferences,
                        NAUTILUS_PREFERENCES_DIALOG_DELETE_PERMANENTLY_WIDGET,
                        NAUTILUS_PREFERENCES_SHOW_DELETE_PERMANENTLY);
+    bind_builder_bool (builder, nautilus_preferences,
+                       "swap_left_middle_folder_open_row",
+                       NAUTILUS_PREFERENCES_SWAP_LEFT_MIDDLE_FOLDER_OPEN);
 
     setup_detailed_date (builder);
 

@@ -17,6 +17,10 @@
 G_BEGIN_DECLS
 
 /* Methods */
+/* Ammonite: open_in_new_tab as given by the click, swapped for folders when
+ * swap-left-middle-folder-open is set. */
+gboolean           nautilus_list_base_folder_open_in_new_tab (NautilusListBase *self,
+                                                              gboolean          open_in_new_tab);
 void               nautilus_list_base_activate_selection (NautilusListBase *self,
                                                           gboolean          open_in_new_tab);
 NautilusFile      *nautilus_list_base_get_directory_as_file (NautilusListBase *self);

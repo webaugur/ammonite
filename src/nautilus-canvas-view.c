@@ -1367,7 +1367,8 @@ on_click_pressed (GtkGestureClick *gesture,
             {
                 gtk_selection_model_select_item (model, child->position, TRUE);
             }
-            nautilus_list_base_activate_selection (self->list_base, FALSE);
+            nautilus_list_base_activate_selection (self->list_base,
+                                                   nautilus_list_base_folder_open_in_new_tab (self->list_base, FALSE));
         }
         else if (shift && !ctrl)
         {
@@ -1382,7 +1383,8 @@ on_click_pressed (GtkGestureClick *gesture,
         {
             gtk_selection_model_select_item (model, child->position, TRUE);
         }
-        nautilus_list_base_activate_selection (self->list_base, TRUE);
+        nautilus_list_base_activate_selection (self->list_base,
+                                               nautilus_list_base_folder_open_in_new_tab (self->list_base, TRUE));
     }
     else if (button == GDK_BUTTON_SECONDARY && n_press == 1)
     {
@@ -1420,7 +1422,8 @@ on_click_released (GtkGestureClick *gesture,
         }
         if (self->activate_on_release)
         {
-            nautilus_list_base_activate_selection (self->list_base, FALSE);
+            nautilus_list_base_activate_selection (self->list_base,
+                                                   nautilus_list_base_folder_open_in_new_tab (self->list_base, FALSE));
         }
     }
     self->collapse_on_release = FALSE;

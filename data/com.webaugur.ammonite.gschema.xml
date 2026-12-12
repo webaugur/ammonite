@@ -178,6 +178,11 @@
       <summary>Open each folder in its own window</summary>
       <description>If true, Ammonite works in classic spatial mode: every folder opens in its own window, an already open folder window is raised instead of duplicated, and each folder remembers its window size, view and scroll position.</description>
     </key>
+    <key type="b" name="swap-left-middle-folder-open">
+      <default>false</default>
+      <summary>Swap the left and middle mouse buttons for opening folders</summary>
+      <description>If true, activating a folder with the left button (double-click, or single click when click-policy is “single”) does what middle-click normally does, and middle-clicking a folder does what left-button activation normally does. In spatial mode that means left-button activation opens the folder and closes the window it was opened from, while middle-click opens the folder and leaves that window open. In browser mode it means left-button activation opens the folder in a new tab, while middle-click opens it in the current tab. Files other than folders, selection, dragging and right-click menus are not affected.</description>
+    </key>
     <key type="b" name="show-hidden-files">
       <default>false</default>
       <summary>Whether to show hidden files</summary>

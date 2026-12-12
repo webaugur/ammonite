@@ -43,6 +43,9 @@ G_BEGIN_DECLS
 /* Single/Double click preference  */
 #define NAUTILUS_PREFERENCES_CLICK_POLICY			"click-policy"
 
+/* Swap left and middle button folder opening */
+#define NAUTILUS_PREFERENCES_SWAP_LEFT_MIDDLE_FOLDER_OPEN	"swap-left-middle-folder-open"
+
 /* Drag and drop preferences */
 #define NAUTILUS_PREFERENCES_OPEN_FOLDER_ON_DND_HOVER   	"open-folder-on-dnd-hover"
 

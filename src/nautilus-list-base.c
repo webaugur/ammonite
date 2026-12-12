@@ -174,6 +174,51 @@ select_single_item_if_not_selected (NautilusListBase *self,
     }
 }
 
+/* Ammonite swap-left-middle-folder-open: returns @open_in_new_tab unchanged
+ * unless the setting is on and every selected item is a folder, in which case
+ * the left-button (FALSE) and middle-button (TRUE) meanings are swapped.
+ * Keyboard activation calls nautilus_list_base_activate_selection () directly
+ * and is never swapped. */
+gboolean
+nautilus_list_base_folder_open_in_new_tab (NautilusListBase *self,
+                                           gboolean          open_in_new_tab)
+{
+    NautilusListBasePrivate *priv = nautilus_list_base_get_instance_private (self);
+    g_autoptr (GtkBitset) selection = NULL;
+    GtkBitsetIter iter;
+    guint i;
+    gboolean all_folders = FALSE;
+
+    if (!g_settings_get_boolean (nautilus_preferences,
+                                 NAUTILUS_PREFERENCES_SWAP_LEFT_MIDDLE_FOLDER_OPEN) ||
+        priv->model == NULL)
+    {
+        return open_in_new_tab;
+    }
+
+    selection = gtk_selection_model_get_selection (GTK_SELECTION_MODEL (priv->model));
+    if (gtk_bitset_is_empty (selection))
+    {
+        return open_in_new_tab;
+    }
+
+    for (gtk_bitset_iter_init_first (&iter, selection, &i);
+         gtk_bitset_iter_is_valid (&iter);
+         gtk_bitset_iter_next (&iter, &i))
+    {
+        g_autoptr (NautilusViewItem) item = get_view_item (G_LIST_MODEL (priv->model), i);
+        NautilusFile *file = item != NULL ? nautilus_view_item_get_file (item) : NULL;
+
+        if (file == NULL || !nautilus_file_is_directory (file))
+        {
+            return open_in_new_tab;
+        }
+        all_folders = TRUE;
+    }
+
+    return all_folders ? !open_in_new_tab : open_in_new_tab;
+}
+
 void
 nautilus_list_base_activate_selection (NautilusListBase *self,
                                        gboolean          open_in_new_tab)
@@ -281,7 +326,8 @@ on_item_click_pressed (GtkGestureClick *gesture,
          * gesture is going to trigger activation. */
         if (!selection_mode)
         {
-            nautilus_list_base_activate_selection (self, FALSE);
+            nautilus_list_base_activate_selection (self,
+                                                   nautilus_list_base_folder_open_in_new_tab (self, FALSE));
         }
         else if ((modifiers & (GDK_CONTROL_MASK | GDK_SHIFT_MASK)) == GDK_SHIFT_MASK)
         {
@@ -296,7 +342,8 @@ on_item_click_pressed (GtkGestureClick *gesture,
     {
         /* Anticipate selection, if necessary, to activate it. */
         select_single_item_if_not_selected (self, cell);
-        nautilus_list_base_activate_selection (self, TRUE);
+        nautilus_list_base_activate_selection (self,
+                                               nautilus_list_base_folder_open_in_new_tab (self, TRUE));
         gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_CLAIMED);
     }
     else if (button == GDK_BUTTON_SECONDARY && n_press == 1)
@@ -331,7 +378,8 @@ on_item_click_released (GtkGestureClick *gesture,
         /* Anticipate selection, enforcing single selection of target item. */
         gtk_selection_model_select_item (GTK_SELECTION_MODEL (model), i, TRUE);
 
-        nautilus_list_base_activate_selection (self, FALSE);
+        nautilus_list_base_activate_selection (self,
+                                               nautilus_list_base_folder_open_in_new_tab (self, FALSE));
     }
 
     rubberband_set_state (self, TRUE);
