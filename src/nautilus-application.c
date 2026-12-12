@@ -733,7 +733,7 @@ action_help (GSimpleAction *action,
         adw_alert_dialog_add_response (ADW_ALERT_DIALOG (dialog), "ok", _("_OK"));
         adw_alert_dialog_set_default_response (ADW_ALERT_DIALOG (dialog), "ok");
 
-        adw_dialog_present (dialog, GTK_WIDGET (window));
+        nautilus_dialog_present (dialog, GTK_WIDGET (window));
         g_error_free (error);
     }
 }

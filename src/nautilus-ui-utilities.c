@@ -26,6 +26,7 @@
 #include "nautilus-ui-utilities.h"
 #include "nautilus-icon-info.h"
 #include "nautilus-application.h"
+#include "nautilus-window.h"
 
 #include <gio/gio.h>
 #include <gtk/gtk.h>
@@ -347,7 +348,7 @@ show_ok_dialog_idle (gpointer user_data)
     AdwDialog *dialog = user_data;
     GtkWidget *parent = g_object_get_data (G_OBJECT (dialog), "parent-widget");
 
-    adw_dialog_present (dialog, parent);
+    nautilus_dialog_present (dialog, parent);
 }
 
 void
@@ -369,7 +370,7 @@ nautilus_show_ok_dialog (const char *heading,
 
     if (g_main_context_is_owner (g_main_context_default ()))
     {
-        adw_dialog_present (ADW_DIALOG (dialog), parent);
+        nautilus_dialog_present (ADW_DIALOG (dialog), parent);
     }
     else
     {
@@ -541,7 +542,7 @@ timed_wait_callback (gpointer callback_data)
     adw_alert_dialog_set_default_response (dialog, "cancel");
 
     wait->dialog_creation_time = g_get_monotonic_time ();
-    adw_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (wait->parent_window));
+    nautilus_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (wait->parent_window));
 
     /* FIXME bugzilla.eazel.com 2441:
      * Could parent here, but it's complicated because we
@@ -1016,4 +1017,39 @@ nautilus_ui_draw_stacked_icons (GQueue *icons,
     gtk_snapshot_pop (snapshot); /* End of stack shadow */
 
     return gtk_snapshot_to_paintable (snapshot, NULL);
+}
+
+/* The Ammonite desktop (ammonite-shell --desktop) is a window pinned to the
+ * bottom of the stack. An AdwDialog presented on it is an overlay inside that
+ * window: it is hidden behind ordinary windows, and dragging its header bar
+ * moves the desktop. Dialogs and transient windows opened from the desktop
+ * therefore get no parent at all, so they are independent top-level windows
+ * with normal stacking, Alt+Tab and dragging. Everything else keeps its parent. */
+GtkWidget *
+nautilus_dialog_parent_widget (GtkWidget *widget)
+{
+    if (widget != NULL)
+    {
+        GtkRoot *root = gtk_widget_get_root (widget);
+
+        if (NAUTILUS_IS_WINDOW (root) && nautilus_window_is_desktop (NAUTILUS_WINDOW (root)))
+        {
+            return NULL;
+        }
+    }
+
+    return widget;
+}
+
+GtkWindow *
+nautilus_dialog_parent_window (GtkWindow *window)
+{
+    return window != NULL && nautilus_dialog_parent_widget (GTK_WIDGET (window)) == NULL ? NULL : window;
+}
+
+void
+nautilus_dialog_present (AdwDialog *dialog,
+                         GtkWidget *parent)
+{
+    adw_dialog_present (dialog, nautilus_dialog_parent_widget (parent));
 }

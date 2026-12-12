@@ -24,6 +24,7 @@
 #include <config.h>
 
 #include "nautilus-preferences-dialog.h"
+#include "nautilus-ui-utilities.h"
 
 #include <adwaita.h>
 #include <glib/gi18n.h>
@@ -234,5 +235,5 @@ nautilus_preferences_dialog_show (GtkWidget *parent)
                                     "preferences",
                                     G_ACTION_GROUP (action_group));
 
-    adw_dialog_present (ADW_DIALOG (preferences_dialog), parent);
+    nautilus_dialog_present (ADW_DIALOG (preferences_dialog), parent);
 }

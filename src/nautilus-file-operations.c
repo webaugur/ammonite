@@ -802,7 +802,7 @@ do_run_simple_dialog (gpointer _data)
     }
 
     adw_alert_dialog_choose (dialog,
-                             GTK_WIDGET (data->parent_window),
+                             nautilus_dialog_parent_widget (GTK_WIDGET (data->parent_window)),
                              NULL,
                              (GAsyncReadyCallback) simple_dialog_cb,
                              data);
@@ -2467,7 +2467,7 @@ file_operations_trash_dir_checked (gpointer callback_data,
         AdwDialog *dialog = create_empty_trash_prompt (data);
 
         g_signal_connect (dialog, "response", G_CALLBACK (empty_trash_prompt_cb), data);
-        adw_dialog_present (dialog, GTK_WIDGET (data->parent_window));
+        nautilus_dialog_present (dialog, GTK_WIDGET (data->parent_window));
     }
 }
 

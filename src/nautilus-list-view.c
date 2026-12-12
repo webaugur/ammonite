@@ -12,6 +12,7 @@
 #include <nautilus-extension.h>
 
 #include "nautilus-list-base-private.h"
+#include "nautilus-ui-utilities.h"
 #include "nautilus-list-view.h"
 
 #include "nautilus-column-chooser.h"
@@ -421,7 +422,7 @@ nautilus_list_view_present_column_editor (NautilusListView *self)
                                    (gpointer *) &self->column_editor);
     }
 
-    adw_dialog_present (ADW_DIALOG (self->column_editor), GTK_WIDGET (self));
+    nautilus_dialog_present (ADW_DIALOG (self->column_editor), GTK_WIDGET (self));
 }
 
 static void

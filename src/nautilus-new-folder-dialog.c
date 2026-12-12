@@ -7,6 +7,7 @@
 #include <glib/gi18n.h>
 
 #include "nautilus-new-folder-dialog.h"
+#include "nautilus-ui-utilities.h"
 
 #include "nautilus-filename-validator.h"
 
@@ -72,7 +73,7 @@ nautilus_new_folder_dialog_new (GtkWidget         *parent,
         gtk_editable_set_text (GTK_EDITABLE (self->name_entry), initial_name);
     }
 
-    adw_dialog_present (ADW_DIALOG (self), parent);
+    nautilus_dialog_present (ADW_DIALOG (self), parent);
 
     return self;
 }

@@ -2693,7 +2693,7 @@ nautilus_window_show_about_dialog (NautilusWindow *window)
      * the about box to give credit to the translator(s). */
     adw_about_dialog_set_translator_credits (ADW_ABOUT_DIALOG (dialog), _("translator-credits"));
 
-    adw_dialog_present (dialog, window ? GTK_WIDGET (window) : NULL);
+    nautilus_dialog_present (dialog, window ? GTK_WIDGET (window) : NULL);
 }
 
 void

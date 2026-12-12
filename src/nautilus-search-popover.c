@@ -239,7 +239,7 @@ show_date_range_dialog_cb (NautilusSearchPopover *self)
     GtkWindow *window = GTK_WINDOW (gtk_widget_get_root (GTK_WIDGET (self)));
 
     NautilusDateRangeDialog *dialog = nautilus_date_range_dialog_new (self->specific_date_range);
-    adw_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (window));
+    nautilus_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (window));
 
     g_signal_connect_object (dialog, "date-range",
                              G_CALLBACK (date_range_dialog_selected_cb),
@@ -477,7 +477,7 @@ show_other_types_dialog (NautilusSearchPopover *popover)
     g_signal_connect_swapped (popover->type_dialog, "closed",
                               G_CALLBACK (on_other_types_dialog_close), popover);
 
-    adw_dialog_present (popover->type_dialog, GTK_WIDGET (toplevel));
+    nautilus_dialog_present (popover->type_dialog, GTK_WIDGET (toplevel));
 }
 
 void

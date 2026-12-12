@@ -4551,7 +4551,7 @@ on_change_permissions_clicked (NautilusPropertiesWidget *self)
                                          self, NULL);
     gtk_shortcut_set_action (esc_shortcut, cb_action);
 
-    adw_dialog_present (self->permissions_dialog, GTK_WIDGET (self));
+    nautilus_dialog_present (self->permissions_dialog, GTK_WIDGET (self));
 }
 
 static void
@@ -4832,6 +4832,14 @@ nautilus_properties_present_dialog (NautilusFileList *files,
     g_return_if_fail (files != NULL);
     g_return_if_fail (GTK_IS_WIDGET (parent_widget));
 
+    if (nautilus_dialog_parent_widget (parent_widget) == NULL)
+    {
+        /* From the desktop window: a standalone, draggable window at normal
+         * stacking order, not a dialog inside the bottom-pinned desktop. */
+        nautilus_properties_present_window (files, NULL);
+        return;
+    }
+
     NautilusPropertiesWidget *self = properties_widget_new (files);
     AdwDialog *dialog = adw_dialog_new ();
 
@@ -4844,7 +4852,7 @@ nautilus_properties_present_dialog (NautilusFileList *files,
     self->dialog = dialog;
     gtk_widget_set_visible (self->popout_button, TRUE);
 
-    adw_dialog_present (dialog, parent_widget);
+    nautilus_dialog_present (dialog, parent_widget);
     self->presented = TRUE;
 }
 

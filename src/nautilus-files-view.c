@@ -1537,7 +1537,7 @@ choose_program (NautilusFilesView *view,
                             files,
                             (GDestroyNotify) nautilus_file_list_free);
 
-    adw_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (parent_window));
+    nautilus_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (parent_window));
 
     g_signal_connect_object (dialog, "app-selected",
                              G_CALLBACK (app_choosen),
@@ -1836,7 +1836,7 @@ select_pattern (NautilusFilesView *view)
                               G_CALLBACK (pattern_select_response_select),
                               dialog);
 
-    adw_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (view));
+    nautilus_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (view));
 }
 
 static void
@@ -5972,7 +5972,7 @@ copy_or_move_selection (NautilusFilesView *view,
     gtk_file_dialog_set_initial_folder (dialog, location);
 
     gtk_file_dialog_select_folder (dialog,
-                                   GTK_WINDOW (gtk_widget_get_root (GTK_WIDGET (view))),
+                                   nautilus_dialog_parent_window (GTK_WINDOW (gtk_widget_get_root (GTK_WIDGET (view)))),
                                    NULL,
                                    (GAsyncReadyCallback) on_destination_dialog_response,
                                    copy_data);
@@ -6121,7 +6121,7 @@ real_action_rename (NautilusFilesView *view)
             dialog = nautilus_batch_rename_dialog_new (g_steal_pointer (&selection),
                                                        window);
 
-            adw_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (window));
+            nautilus_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (window));
         }
         else
         {
@@ -6335,7 +6335,7 @@ extract_files_to_chosen_location (NautilusFilesView *view,
     data->files = nautilus_file_list_copy (files);
 
     gtk_file_dialog_select_folder (dialog,
-                                   GTK_WINDOW (gtk_widget_get_root (GTK_WIDGET (view))),
+                                   nautilus_dialog_parent_window (GTK_WINDOW (gtk_widget_get_root (GTK_WIDGET (view)))),
                                    NULL,
                                    (GAsyncReadyCallback) on_extract_destination_dialog_response,
                                    data);

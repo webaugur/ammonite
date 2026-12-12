@@ -9,6 +9,7 @@
 #include <gnome-autoar/gnome-autoar.h>
 
 #include "nautilus-compress-dialog.h"
+#include "nautilus-ui-utilities.h"
 
 #include "nautilus-filename-validator.h"
 #include "nautilus-global-preferences.h"
@@ -389,7 +390,7 @@ nautilus_compress_dialog_new (GtkWindow         *parent_window,
         gtk_editable_set_text (GTK_EDITABLE (self->name_entry), initial_name);
     }
 
-    adw_dialog_present (ADW_DIALOG (self), GTK_WIDGET (parent_window));
+    nautilus_dialog_present (ADW_DIALOG (self), GTK_WIDGET (parent_window));
 
     return self;
 }

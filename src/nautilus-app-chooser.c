@@ -5,6 +5,7 @@
  */
 
 #include "nautilus-app-chooser.h"
+#include "nautilus-ui-utilities.h"
 
 #include <adwaita.h>
 #include <glib/gi18n.h>
@@ -84,7 +85,7 @@ open_cb (NautilusAppChooser *self)
                                           g_app_info_get_display_name (info), error->message);
             adw_alert_dialog_add_response (dialog, "close", _("_OK"));
 
-            adw_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (self));
+            nautilus_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (self));
         }
     }
 

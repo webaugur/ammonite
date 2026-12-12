@@ -5,6 +5,7 @@
  */
 
 #include "nautilus-grid-view-captions-dialog.h"
+#include "nautilus-ui-utilities.h"
 
 #include <adwaita.h>
 #include <glib/gi18n.h>
@@ -224,5 +225,5 @@ nautilus_grid_view_captions_dialog_present (GtkWidget *parent)
     NautilusGridViewCaptionsDialog *self = g_object_new (NAUTILUS_TYPE_GRID_VIEW_CAPTIONS_DIALOG,
                                                          NULL);
 
-    adw_dialog_present (ADW_DIALOG (self), parent);
+    nautilus_dialog_present (ADW_DIALOG (self), parent);
 }

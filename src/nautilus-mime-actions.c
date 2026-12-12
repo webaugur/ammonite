@@ -710,7 +710,7 @@ report_broken_symbolic_link (GtkWindow    *parent_window,
                       G_CALLBACK (trash_symbolic_link_cb),
                       data);
 
-    adw_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (parent_window));
+    nautilus_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (parent_window));
 
     g_free (detail);
 }
@@ -1132,7 +1132,7 @@ show_confirm_multiple (ActivateParameters *parameters,
     g_signal_connect (dialog, "response",
                       G_CALLBACK (on_confirm_multiple_windows_response), parameters);
 
-    adw_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (parent_window));
+    nautilus_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (parent_window));
 
     g_free (detail);
 }
@@ -1248,7 +1248,7 @@ choose_program (AdwDialog *message_dialog,
     /* Close the dialog after ref:ing the file */
     adw_dialog_close (message_dialog);
 
-    dialog = gtk_app_chooser_dialog_new (parameters->parent_window,
+    dialog = gtk_app_chooser_dialog_new (nautilus_dialog_parent_window (parameters->parent_window),
                                          GTK_DIALOG_MODAL,
                                          location);
     g_object_set_data_full (G_OBJECT (dialog),
@@ -1299,7 +1299,7 @@ show_unhandled_type_error (ActivateParametersInstall *parameters)
                             nautilus_file_ref (parameters->file),
                             (GDestroyNotify) nautilus_file_unref);
 
-    adw_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (parameters->parent_window));
+    nautilus_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (parameters->parent_window));
 
     g_signal_connect (dialog, "response",
                       G_CALLBACK (choose_program), parameters);
@@ -1447,7 +1447,7 @@ pk_proxy_appeared_cb (GObject      *source,
                       G_CALLBACK (application_unhandled_file_install),
                       parameters_install);
 
-    adw_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (parameters_install->parent_window));
+    nautilus_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (parameters_install->parent_window));
 }
 
 static void

@@ -1,6 +1,7 @@
 #include <glib/gi18n.h>
 
 #include "nautilus-operations-ui-manager.h"
+#include "nautilus-ui-utilities.h"
 
 #include "nautilus-file.h"
 #include "nautilus-file-operations.h"
@@ -479,7 +480,7 @@ run_file_conflict_dialog (gpointer user_data)
     data->destination = nautilus_file_get (data->destination_name);
     data->destination_directory_file = nautilus_file_get (data->destination_directory_name);
 
-    data->dialog = nautilus_file_conflict_dialog_new (data->parent);
+    data->dialog = nautilus_file_conflict_dialog_new (nautilus_dialog_parent_window (data->parent));
 
     if (data->should_start_inactive)
     {
@@ -578,7 +579,7 @@ open_file_in_application (gpointer user_data)
     const char *heading;
 
     data = user_data;
-    dialog = gtk_app_chooser_dialog_new_for_content_type (data->parent_window,
+    dialog = gtk_app_chooser_dialog_new_for_content_type (nautilus_dialog_parent_window (data->parent_window),
                                                           GTK_DIALOG_MODAL |
                                                           GTK_DIALOG_DESTROY_WITH_PARENT |
                                                           GTK_DIALOG_USE_HEADER_BAR,
@@ -656,7 +657,7 @@ run_passphrase_dialog (gpointer user_data)
                                   data->basename);
 
     g_signal_connect (dialog, "response", G_CALLBACK (on_request_passphrase_cb), data);
-    adw_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (data->parent_window));
+    nautilus_dialog_present (ADW_DIALOG (dialog), GTK_WIDGET (data->parent_window));
     gtk_widget_grab_focus (GTK_WIDGET (data->passphrase_entry));
 
     return G_SOURCE_REMOVE;

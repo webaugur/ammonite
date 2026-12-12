@@ -9,6 +9,7 @@
 #include <config.h>
 
 #include "nautilus-folder-background.h"
+#include "nautilus-ui-utilities.h"
 #include "nautilus-metadata.h"
 
 #define BG_CLASS "ammonite-custom-bg"
@@ -389,7 +390,7 @@ on_choose_image (GtkButton *button,
     gtk_file_dialog_set_title (dialog, _("Choose Background Image"));
     gtk_file_dialog_set_filters (dialog, G_LIST_MODEL (filters));
     gtk_file_dialog_open (dialog,
-                          GTK_WINDOW (gtk_widget_get_root (GTK_WIDGET (button))),
+                          nautilus_dialog_parent_window (GTK_WINDOW (gtk_widget_get_root (GTK_WIDGET (button)))),
                           NULL, on_image_chosen, data);
     g_object_unref (dialog);
 }
@@ -568,5 +569,5 @@ nautilus_folder_background_dialog_present (NautilusFile *directory,
     adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), row);
     adw_preferences_page_add (ADW_PREFERENCES_PAGE (page), ADW_PREFERENCES_GROUP (group));
 
-    adw_dialog_present (dialog, parent);
+    nautilus_dialog_present (dialog, parent);
 }

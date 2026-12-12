@@ -6,6 +6,7 @@
  */
 
 #include "nautilus-network-address-bar.h"
+#include "nautilus-ui-utilities.h"
 
 #include <glib/gi18n.h>
 #include <adwaita.h>
@@ -46,7 +47,7 @@ show_error_message (NautilusNetworkAddressBar *self,
     dialog = adw_alert_dialog_new (primary, secondary);
     adw_alert_dialog_add_response (ADW_ALERT_DIALOG (dialog), "close", _("_Close"));
 
-    adw_dialog_present (dialog, GTK_WIDGET (self));
+    nautilus_dialog_present (dialog, GTK_WIDGET (self));
 }
 
 static void

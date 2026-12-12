@@ -77,6 +77,10 @@ void
 nautilus_show_ok_dialog (const char *heading,
                          const char *body,
                          GtkWidget  *parent);
+GtkWidget * nautilus_dialog_parent_widget (GtkWidget *widget);
+GtkWindow * nautilus_dialog_parent_window (GtkWindow *window);
+void        nautilus_dialog_present       (AdwDialog *dialog,
+                                           GtkWidget *parent);
 
 typedef void (* TimedWaitCancelCallback) (gpointer callback_data);
 
