@@ -198,6 +198,21 @@
       <summary>Whether to have full text search enabled by default when opening a new window/tab</summary>
       <description>If set to true, Ammonite will also match the file contents besides the name. This toggles the default active state, which can still be overridden in the search popover</description>
     </key>
+    <key type="b" name="desktop-beam-in">
+      <default>true</default>
+      <summary>Beam the desktop icons in like a transporter</summary>
+      <description>If true, the desktop (ammonite-shell --desktop) materializes its icons with a Star Trek: The Next Generation style transporter beam when it first shows them. Replay it any time with “ammonite-shell --replay-beam”.</description>
+    </key>
+    <key type="b" name="desktop-beam-in-sound">
+      <default>true</default>
+      <summary>Play the transporter sound with the desktop beam-in</summary>
+      <description>If true, the desktop transporter beam-in plays its sound (with pw-play or paplay).</description>
+    </key>
+    <key type="b" name="desktop-skip-shell-startup-animation">
+      <default>true</default>
+      <summary>Replace GNOME Shell's login zoom with a short fade</summary>
+      <description>If true, the Ammonite Desktop GNOME Shell extension replaces GNOME Shell's login animation (the whole screen growing out of the middle from 75%) with a 200 ms fade, so the desktop icons can beam in. Takes effect at the next login.</description>
+    </key>
     <key name="date-time-format" enum="com.webaugur.ammonite.DateTimeFormat">
       <default>'simple'</default>
       <summary>How to display file timestamps in the views</summary>

@@ -72,7 +72,8 @@ main (int   argc,
     gboolean desktop = FALSE;
     for (int i = 1; i < argc; i++)
     {
-        if (g_strcmp0 (argv[i], "--desktop") == 0 || g_strcmp0 (argv[i], "--close-desktop") == 0)
+        if (g_strcmp0 (argv[i], "--desktop") == 0 || g_strcmp0 (argv[i], "--close-desktop") == 0 ||
+            g_strcmp0 (argv[i], "--replay-beam") == 0)
         {
             desktop = TRUE;
         }

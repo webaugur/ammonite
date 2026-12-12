@@ -196,3 +196,10 @@ if get_option('pattern-pack')
     install_dir: join_paths(datadir, 'ammonite', 'patterns'),
   )
 endif
+
+# Ammonite: transporter beam-in sound for the desktop icons (synthesized by
+# sounds/synth-transporter-beam.py; see desktop-beam-in-sound).
+install_data(
+  'sounds/ammonite-transporter-beam.oga',
+  install_dir: join_paths(datadir, 'ammonite', 'sounds'),
+)

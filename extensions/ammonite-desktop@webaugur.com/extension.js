@@ -15,6 +15,14 @@
  * the desktop's monitor. The desktop is still not a WindowPreview, in
  * Alt+Tab or in the dock.
  *
+ * Login animation: GNOME Shell enables extensions while
+ * Main.layoutManager._startingUp is still true. With start-in-overview off
+ * (Ubuntu's default), LayoutManager._prepareStartupAnimation() shrinks
+ * uiGroup to 75% at opacity 0 and _startupAnimationSession() grows it back
+ * over 500 ms. When Ammonite's desktop-skip-shell-startup-animation key is on
+ * we replace that with a 200 ms fade (no zoom), then the desktop icons beam
+ * in from ammonite-shell itself. The start-in-overview path is left alone.
+ *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 import GLib from 'gi://GLib';
@@ -35,6 +43,9 @@ const SYSTEM_SHELL_BINARY = '/usr/bin/ammonite-shell';
 const SHELL_BINARY = GLib.file_test(SYSTEM_SHELL_BINARY, GLib.FileTest.IS_EXECUTABLE)
     ? SYSTEM_SHELL_BINARY : 'ammonite-shell';
 const MAX_QUICK_FAILURES = 5;
+const PREFS_SCHEMA = 'com.webaugur.ammonite.preferences';
+const SKIP_STARTUP_KEY = 'desktop-skip-shell-startup-animation';
+const STARTUP_FADE_MS = 200;
 
 let managed = new Set();
 
@@ -103,14 +114,72 @@ export default class AmmoniteDesktopExtension extends Extension {
         for (const window of global.display.list_all_windows())
             this._watch(window);
 
-        if (Main.layoutManager._startingUp)
-            this._connect(Main.layoutManager, 'startup-complete', () => this._launch());
-        else
+        if (Main.layoutManager._startingUp) {
+            this._replaceStartupAnimation();
+            this._connect(Main.layoutManager, 'startup-complete', () => {
+                this._restoreStartupAnimation();
+                this._launch();
+            });
+        } else {
             this._launch();
+        }
+    }
+
+    // --- Login animation ---------------------------------------------------
+
+    _skipStartupWanted() {
+        try {
+            const schema = Gio.SettingsSchemaSource.get_default()?.lookup(PREFS_SCHEMA, true);
+            // An older ammonite-shell without the key: keep GNOME's animation.
+            if (!schema || !schema.has_key(SKIP_STARTUP_KEY))
+                return false;
+            return new Gio.Settings({settings_schema: schema}).get_boolean(SKIP_STARTUP_KEY);
+        } catch (e) {
+            return false;
+        }
+    }
+
+    _replaceStartupAnimation() {
+        const lm = Main.layoutManager;
+        if (lm._startInOverview || !this._skipStartupWanted())
+            return;
+
+        const fadeIn = () => {
+            lm.uiGroup.remove_all_transitions();
+            lm.uiGroup.set({scale_x: 1, scale_y: 1});
+            return lm.uiGroup.easeAsync({
+                opacity: 255,
+                duration: STARTUP_FADE_MS,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            }).catch(() => {});
+        };
+
+        if (lm.uiGroup.get_transition('scale-x')) {
+            // The zoom already started before we were enabled: cut it short.
+            // Its easeAsync is cancelled, which LayoutManager ignores.
+            console.log('Ammonite Desktop: GNOME Shell startup zoom already running; cut to a fade');
+            fadeIn();
+            return;
+        }
+
+        // Shadow the prototype method on the instance until startup-complete.
+        lm._startupAnimationSession = async function () {
+            console.log('Ammonite Desktop: GNOME Shell startup zoom replaced by a fade');
+            await fadeIn();
+        };
+        this._startupOverride = true;
+    }
+
+    _restoreStartupAnimation() {
+        if (!this._startupOverride)
+            return;
+        delete Main.layoutManager._startupAnimationSession;
+        this._startupOverride = false;
     }
 
     disable() {
         this._enabled = false;
+        this._restoreStartupAnimation();
         for (const id of [this._relaunchId, this._fitId]) {
             if (id)
                 GLib.source_remove(id);

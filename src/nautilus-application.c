@@ -54,6 +54,7 @@
 #include "nautilus-file-undo-manager.h"
 #include "nautilus-file-utilities.h"
 #include "nautilus-files-view.h"
+#include "nautilus-canvas-view.h"
 #include "nautilus-freedesktop-dbus.h"
 #include "nautilus-global-preferences.h"
 #include "nautilus-icon-info.h"
@@ -750,6 +751,13 @@ action_kill (GSimpleAction *action,
 }
 
 static gboolean
+on_sigusr1_replay_beam (gpointer user_data)
+{
+    nautilus_canvas_view_replay_beam_all ();
+    return G_SOURCE_CONTINUE;
+}
+
+static gboolean
 on_sigint (gpointer user_data)
 {
     g_application_quit (G_APPLICATION (user_data));
@@ -926,6 +934,13 @@ nautilus_application_command_line (GApplication            *application,
                                           "Ammonite " PACKAGE_VERSION "\n");
         return EXIT_SUCCESS;
     }
+    else if (g_variant_dict_contains (options, "replay-beam"))
+    {
+        /* Replay the desktop's transporter beam-in (a no-op when no desktop
+         * instance is running: this process then just exits). */
+        nautilus_canvas_view_replay_beam_all ();
+        return EXIT_SUCCESS;
+    }
     else if (g_variant_dict_contains (options, "close-desktop"))
     {
         nautilus_application_close_desktop (self);
@@ -981,6 +996,10 @@ nautilus_application_init (NautilusApplication *self)
         {
             "close-desktop", '\0', 0, G_OPTION_ARG_NONE, NULL,
             N_("Close the desktop opened with --desktop."), NULL
+        },
+        {
+            "replay-beam", '\0', 0, G_OPTION_ARG_NONE, NULL,
+            N_("Replay the desktop icons' transporter beam-in effect."), NULL
         },
         { G_OPTION_REMAINING, 0, 0, G_OPTION_ARG_STRING_ARRAY, NULL, NULL, N_("[URI…]") },
 
@@ -1212,6 +1231,8 @@ nautilus_application_startup (GApplication *app)
 
     /* Do this before module_setup, so they don't interfere with SIGINT */
     g_unix_signal_add (SIGINT, on_sigint, self);
+    /* Ammonite: SIGUSR1 replays the desktop transporter beam-in. */
+    g_unix_signal_add (SIGUSR1, on_sigusr1_replay_beam, NULL);
 
     /* initialize nautilus modules */
     nautilus_module_setup ();

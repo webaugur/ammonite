@@ -37,4 +37,7 @@ void                nautilus_canvas_view_scroll_to    (NautilusCanvasView *self,
                                                        GtkListScrollFlags  flags,
                                                        GtkScrollInfo      *scroll);
 
+void                nautilus_canvas_view_beam_in      (NautilusCanvasView *self);
+void                nautilus_canvas_view_replay_beam_all (void);
+
 G_END_DECLS
