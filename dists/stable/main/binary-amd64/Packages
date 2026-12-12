@@ -1,15 +1,15 @@
 Package: ammonite-desktop
-Version: 0.4.1-1
+Version: 0.4.2-1
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
-Installed-Size: 56
+Installed-Size: 64
 Depends: ammonite-shell (>= 0.4.0-1), gnome-shell (>= 50)
 Enhances: ammonite-shell
-Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.1-1_all.deb
-Size: 16228
-MD5sum: 7d05f420c9e874ad24edd3d2e56d6a5e
-SHA1: 5bd38f5aaa72a30254011908750b99c844b76f5d
-SHA256: b8eb135ef1464009ba58cdfec7a990d26b57f9842b78377212a911dc80c3d0e4
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.2-1_all.deb
+Size: 17816
+MD5sum: 33f7e05c782e1a22ffef72c48d321677
+SHA1: d01f4aaa8083af0d6e81f43cf0a491fe749e6c58
+SHA256: 9ee9fded693550de10d04102a8804ffdc97ae1b2b7140410f81e1a7ca9823c1b
 Section: utils
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite
