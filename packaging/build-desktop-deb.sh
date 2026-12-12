@@ -8,7 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-desktop
-UPSTREAM=0.4.2
+UPSTREAM=0.4.4
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 # --desktop / --close-desktop were added in ammonite-shell 0.4.0-1.
 MINSHELL="${AMMONITE_MIN_SHELL:-0.4.0-1}"
@@ -42,6 +42,16 @@ sh -n "$ROOT/DEBIAN/postinst"
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
 $PKG ($DEBVER) stable; urgency=medium
+
+  * Login animation: during GNOME Shell startup, replace GNOME Shell's login
+    zoom (the whole screen growing out of the middle from 75%) with a 200 ms
+    fade, so the desktop icons can beam in with Ammonite's Star Trek TNG
+    style transporter effect and sound (ammonite-shell 0.4.4). Controlled by
+    com.webaugur.ammonite.preferences desktop-skip-shell-startup-animation.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG (0.4.2-1) stable; urgency=medium
 
   * Keep the desktop icons visible in the overview: a non-reactive
     Clutter.Clone of the desktop window is added to every WorkspaceBackground
