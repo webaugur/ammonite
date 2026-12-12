@@ -18,7 +18,11 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const TITLE_PREFIX = '@!ammonite-desktop';
-const SHELL_BINARY = 'ammonite-shell';
+// Prefer the packaged binary so a stale ~/.local/bin/ammonite-shell earlier in
+// PATH can never shadow it; fall back to PATH lookup for source installs.
+const SYSTEM_SHELL_BINARY = '/usr/bin/ammonite-shell';
+const SHELL_BINARY = GLib.file_test(SYSTEM_SHELL_BINARY, GLib.FileTest.IS_EXECUTABLE)
+    ? SYSTEM_SHELL_BINARY : 'ammonite-shell';
 const MAX_QUICK_FAILURES = 5;
 
 let managed = new Set();

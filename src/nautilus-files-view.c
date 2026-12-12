@@ -8444,7 +8444,10 @@ nautilus_files_view_pop_up_selection_context_menu (NautilusFilesView *self,
      * and showing old model temporarily. We don't do this when popover is
      * closed because it wouldn't activate the actions then. */
     g_clear_pointer (&self->selection_menu, gtk_widget_unparent);
-    self->selection_menu = gtk_popover_menu_new_from_model (NULL);
+    /* Ammonite: cascade submenus beside their parent (GNOME 2 style) instead of
+     * GTK4's default sliding mode, which swaps the parent page for the submenu
+     * and resizes/re-anchors the popover so it jumps over the parent menu. */
+    self->selection_menu = gtk_popover_menu_new_from_model_full (NULL, GTK_POPOVER_MENU_NESTED);
 
     /* There's something related to NautilusFilesView that isn't grabbing the
      * focus back when the popover is closed. Let's force it as a workaround. */
@@ -8493,7 +8496,10 @@ nautilus_files_view_pop_up_background_context_menu (NautilusFilesView *self,
      * and showing old model temporarily. We don't do this when popover is
      * closed because it wouldn't activate the actions then. */
     g_clear_pointer (&self->background_menu, gtk_widget_unparent);
-    self->background_menu = gtk_popover_menu_new_from_model (NULL);
+    /* Ammonite: cascade submenus beside their parent (GNOME 2 style) instead of
+     * GTK4's default sliding mode, which swaps the parent page for the submenu
+     * and resizes/re-anchors the popover so it jumps over the parent menu. */
+    self->background_menu = gtk_popover_menu_new_from_model_full (NULL, GTK_POPOVER_MENU_NESTED);
 
     /* There's something related to NautilusFilesView that isn't grabbing the
      * focus back when the popover is closed. Let's force it as a workaround. */

@@ -50,6 +50,9 @@ struct _NautilusListBasePrivate
     GtkWidget *scrolled_window;
 
     gboolean dnd_disabled;
+    double drag_press_surface_x;  /* pointer at item press, surface coords */
+    double drag_press_surface_y;
+    gboolean have_drag_press_surface;
     gboolean single_click_mode;
 
     gboolean activate_on_release;
@@ -412,6 +415,29 @@ on_item_longpress_pressed (GtkGestureLongPress *gesture,
     gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_CLAIMED);
 }
 
+static void
+on_item_drag_source_begin (GtkGestureDrag *gesture,
+                           double          start_x,
+                           double          start_y,
+                           gpointer        user_data)
+{
+    NautilusViewCell *cell = user_data;
+    NautilusListBase *self = nautilus_view_cell_get_view (cell);
+    GdkEvent *event = gtk_event_controller_get_current_event (GTK_EVENT_CONTROLLER (gesture));
+
+    if (self == NULL)
+    {
+        return;
+    }
+
+    NautilusListBasePrivate *priv = nautilus_list_base_get_instance_private (self);
+
+    priv->have_drag_press_surface = (event != NULL &&
+                                     gdk_event_get_position (event,
+                                                             &priv->drag_press_surface_x,
+                                                             &priv->drag_press_surface_y));
+}
+
 static GdkContentProvider *
 on_item_drag_prepare (GtkDragSource *source,
                       double         x,
@@ -440,6 +466,25 @@ on_item_drag_prepare (GtkDragSource *source,
     if (priv->dnd_disabled)
     {
         return NULL;
+    }
+
+    /* GtkDragSource measures its threshold in item-widget coordinates, so a
+     * wheel tick while the button is held (the list scrolls, the pointer does
+     * not move) starts a drag of whatever is under the pointer. Require the
+     * pointer itself to have moved past the threshold; returning NULL lets
+     * GtkDragSource ask again on the next motion event. */
+    if (priv->have_drag_press_surface)
+    {
+        GdkEvent *event = gtk_event_controller_get_current_event (GTK_EVENT_CONTROLLER (source));
+        double sx, sy;
+
+        if (event != NULL && gdk_event_get_position (event, &sx, &sy) &&
+            !gtk_drag_check_threshold (GTK_WIDGET (cell), 0, 0,
+                                       (int) (sx - priv->drag_press_surface_x),
+                                       (int) (sy - priv->drag_press_surface_y)))
+        {
+            return NULL;
+        }
     }
 
     /* Anticipate selection, if necessary, for dragging the clicked item. */
@@ -909,6 +954,7 @@ setup_cell_common (GObject          *listitem,
     controller = GTK_EVENT_CONTROLLER (gtk_drag_source_new ());
     gtk_widget_add_controller (GTK_WIDGET (cell), controller);
     gtk_event_controller_set_propagation_phase (controller, GTK_PHASE_CAPTURE);
+    g_signal_connect (controller, "drag-begin", G_CALLBACK (on_item_drag_source_begin), cell);
     g_signal_connect (controller, "prepare", G_CALLBACK (on_item_drag_prepare), cell);
 
     /* TODO: Implement GDK_ACTION_ASK */

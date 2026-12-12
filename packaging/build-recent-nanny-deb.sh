@@ -8,7 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-recent-nanny
-UPSTREAM=0.4.0
+UPSTREAM=0.4.1
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 SRC="$REPO/recent-nanny"
 ROOT="${TMPDIR:-/tmp}/ammonite-recent-nanny-root"

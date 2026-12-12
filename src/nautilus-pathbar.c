@@ -324,7 +324,11 @@ nautilus_path_bar_init (NautilusPathBar *self)
         g_error ("Failed to add pathbar-context-menu.ui: %s", error->message);
     }
     self->button_menu = g_object_ref_sink (G_MENU (gtk_builder_get_object (builder, "button-menu")));
-    self->button_menu_popover = gtk_popover_menu_new_from_model (G_MENU_MODEL (self->button_menu));
+    /* Ammonite: cascade submenus beside their parent (GNOME 2 style) instead of
+     * GTK4's default sliding mode, which swaps the parent page for the submenu
+     * and resizes/re-anchors the popover so it jumps over the parent menu. */
+    self->button_menu_popover = gtk_popover_menu_new_from_model_full (G_MENU_MODEL (self->button_menu),
+                                                                  GTK_POPOVER_MENU_NESTED);
     gtk_widget_set_parent (self->button_menu_popover, GTK_WIDGET (self));
     gtk_popover_set_has_arrow (GTK_POPOVER (self->button_menu_popover), FALSE);
     gtk_widget_set_halign (self->button_menu_popover, GTK_ALIGN_START);
@@ -333,7 +337,7 @@ nautilus_path_bar_init (NautilusPathBar *self)
     self->current_view_menu = g_object_ref_sink (G_MENU (gtk_builder_get_object (builder, "current-view-menu")));
     self->extensions_section = g_object_ref (G_MENU (gtk_builder_get_object (builder, "background-extensions-section")));
     self->templates_submenu = g_object_ref (G_MENU (gtk_builder_get_object (builder, "templates-submenu")));
-    self->current_view_menu_popover = g_object_ref_sink (GTK_POPOVER_MENU (gtk_popover_menu_new_from_model (NULL)));
+    self->current_view_menu_popover = g_object_ref_sink (GTK_POPOVER_MENU (gtk_popover_menu_new_from_model_full (NULL, GTK_POPOVER_MENU_NESTED)));
 
     g_object_unref (builder);
 

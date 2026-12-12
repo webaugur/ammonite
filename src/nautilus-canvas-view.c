@@ -77,6 +77,9 @@ struct _NautilusCanvasView
     double start_y;
     double cur_x;
     double cur_y;
+    double press_surface_x;      /* pointer position at press, surface coords */
+    double press_surface_y;
+    gboolean have_press_surface;
     GtkBitset *rubber_initial;
 };
 
@@ -1019,6 +1022,19 @@ on_click_released (GtkGestureClick *gesture,
     self->activate_on_release = FALSE;
 }
 
+/* Pointer position of the event being handled, in surface coordinates. Unlike
+ * widget coordinates these do not change when the scrolled window scrolls, so
+ * they measure how far the hand actually moved the mouse. */
+static gboolean
+get_event_surface_position (GtkEventController *controller,
+                            double             *x,
+                            double             *y)
+{
+    GdkEvent *event = gtk_event_controller_get_current_event (controller);
+
+    return event != NULL && gdk_event_get_position (event, x, y);
+}
+
 static void
 on_drag_begin (GtkGestureDrag *gesture,
                double          start_x,
@@ -1031,6 +1047,9 @@ on_drag_begin (GtkGestureDrag *gesture,
     self->start_y = self->cur_y = start_y;
     self->drag_started = FALSE;
     self->moved = FALSE;
+    self->have_press_surface = get_event_surface_position (GTK_EVENT_CONTROLLER (gesture),
+                                                           &self->press_surface_x,
+                                                           &self->press_surface_y);
 }
 
 static void
@@ -1080,7 +1099,24 @@ on_drag_update (GtkGestureDrag *gesture,
 
     if (!self->drag_started)
     {
-        if (!gtk_drag_check_threshold (GTK_WIDGET (self), 0, 0, (int) offset_x, (int) offset_y))
+        double sx, sy;
+
+        /* Only a real pointer movement may start a move or rubberband. A wheel
+         * tick (or a jittery wheel encoder) while the button is held scrolls
+         * the canvas under a motionless pointer, which shifts the
+         * widget-relative offset by the scroll delta; using it here turned
+         * plain clicks into icon moves to a "random" place. */
+        if (self->have_press_surface &&
+            get_event_surface_position (GTK_EVENT_CONTROLLER (gesture), &sx, &sy))
+        {
+            if (!gtk_drag_check_threshold (GTK_WIDGET (self), 0, 0,
+                                           (int) (sx - self->press_surface_x),
+                                           (int) (sy - self->press_surface_y)))
+            {
+                return;
+            }
+        }
+        else if (!gtk_drag_check_threshold (GTK_WIDGET (self), 0, 0, (int) offset_x, (int) offset_y))
         {
             return;
         }
