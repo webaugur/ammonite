@@ -8,7 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-desktop
-UPSTREAM=0.4.1
+UPSTREAM=0.4.2
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 # --desktop / --close-desktop were added in ammonite-shell 0.4.0-1.
 MINSHELL="${AMMONITE_MIN_SHELL:-0.4.0-1}"
@@ -42,6 +42,17 @@ sh -n "$ROOT/DEBIAN/postinst"
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
 $PKG ($DEBVER) stable; urgency=medium
+
+  * Keep the desktop icons visible in the overview: a non-reactive
+    Clutter.Clone of the desktop window is added to every WorkspaceBackground
+    (scales with the wallpaper) and WorkspaceThumbnail on the desktop's
+    monitor, so icons no longer vanish when the overview opens and pop back
+    in when it closes. The desktop is still not a window card, in Alt+Tab or
+    in the dock.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG (0.4.0-1) stable; urgency=medium
 
   * New optional addon: ammonite-desktop@webaugur.com GNOME Shell 50
     extension. Launches ammonite-shell --desktop as a trusted Wayland client

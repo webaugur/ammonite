@@ -7,15 +7,26 @@
  * primary monitor's work area, and hidden from Alt+Tab, the dock and the
  * overview. Normal Ammonite folder windows never carry that title.
  *
+ * The overview hides global.window_group, so the live desktop (and its icons)
+ * would vanish the moment the overview opens and pop back when it closes. To
+ * keep the icons glued to the wallpaper we put a non-reactive Clutter.Clone of
+ * the desktop's Meta.WindowActor into every WorkspaceBackground (the big
+ * workspace view, scales with it) and every WorkspaceThumbnail (the strip) on
+ * the desktop's monitor. The desktop is still not a WindowPreview, in
+ * Alt+Tab or in the dock.
+ *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
+import Clutter from 'gi://Clutter';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {WorkspaceBackground} from 'resource:///org/gnome/shell/ui/workspace.js';
+import {WorkspaceThumbnail} from 'resource:///org/gnome/shell/ui/workspaceThumbnail.js';
 
 const TITLE_PREFIX = '@!ammonite-desktop';
 // Prefer the packaged binary so a stale ~/.local/bin/ammonite-shell earlier in
@@ -50,6 +61,8 @@ export default class AmmoniteDesktopExtension extends Extension {
         this._quickFailures = 0;
         this._relaunchId = 0;
         this._fitId = 0;
+        this._hosts = new Map();  // WorkspaceBackground/WorkspaceThumbnail -> {kind, destroyId}
+        this._clones = new Map(); // host -> {clone, ids: [[obj, id], ...]}
 
         // Hide the desktop from the overview (as DING does) and Alt+Tab.
         this._override(Shell.Global.prototype, 'get_window_actors',
@@ -61,8 +74,28 @@ export default class AmmoniteDesktopExtension extends Extension {
                 return orig.apply(this, args).filter(w => !isManaged(w));
             });
 
+        // Give every WorkspaceBackground / WorkspaceThumbnail the desktop clone,
+        // including ones created after this point and ones that already exist.
+        const ext = this;
+        this._override(WorkspaceBackground.prototype, '_init',
+            orig => function (...args) {
+                orig.apply(this, args);
+                ext._trackHost(this, 'background');
+            });
+        this._override(WorkspaceThumbnail.prototype, '_init',
+            orig => function (...args) {
+                orig.apply(this, args);
+                ext._trackHost(this, 'thumbnail');
+            });
+        this._scanExistingHosts(Main.layoutManager.overviewGroup);
+
         this._connect(global.display, 'window-created', (_d, window) => this._watch(window));
-        this._connect(global.window_manager, 'map', (_wm, actor) => this._watch(actor.get_meta_window()));
+        this._connect(global.window_manager, 'map', (_wm, actor) => {
+            const window = actor.get_meta_window();
+            this._watch(window);
+            if (managed.has(window))
+                this._syncClones();
+        });
         this._connect(global.window_manager, 'switch-workspace', () => this._restack());
         this._connect(global.display, 'workareas-changed', () => this._queueFit());
         this._connect(Main.layoutManager, 'monitors-changed', () => this._queueFit());
@@ -91,6 +124,10 @@ export default class AmmoniteDesktopExtension extends Extension {
         this._titleWatches.clear();
         for (const window of [...managed])
             this._release(window);
+        for (const host of [...this._hosts.keys()])
+            this._untrackHost(host);
+        this._hosts = null;
+        this._clones = null;
         for (const [proto, name, orig] of this._overrides.reverse())
             proto[name] = orig;
         this._overrides = [];
@@ -161,6 +198,7 @@ export default class AmmoniteDesktopExtension extends Extension {
             }),
         ];
         this._windowSignals.set(window, ids);
+        this._syncClones();
 
         // Trusted client (we launched it): Mutter's own skip-taskbar flag
         // also keeps it out of the dock and workspace thumbnails.
@@ -200,6 +238,124 @@ export default class AmmoniteDesktopExtension extends Extension {
         }
         this._windowSignals.delete(window);
         managed.delete(window);
+        this._syncClones();
+    }
+
+    // --- Desktop clones in the overview ---------------------------------
+
+    // The desktop window and its compositor actor, once it is mapped.
+    _desktop() {
+        for (const window of managed) {
+            const actor = window.get_compositor_private();
+            if (actor && window.get_monitor() >= 0)
+                return {window, actor};
+        }
+        return null;
+    }
+
+    _scanExistingHosts(actor) {
+        if (actor instanceof WorkspaceBackground)
+            this._trackHost(actor, 'background');
+        else if (actor instanceof WorkspaceThumbnail)
+            this._trackHost(actor, 'thumbnail');
+        for (const child of actor.get_children())
+            this._scanExistingHosts(child);
+    }
+
+    _trackHost(host, kind) {
+        if (!this._hosts || this._hosts.has(host))
+            return;
+        const destroyId = host.connect('destroy', () => {
+            // The host takes its children (our clone) down with it.
+            this._hosts?.delete(host);
+            this._removeClone(host);
+        });
+        this._hosts.set(host, {kind, destroyId});
+        this._addClone(host);
+    }
+
+    _untrackHost(host) {
+        const info = this._hosts?.get(host);
+        this._removeClone(host);
+        if (info) {
+            try {
+                host.disconnect(info.destroyId);
+            } catch (e) {}
+            this._hosts.delete(host);
+        }
+    }
+
+    // (Re)build every clone: the desktop window may have appeared, gone, or
+    // moved to another monitor.
+    _syncClones() {
+        if (!this._hosts)
+            return;
+        const desktop = this._desktop();
+        for (const [host, info] of this._hosts) {
+            const entry = this._clones.get(host);
+            const wanted = desktop && desktop.window.get_monitor() === this._hostMonitor(host, info)
+                ? desktop.actor : null;
+            if ((entry?.actor ?? null) === wanted)
+                continue;
+            this._removeClone(host);
+            this._addClone(host);
+        }
+    }
+
+    _hostMonitor(host, info) {
+        return info.kind === 'background' ? host._monitorIndex : host.monitorIndex;
+    }
+
+    _addClone(host) {
+        const info = this._hosts?.get(host);
+        const desktop = this._desktop();
+        if (!info || !desktop || this._clones.has(host))
+            return;
+        const {window, actor} = desktop;
+        if (window.get_monitor() !== this._hostMonitor(host, info))
+            return;
+
+        const clone = new Clutter.Clone({
+            name: 'ammonite-desktop-clone',
+            source: actor,
+            reactive: false, // clicks fall through to the workspace: exit overview as usual
+        });
+        const ids = [];
+        if (info.kind === 'background') {
+            // _bin is exactly the work area (clipped); Shell.WorkspaceBackground
+            // scales it with the overview state and the desktop window is sized to
+            // the work area, so filling _bin keeps every icon where it is in the
+            // live desktop with no jump when the overview opens or closes.
+            clone.set({x_expand: true, y_expand: true});
+            host._bin.add_child(clone);
+        } else {
+            // _contents is in stage coordinates under the work area porthole, like
+            // the WindowClones: same position as the real actor, below the windows.
+            clone.set_position(actor.x, actor.y);
+            ids.push([actor, actor.connect('notify::position',
+                () => clone.set_position(actor.x, actor.y))]);
+            host._contents.add_child(clone);
+            host._contents.set_child_below_sibling(clone, null);
+        }
+        ids.push([actor, actor.connect('destroy', () => this._removeClone(host))]);
+        clone.connect('destroy', () => {
+            for (const [obj, id] of ids) {
+                try {
+                    obj.disconnect(id);
+                } catch (e) {}
+            }
+            if (this._clones?.get(host)?.clone === clone)
+                this._clones.delete(host);
+        });
+        this._clones.set(host, {clone, actor});
+    }
+
+    _removeClone(host) {
+        const entry = this._clones?.get(host);
+        if (!entry)
+            return;
+        this._clones.delete(host);
+        entry.clone.destroy(); // its destroy handler drops the actor signals
     }
 
     _fit(window) {
@@ -223,6 +379,7 @@ export default class AmmoniteDesktopExtension extends Extension {
             this._fitId = 0;
             for (const window of managed)
                 this._fit(window);
+            this._syncClones(); // the desktop may have moved to another monitor
             return GLib.SOURCE_REMOVE;
         });
     }

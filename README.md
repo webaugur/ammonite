@@ -63,7 +63,9 @@ Build the main package with `packaging/build-deb.sh` (output in `packaging/out/`
 `ammonite-desktop@webaugur.com` GNOME Shell extension starts `ammonite-shell --desktop`
 (a chrome-free, transparent window showing `~/Desktop` in the freeform icon canvas) and
 pins it below all windows, on every workspace, sized to the primary monitor's work area and
-hidden from Alt+Tab, the dock and the overview. Folders opened from the desktop open in
+hidden from Alt+Tab, the dock and the overview window cards. The icons stay visible
+behind the workspaces in the overview (a live clone of the desktop is attached to GNOME
+Shell's workspace backgrounds and thumbnails). Folders opened from the desktop open in
 normal Ammonite spatial windows.
 
 ```sh
