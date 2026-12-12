@@ -414,6 +414,8 @@ gboolean                nautilus_file_should_show                       (Nautilu
 gboolean                nautilus_file_has_activation_uri                (NautilusFile                   *file);
 char *                  nautilus_file_get_activation_uri                (NautilusFile                   *file);
 GFile *                 nautilus_file_get_activation_location           (NautilusFile                   *file);
+char *                  nautilus_file_get_thumbnail_uri                 (NautilusFile                   *file);
+GFile *                 nautilus_file_get_thumbnail_location            (NautilusFile                   *file);
 GIcon *                 nautilus_file_get_gicon                         (NautilusFile                   *file,
 									 NautilusFileIconFlags           flags);
 NautilusIconInfo *      nautilus_file_get_icon                          (NautilusFile                   *file,

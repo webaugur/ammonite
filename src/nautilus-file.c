@@ -4352,6 +4352,45 @@ nautilus_file_get_activation_location (NautilusFile *file)
     return nautilus_file_get_location (file);
 }
 
+/* Thumbnails of recent:// items belong to their target file. The recent
+ * backend only passes the target's cached thumbnail::* attributes through,
+ * and thumbnailers cannot read recent:// URIs, so creating a thumbnail for
+ * the recent:///<id> URI always fails (and leaves a failure marker keyed on
+ * that URI). Resolve to the target so thumbnails are created, saved, looked
+ * up and cancelled under the same file:// URI everywhere. */
+static gboolean
+thumbnail_uses_target (NautilusFile *file)
+{
+    return file->details->activation_uri != NULL &&
+           nautilus_file_is_in_recent (file);
+}
+
+char *
+nautilus_file_get_thumbnail_uri (NautilusFile *file)
+{
+    g_return_val_if_fail (NAUTILUS_IS_FILE (file), NULL);
+
+    if (thumbnail_uses_target (file))
+    {
+        return g_strdup (file->details->activation_uri);
+    }
+
+    return nautilus_file_get_uri (file);
+}
+
+GFile *
+nautilus_file_get_thumbnail_location (NautilusFile *file)
+{
+    g_return_val_if_fail (NAUTILUS_IS_FILE (file), NULL);
+
+    if (thumbnail_uses_target (file))
+    {
+        return g_file_new_for_uri (file->details->activation_uri);
+    }
+
+    return nautilus_file_get_location (file);
+}
+
 static gboolean
 is_uri_relative (const char *uri)
 {
@@ -4536,6 +4575,17 @@ get_speed_tradeoff_preference_for_file (NautilusFile               *file,
     if (value == NAUTILUS_SPEED_TRADEOFF_NEVER)
     {
         return FALSE;
+    }
+
+    if (thumbnail_uses_target (file))
+    {
+        /* The recent:// backend itself is "local"; what matters is where the
+         * target lives. "Local only" allows file:// targets and nothing else
+         * (sftp://, smb://, ... stay as icons). */
+        g_autofree char *scheme = g_uri_parse_scheme (file->details->activation_uri);
+
+        return value == NAUTILUS_SPEED_TRADEOFF_ALWAYS ||
+               g_strcmp0 (scheme, "file") == 0;
     }
 
     g_autoptr (NautilusFile) parent = file->details->filesystem_info_is_up_to_date ?
@@ -4773,7 +4823,7 @@ nautilus_file_should_create_thumbnail (NautilusFile *file)
         file->details->thumbnail_cancellable == NULL &&
         !file->details->thumbnailing_failed)
     {
-        g_autofree gchar *uri = nautilus_file_get_uri (file);
+        g_autofree gchar *uri = nautilus_file_get_thumbnail_uri (file);
 
         return nautilus_can_thumbnail (uri,
                                        nautilus_file_get_mime_type (file),
@@ -4862,7 +4912,7 @@ nautilus_file_get_thumbnail_icon (NautilusFile          *file,
     }
     else if (nautilus_file_should_create_thumbnail (file))
     {
-        g_autofree gchar *uri = nautilus_file_get_uri (file);
+        g_autofree gchar *uri = nautilus_file_get_thumbnail_uri (file);
         time_t modified_time = 0;
 
         if (file->details->thumbnail_cancellable != NULL)
@@ -7990,7 +8040,7 @@ nautilus_file_set_thumbnail (NautilusFile *file,
 
             if (file->details->thumbnail_path == NULL)
             {
-                g_autofree gchar *uri = nautilus_file_get_uri (file);
+                g_autofree gchar *uri = nautilus_file_get_thumbnail_uri (file);
 
                 file->details->thumbnail_path = nautilus_thumbnail_get_path_for_uri (uri);
             }

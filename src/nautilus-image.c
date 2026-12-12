@@ -469,8 +469,19 @@ file_info_ready_callback (GObject      *source_object,
         return;
     }
 
-    /* Create a thumbnail */
-    g_autofree gchar *uri = g_file_get_uri (self->source);
+    /* Create a thumbnail. Thumbnailers cannot read recent:// URIs, so
+     * thumbnail the target file when the source is a recent:// item. */
+    g_autofree gchar *uri = NULL;
+    const char *target_uri = g_file_info_get_attribute_string (info, G_FILE_ATTRIBUTE_STANDARD_TARGET_URI);
+
+    if (target_uri != NULL && g_file_has_uri_scheme (self->source, "recent"))
+    {
+        uri = g_strdup (target_uri);
+    }
+    else
+    {
+        uri = g_file_get_uri (self->source);
+    }
 
     if (!nautilus_can_thumbnail (uri,
                                  self->source_content_type,
@@ -635,7 +646,8 @@ nautilus_image_set_source (NautilusImage *self,
                                  G_FILE_ATTRIBUTE_TIME_MODIFIED ","
                                  G_FILE_ATTRIBUTE_THUMBNAIL_IS_VALID ","
                                  G_FILE_ATTRIBUTE_THUMBNAILING_FAILED ","
-                                 G_FILE_ATTRIBUTE_THUMBNAIL_PATH,
+                                 G_FILE_ATTRIBUTE_THUMBNAIL_PATH ","
+                                 G_FILE_ATTRIBUTE_STANDARD_TARGET_URI,
                                  G_FILE_QUERY_INFO_NONE,
                                  G_PRIORITY_DEFAULT,
                                  self->cancellable,

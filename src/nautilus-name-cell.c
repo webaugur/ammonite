@@ -175,7 +175,9 @@ update_icon (NautilusNameCell *self)
 
     if (show_thumbnail)
     {
-        g_autoptr (GFile) location = nautilus_file_get_location (file);
+        /* For recent:// items this is the target file, so the image is
+         * looked up and thumbnailed under the target's file:// URI. */
+        g_autoptr (GFile) location = nautilus_file_get_thumbnail_location (file);
 
         nautilus_image_set_source (NAUTILUS_IMAGE (self->icon), location);
     }
