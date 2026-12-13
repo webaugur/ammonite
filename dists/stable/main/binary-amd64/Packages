@@ -278,18 +278,18 @@ Description: live folder metadata for the Ammonite spatial file manager
  so they travel with the disk. Ammonite's Properties window reads both.
 
 Package: ammonite-splash
-Version: 0.1.9-1
+Version: 0.1.10-1
 Architecture: amd64
 Maintainer: David L Norris <dave@webaugur.com>
-Installed-Size: 21040
+Installed-Size: 21041
 Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2)
 Recommends: libasound2t64 | libasound2
 Suggests: ffmpeg, dracut | initramfs-tools
-Filename: pool/main/a/ammonite-splash/ammonite-splash_0.1.9-1_amd64.deb
-Size: 19412136
-MD5sum: c15f516228be221aa1741df516d1e4fe
-SHA1: 0a6036c693c67e6504e1ece2e4b91726d2e17e55
-SHA256: 9d1faffb9070541efda3a435927067c7e29bb8a5200d969e360c7d3748c56d7b
+Filename: pool/main/a/ammonite-splash/ammonite-splash_0.1.10-1_amd64.deb
+Size: 19417932
+MD5sum: bd38e00e33576a856315fcd102459498
+SHA1: 8a825b2b894dd6d742fcaf969b8ad64d1843f2ba
+SHA256: 99d30e99aecd9ae35da8b003c8e0ff4a65cdb163c148e4e4313711ed9601c92c
 Section: misc
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite
