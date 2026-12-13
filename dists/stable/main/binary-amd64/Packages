@@ -371,3 +371,25 @@ Description: Cherokee (ᏣᎳᎩ) desktop translations plus English, German and 
  Also pulls in the English, German and French (incl. Canadian French fr_CA)
  language packs, locales and Noto fonts, and generates the en_US, fr_CA,
  de_DE and chr_US UTF-8 locales.
+Package: ammonite-sound-nanny
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <ammonite@webaugur.com>
+Installed-Size: 7
+Depends: gnome-shell (>= 50~), gnome-shell (<< 51~)
+Filename: pool/main/ammonite-sound-nanny/ammonite-sound-nanny_0.1.0-1_all.deb
+Size: 6148
+MD5sum: 3e94a9ac66b0778d1642edff16d69e44
+SHA1: eb1a5474ddad62ad85417a82b9102016f149c19d
+SHA256: 4f360c1857be1eb9a1e70496f032cae3e63d93ed0b637749d666e4c010a2c138
+Section: gnome
+Priority: optional
+Description: Top-panel sound output switcher and watchdog for GNOME Shell 50
+ Ammonite Sound Nanny adds a top-panel button that shows GNOME's own icon for
+ the active sound output (speakers, headphones, headset, HDMI/DisplayPort...).
+ .
+ Its menu lists every output device; clicking one switches to it and pins it.
+ The nanny then watches Gvc audio events and polls every few seconds, and
+ switches back if the output drifts to another port. A "Pause Watchdog"
+ toggle in the menu suspends enforcement.
+
