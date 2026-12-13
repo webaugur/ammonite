@@ -7,18 +7,18 @@ Suite: stable
 Codename: stable
 Architectures: amd64
 Components: main
-Date: Sun, 13 Dec 2026 18:31:19 GMT
+Date: Sun, 13 Dec 2026 18:32:20 GMT
 Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus, ammonite-desktop, ammonite-recent-nanny, ammonite-shell-all, ammonite-chrome, gnome-shell-extension-top-menubar)
 MD5Sum:
- d18f561e12c221906c21808c319d1b6a    20967 main/binary-amd64/Packages
- 82f36ef703bd12f5a47d15432f2e704d     7675 main/binary-amd64/Packages.gz
+ e8c747bd0bf49d6180448ca8d895aeeb    19826 main/binary-amd64/Packages
+ e2aaee11cf7c80a79e25916feee9dd0e     7552 main/binary-amd64/Packages.gz
 SHA256:
- eab24157cd76fefdaa7444ae4602a7a1a0ed0b1e106d5f72a22cb1874265aed9    20967 main/binary-amd64/Packages
- 4a1f491faa73f946ca2749cac9bfa7c005db92e6066e7497dac5afd393b6f92e     7675 main/binary-amd64/Packages.gz
+ f0fe094342c75730182bddbfdb9c8764a09e8ce1bc8b6173a4973270e26e092d    19826 main/binary-amd64/Packages
+ 900211028b258fb5fdf5b7ddc37429e7436ef0b27149232e57d6f05db09188d3     7552 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCax7kdwAKCRClnaRgsZWL
-9n3OAP9tR9Ksy9oSVL2tt6p2n/346z6SoYZbvxXVM0SeQhDVFgEAyvT3eXr/KIsP
-KWTz1oDOUecmN/J6S40QLFzndNXVUgw=
-=k+Rp
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCax7ktAAKCRClnaRgsZWL
+9ucoAP0Q8qYISwdhXab7wXgHT6OzDnRF9K0zOk19OtvGvtafnAD/T05EHrHhorZY
+ZBpx7+nvAiP8CkleydR4MYXhQTZNUQo=
+=QRpt
 -----END PGP SIGNATURE-----
