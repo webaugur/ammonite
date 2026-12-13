@@ -30,6 +30,7 @@ import Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import Clutter from 'gi://Clutter';
+import Graphene from 'gi://Graphene';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -391,12 +392,32 @@ export default class AmmoniteDesktopExtension extends Extension {
         });
         const ids = [];
         if (info.kind === 'background') {
-            // _bin is exactly the work area (clipped); Shell.WorkspaceBackground
-            // scales it with the overview state and the desktop window is sized to
-            // the work area, so filling _bin keeps every icon where it is in the
-            // live desktop with no jump when the overview opens or closes.
-            clone.set({x_expand: true, y_expand: true});
+            // Shell.WorkspaceBackground allocates _bin as the work area scaled
+            // by the overview state, so _bin always has the work area's aspect
+            // ratio (WorkspaceLayout's preferred size enforces it) but not its
+            // size. Filling _bin with an expanded Clutter.Clone would stretch
+            // the desktop window actor to whatever box it gets, X and Y
+            // independently, and misplace it whenever the actor is not
+            // exactly the work area (client-side shadow or invisible borders).
+            // Keep the clone at the actor's own size and scale it uniformly
+            // (scale_x === scale_y) about the work area origin instead, so
+            // progress 0 (_bin == work area) is pixel identical to the live
+            // desktop and the zoom never changes the icons' proportions.
+            clone.set({
+                x_align: Clutter.ActorAlign.START,
+                y_align: Clutter.ActorAlign.START,
+                x_expand: false,
+                y_expand: false,
+                pivot_point: new Graphene.Point({x: 0, y: 0}),
+            });
+            const fit = () => this._fitBackgroundClone(host, clone, actor);
+            ids.push([host._bin, host._bin.connect('notify::allocation', fit)]);
+            ids.push([actor, actor.connect('notify::position', fit)]);
+            ids.push([actor, actor.connect('notify::width', fit)]);
+            ids.push([actor, actor.connect('notify::height', fit)]);
+            ids.push([global.display, global.display.connect('workareas-changed', fit)]);
             host._bin.add_child(clone);
+            fit();
         } else {
             // _contents is in stage coordinates under the work area porthole, like
             // the WindowClones: same position as the real actor, below the windows.
@@ -417,6 +438,31 @@ export default class AmmoniteDesktopExtension extends Extension {
                 this._clones.delete(host);
         });
         this._clones.set(host, {clone, actor});
+    }
+
+    // Lay the desktop clone out inside a WorkspaceBackground's _bin: actor size,
+    // one uniform scale for both axes, anchored at the work area's origin.
+    _fitBackgroundClone(host, clone, actor) {
+        const bin = host._bin;
+        const area = Main.layoutManager.getWorkAreaForMonitor(host._monitorIndex);
+        const [binW, binH] = bin.get_size();
+        if (!area || area.width <= 0 || area.height <= 0 || binW <= 0 || binH <= 0 ||
+            actor.width <= 0 || actor.height <= 0)
+            return;
+        if (clone.width !== actor.width || clone.height !== actor.height)
+            clone.set_size(actor.width, actor.height);
+        // _bin has the work area's aspect ratio, so these are equal up to
+        // rounding; min() guarantees scale_x === scale_y and never overflows.
+        const scale = Math.min(binW / area.width, binH / area.height);
+        // Centre in the unlikely case the ratios differ (letterbox, no stretch).
+        const offX = (binW - area.width * scale) / 2;
+        const offY = (binH - area.height * scale) / 2;
+        clone.set({
+            scale_x: scale,
+            scale_y: scale,
+            translation_x: offX + (actor.x - area.x) * scale,
+            translation_y: offY + (actor.y - area.y) * scale,
+        });
     }
 
     _removeClone(host) {
@@ -479,6 +525,12 @@ export default class AmmoniteDesktopExtension extends Extension {
         const argv = [SHELL_BINARY, '--desktop'];
         const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
         launcher.set_cwd(GLib.get_home_dir());
+        // A hung xdg-desktop-portal must never leave the desktop undrawn: GTK 4 and
+        // libadwaita make blocking portal calls at startup (Settings and Registry
+        // versions, 25 s D-Bus timeout each). The desktop window needs neither.
+        const gdkDebug = GLib.getenv('GDK_DEBUG');
+        launcher.setenv('GDK_DEBUG', gdkDebug ? gdkDebug + ',no-portals' : 'no-portals', true);
+        launcher.setenv('ADW_DISABLE_PORTAL', '1', true);
         try {
             if ((Meta.is_wayland_compositor === undefined || Meta.is_wayland_compositor()) && Meta.WaylandClient.new_subprocess) {
                 this._client = Meta.WaylandClient.new_subprocess(global.context, launcher, argv);

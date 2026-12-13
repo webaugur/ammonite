@@ -8,10 +8,12 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-desktop
-UPSTREAM=0.4.4
+UPSTREAM=0.4.7
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
-# --desktop / --close-desktop were added in ammonite-shell 0.4.0-1.
-MINSHELL="${AMMONITE_MIN_SHELL:-0.4.0-1}"
+# --desktop / --close-desktop were added in ammonite-shell 0.4.0-1; the
+# transporter beam-in this package turns on at login was ported from the boot
+# preview in ammonite-shell 0.4.11-1.
+MINSHELL="${AMMONITE_MIN_SHELL:-0.4.11-1}"
 UUID=ammonite-desktop@webaugur.com
 SRC="$REPO/extensions/$UUID"
 ROOT="${TMPDIR:-/tmp}/ammonite-desktop-root"
@@ -42,6 +44,42 @@ sh -n "$ROOT/DEBIAN/postinst"
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
 $PKG ($DEBVER) stable; urgency=medium
+
+  * Desktop never waits on xdg-desktop-portal: ammonite-shell --desktop is
+    launched with GDK_DEBUG=no-portals and ADW_DISABLE_PORTAL=1. GTK 4.22 and
+    libadwaita 1.9 make blocking portal calls (Settings, host Registry) while
+    starting, each with a 25 s D-Bus timeout, so a hung portal left the login
+    desktop undrawn.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG (0.4.6-1) stable; urgency=medium
+
+  * Login beam-in: the desktop icons now beam in with the transporter from
+    the Ammonite boot preview video (top-to-bottom scan band with a glowing
+    cyan-to-gold edge and sideways shimmer, translucent cyan column, rising
+    cyan/gold sparkles, a brief white flash, captions fading in last), one
+    icon every 0.18 s, instead of the old fade-in inside a glow column. The
+    effect and its quiet shimmer sound live in ammonite-shell 0.4.11-1, which
+    this version now requires; the 200 ms login fade this extension installs
+    is unchanged. The beam is skipped when GNOME animations are off.
+  * Keeps the 0.4.5-1 uniform Overview zoom of the desktop clone.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG (0.4.5-1) stable; urgency=medium
+
+  * Overview zoom: the desktop clone inside each WorkspaceBackground is no
+    longer expanded to fill the zoomed work-area box (which stretched the
+    desktop window actor to the box on both axes independently and misplaced
+    it when the actor was not exactly the work area). It now keeps the
+    actor's size and is scaled uniformly (scale_x == scale_y) from the work
+    area origin, so icons keep their proportions during the workspace zoom
+    and line up pixel for pixel with the live desktop at overview progress 0.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG (0.4.4-1) stable; urgency=medium
 
   * Login animation: during GNOME Shell startup, replace GNOME Shell's login
     zoom (the whole screen growing out of the middle from 75%) with a 200 ms
