@@ -1,15 +1,15 @@
 Package: ammonite-chrome
-Version: 0.1.2-1
+Version: 0.2.0-1
 Architecture: amd64
 Maintainer: David Norris <david@localhost>
-Installed-Size: 1688
-Depends: libadwaita-1-0 (>= 1.5~beta), libc6 (>= 2.34), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgraphene-1.0-0 (>= 1.5.4), libgtk-4-1 (>= 4.12.0), libpango-1.0-0 (>= 1.14.0)
-Recommends: gsettings-desktop-schemas
-Filename: pool/main/a/ammonite-chrome/ammonite-chrome_0.1.2-1_amd64.deb
-Size: 647192
-MD5sum: c9770f7e69b2b0ff912bc27a452ee062
-SHA1: 3c6cc47b55f733ec82cbd075d9562cc8c3978323
-SHA256: 7d9f782e675dd5e750bd07abb8ebbebe9ac433094cf053ffe9c02912f82b66a7
+Installed-Size: 4060
+Depends: libadwaita-1-0 (>= 1.5~beta), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgraphene-1.0-0 (>= 1.5.4), libgtk-4-1 (>= 4.12.0), libpango-1.0-0 (>= 1.14.0), pipewire-bin
+Recommends: gsettings-desktop-schemas, ffmpeg
+Filename: pool/main/a/ammonite-chrome/ammonite-chrome_0.2.0-1_amd64.deb
+Size: 1941960
+MD5sum: f4d2107e3bcec65aec69bc5a3a313132
+SHA1: 46bdb7c5592e4edade93d0796e76a750f82f6b0b
+SHA256: f0fc6aa7262f372ad1b3ab42533e434028b2202e42938d8ba7488379da7a12ea
 Section: utils
 Priority: optional
 Description: Theme editor for GNOME 50 / GTK4 / Libadwaita
@@ -21,6 +21,10 @@ Description: Theme editor for GNOME 50 / GTK4 / Libadwaita
  Settings can be bundled into a single .theme pack (a ZIP archive), which can
  be opened from the file manager. The package is standalone and does not
  depend on any other Ammonite component.
+ .
+ The Sounds tab adds Cherokee and Platinum event sound themes, a GNOME
+ Shell extension and the ammonite-soundd user service, which places window
+ sounds and a mouse air whoosh on a FL/FR/FC screen triangle.
 
 Package: ammonite-desktop
 Version: 0.4.6-1
