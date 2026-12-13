@@ -102,30 +102,6 @@ Description: macOS-Help-style searchable menus, actions and docs for GNOME
  The package is standalone and does not depend on any other Ammonite
  component.
 
-Package: ammonite-lang-chr
-Version: 0.1.0-1
-Architecture: all
-Maintainer: David L Norris <ammonite@webaugur.com>
-Installed-Size: 8
-Depends: locales, language-pack-en, language-pack-gnome-en, language-pack-de, language-pack-gnome-de, language-pack-fr, language-pack-gnome-fr, ammonite-fonts-noto
-Recommends: ibus-m17n, m17n-db
-Filename: pool/main/ammonite-lang-chr/ammonite-lang-chr_0.1.0-1_all.deb
-Size: 16444
-MD5sum: 61a004761aa7a1665c74b6feff0c3fb5
-SHA1: 09d74344e492c34cdb1253319efd0cfda5f662fa
-SHA256: 1915a8fc6ec230a1ee6ac36d3d1af78b0165d2d41888007b1e9a425eb073b585
-Section: localization
-Priority: optional
-Description: Cherokee (ᏣᎳᎩ) desktop translations plus English, German and French
- Cherokee syllabary translations for GNOME Shell, GNOME Shell extensions
- (Applications and Places menus), GNOME Settings, Files (Nautilus), GTK 3 and
- GTK 4 dialogs, and ISO 639 language names, installed under
- /usr/share/locale-langpack/chr/LC_MESSAGES.
- .
- Also pulls in the English, German and French (incl. Canadian French fr_CA)
- language packs, locales and Noto fonts, and generates the en_US, fr_CA,
- de_DE and chr_US UTF-8 locales.
-
 Package: ammonite-purge-nautilus
 Version: 0.4.1-1
 Architecture: all
@@ -372,3 +348,26 @@ Description: GNOME Shell extension showing the focused app's menubar in the top 
  owns com.webaugur.TopMenubar on the session bus so applications such as
  Ammonite can hide their in-window menu bar.
 
+Package: ammonite-lang-chr
+Version: 0.1.1-1
+Architecture: all
+Maintainer: David L Norris <ammonite@webaugur.com>
+Installed-Size: 64
+Depends: locales, language-pack-en, language-pack-gnome-en, language-pack-de, language-pack-gnome-de, language-pack-fr, language-pack-gnome-fr, ammonite-fonts-noto
+Recommends: ibus-m17n, m17n-db
+Filename: pool/main/ammonite-lang-chr/ammonite-lang-chr_0.1.1-1_all.deb
+Size: 16906
+MD5sum: bbab47e9b55f1eb71417a34c9368201d
+SHA1: 82f7f731d4ebc7080c271eaf5f7d44eddcb8909d
+SHA256: f8e5a31e17b04ce8bf1607cffa1d66428c6db9d149281de99758c4672af86c46
+Section: localization
+Priority: optional
+Description: Cherokee (ᏣᎳᎩ) desktop translations plus English, German and French
+ Cherokee syllabary translations for GNOME Shell, GNOME Shell extensions
+ (Applications and Places menus), the Applications-menu category names (gnome-menus-3.0), GNOME Settings, Files (Nautilus), GTK 3 and
+ GTK 4 dialogs, and ISO 639 language names, installed under
+ /usr/share/locale-langpack/chr/LC_MESSAGES.
+ .
+ Also pulls in the English, German and French (incl. Canadian French fr_CA)
+ language packs, locales and Noto fonts, and generates the en_US, fr_CA,
+ de_DE and chr_US UTF-8 locales.
