@@ -1,15 +1,15 @@
 Package: ammonite-chrome
-Version: 0.2.1-1
+Version: 0.2.2-1
 Architecture: amd64
 Maintainer: David Norris <david@localhost>
-Installed-Size: 4060
+Installed-Size: 4072
 Depends: libadwaita-1-0 (>= 1.5~beta), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgraphene-1.0-0 (>= 1.5.4), libgtk-4-1 (>= 4.12.0), libpango-1.0-0 (>= 1.14.0), pipewire-bin
 Recommends: gsettings-desktop-schemas, ffmpeg
-Filename: pool/main/a/ammonite-chrome/ammonite-chrome_0.2.1-1_amd64.deb
-Size: 1942248
-MD5sum: f67362869a4ac75a5f58b6d794622222
-SHA1: 943df2fb98b9534453de930486b9b843093c5dc5
-SHA256: b1dced9147023ebf314c280cd26280fb7e8b3993bccda878e66f6f8fec465708
+Filename: pool/main/a/ammonite-chrome/ammonite-chrome_0.2.2-1_amd64.deb
+Size: 1948618
+MD5sum: 962f7996d20526bb1d5f7dc6ee2f20c2
+SHA1: 5c88dde46f518ff35f92b58d732ef20f061c7368
+SHA256: 09007a9d4e929d5025b47de078a1a31d422ae9782d7a2b91da620b9893dc9fe1
 Section: utils
 Priority: optional
 Description: Theme editor for GNOME 50 / GTK4 / Libadwaita
