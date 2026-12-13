@@ -4,11 +4,11 @@ Suite: stable
 Codename: stable
 Architectures: amd64
 Components: main
-Date: Sat, 12 Dec 2026 18:27:20 UTC
-Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus, ammonite-desktop, ammonite-recent-nanny)
+Date: Sun, 13 Dec 2026 09:28:38 UTC
+Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus, ammonite-desktop, ammonite-recent-nanny, ammonite-shell-all, ammonite-chrome, gnome-shell-extension-top-menubar)
 MD5Sum:
- 14ecb16ce1cd151f5651bd48451c4c33     5940 main/binary-amd64/Packages
- 5efe0c1274765ea8f7c383fc89d3127d     2387 main/binary-amd64/Packages.gz
+ 197178b1f893ca87ee125752cf7dae7d    17418 main/binary-amd64/Packages
+ 11361a7e3694524b788f5a0e750b050f     6671 main/binary-amd64/Packages.gz
 SHA256:
- d097db2f497c7e0b0d0bbe799467f6c5a45a493d99777a4daa1654935326aff1     5940 main/binary-amd64/Packages
- b6dc671d06c5087b2536d4ed805d4229594d1157568b06d6aa232655c25ce3e8     2387 main/binary-amd64/Packages.gz
+ fba2d7d766ca25889f33725b77223db8870bdec9b2b481d440fa014f3768c306    17418 main/binary-amd64/Packages
+ f381cfc653c072ebd9450adc4a1b8f812d70067e5304d20b0e92541e0e23aae7     6671 main/binary-amd64/Packages.gz

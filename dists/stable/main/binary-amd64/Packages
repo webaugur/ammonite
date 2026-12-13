@@ -1,15 +1,39 @@
+Package: ammonite-chrome
+Version: 0.1.2-1
+Architecture: amd64
+Maintainer: David Norris <david@localhost>
+Installed-Size: 1688
+Depends: libadwaita-1-0 (>= 1.5~beta), libc6 (>= 2.34), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgraphene-1.0-0 (>= 1.5.4), libgtk-4-1 (>= 4.12.0), libpango-1.0-0 (>= 1.14.0)
+Recommends: gsettings-desktop-schemas
+Filename: pool/main/a/ammonite-chrome/ammonite-chrome_0.1.2-1_amd64.deb
+Size: 647192
+MD5sum: c9770f7e69b2b0ff912bc27a452ee062
+SHA1: 3c6cc47b55f733ec82cbd075d9562cc8c3978323
+SHA256: 7d9f782e675dd5e750bd07abb8ebbebe9ac433094cf053ffe9c02912f82b66a7
+Section: utils
+Priority: optional
+Description: Theme editor for GNOME 50 / GTK4 / Libadwaita
+ ammonite-chrome edits Libadwaita named colors, window chrome and geometry,
+ GNOME 50 appearance (color scheme, accent, fonts, icons, button layout) and
+ legacy GTK3 theme settings, with a live preview. Changes are only written on
+ Apply, after a timestamped backup, inside a marked gtk.css block.
+ .
+ Settings can be bundled into a single .theme pack (a ZIP archive), which can
+ be opened from the file manager. The package is standalone and does not
+ depend on any other Ammonite component.
+
 Package: ammonite-desktop
-Version: 0.4.4-1
+Version: 0.4.6-1
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
-Installed-Size: 64
-Depends: ammonite-shell (>= 0.4.0-1), gnome-shell (>= 50)
+Installed-Size: 68
+Depends: ammonite-shell (>= 0.4.11-1), gnome-shell (>= 50)
 Enhances: ammonite-shell
-Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.4-1_all.deb
-Size: 18788
-MD5sum: f286beaaf86045347676f59ded98ee33
-SHA1: 5646d3ed0c027b9acf3aa475f6e664c6d5593e96
-SHA256: 232d55beb18db4f365eec46e89d452cc5dcddc9d4dbb8be6bcede20617c26342
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.6-1_all.deb
+Size: 19964
+MD5sum: 516c3eac6fd847a45288d839d24538de
+SHA1: e7bf049e62ce118e490c5a1c4025afc9b475322f
+SHA256: e214329515c04b585013eaed9e396956cd0bc9812f328cd3d10f8bbde4748472
 Section: utils
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite
@@ -19,6 +43,60 @@ Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
  transparent ~/Desktop window to the desktop layer, so the desktop gets the
  same freeform icon canvas, Clean Up commands and menus as Ammonite folder
  windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-fonts-noto
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 48
+Depends: fontconfig, fonts-noto-core, fonts-noto-mono, fonts-noto-ui-core, fonts-noto-color-emoji, fonts-noto-cjk, locales, ibus, ibus-m17n, m17n-db, xkb-data, language-pack-en, language-pack-fr, language-pack-de, language-pack-gnome-en, language-pack-gnome-fr, language-pack-gnome-de, dconf-gsettings-backend | gsettings-backend
+Filename: pool/main/a/ammonite-fonts-noto/ammonite-fonts-noto_0.1.0-1_all.deb
+Size: 15252
+MD5sum: 2d04ce18beb2bda274cd5a511fd07254
+SHA1: 071081629c7134573ce5f2c376665bc46305f700
+SHA256: 94835cb4104abf5e2ad8689f71519519fb8866fd456b312305aa4010b355f785
+Section: fonts
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Noto default fonts and US/Canadian French/German/Cherokee input for Ammonite
+ Makes Noto the default system font for all languages: fontconfig prefers
+ Noto Sans, Noto Serif and Noto Sans Mono for the generic families (keeping
+ the script-specific Noto faces for CJK, Arabic, Indic, ...), uses
+ Noto Sans Cherokee for Cherokee text, and sets the GNOME interface,
+ document and monospace font defaults to Noto.
+ .
+ Makes US English, Canadian French (XKB "ca"), German and Cherokee
+ (XKB "us+chr") the default input sources, so the GNOME Shell top-panel
+ input switcher is shown, and generates the en_US.UTF-8, fr_CA.UTF-8,
+ de_DE.UTF-8 and chr_US.UTF-8 locales without changing the default locale.
+
+Package: ammonite-help
+Version: 0.1.2-1
+Architecture: all
+Maintainer: David Norris <david@localhost>
+Installed-Size: 192
+Depends: python3, python3-gi, gir1.2-glib-2.0, gir1.2-atspi-2.0
+Recommends: gnome-shell (>= 50~), yelp
+Filename: pool/main/a/ammonite-help/ammonite-help_0.1.2-1_all.deb
+Size: 34858
+MD5sum: 04ab723691eebb9c61f31c4bc42f79c6
+SHA1: 62a1181f5dd09e0c853d726248355cf3660bb9fc
+SHA256: 9736458b2b6ac3d0689915c36c9be255991f0398cb978da6bee904c4f4804dfb
+Section: utils
+Priority: optional
+Description: macOS-Help-style searchable menus, actions and docs for GNOME
+ ammonite-help finds menu entries, actions, widgets and documentation for the
+ focused application by combining org.gtk.Menus / org.gtk.Actions on the
+ session bus, the AT-SPI2 accessibility bus and local documentation (Yelp
+ topics, man page summaries, .desktop info, local notes).
+ .
+ It ships a session D-Bus service (com.webaugur.AmmoniteHelp), the
+ ammonite-help command-line tool (serve, query, activate, reveal, toggle,
+ status) and a GNOME Shell 50 extension that shows a search HUD (Super+/)
+ and draws a pointer arrow at the matching menu item or widget.
+ .
+ The package is standalone and does not depend on any other Ammonite
+ component.
 
 Package: ammonite-purge-nautilus
 Version: 0.4.1-1
@@ -96,17 +174,17 @@ Description: Make Ammonite the system file manager in place of Nautilus
  Removing this package restores stock Nautilus exactly.
 
 Package: ammonite-shell
-Version: 0.4.4-1
+Version: 0.4.11-1
 Architecture: amd64
 Maintainer: David L Norris <dave@webaugur.com>
-Installed-Size: 15604
-Depends: libadwaita-1-0 (>= 1.7~alpha), libc6 (>= 2.38), libcairo2 (>= 1.2.4), libcloudproviders0 (>= 0.2.5), libgdk-pixbuf-2.0-0 (>= 2.25.2), libglib2.0-0t64 (>= 2.83.0), libglycin-2-0 (>= 2.0~beta), libglycin-gtk4-2-0 (>= 2.0~beta), libgnome-autoar-0-0 (>= 0.4.0), libgnome-desktop-4-2t64 (>= 42~beta), libgraphene-1.0-0 (>= 1.5.4), libgtk-4-1 (>= 4.19.3), libicu78 (>= 78.1-1~), libnautilus-extension4 (>= 43~beta), libpango-1.0-0 (>= 1.37.5), libportal-gtk4-1 (>= 0.5), libportal1 (>= 0.7), libselinux1 (>= 3.1~), libtinysparql-3.0-0 (>= 3.8.1), libwayland-client0 (>= 1.20.0), libx11-6, gsettings-desktop-schemas, gvfs, libglib2.0-bin, dconf-gsettings-backend | gsettings-backend, nautilus-data, desktop-file-utils, hicolor-icon-theme, shared-mime-info
+Installed-Size: 15656
+Depends: libadwaita-1-0 (>= 1.7~alpha), libc6 (>= 2.38), libcairo2 (>= 1.2.4), libcloudproviders0 (>= 0.2.5), libgdk-pixbuf-2.0-0 (>= 2.25.2), libglib2.0-0t64 (>= 2.83.0), libglycin-2-0 (>= 2.0~beta), libglycin-gtk4-2-0 (>= 2.0~beta), libgnome-autoar-0-0 (>= 0.4.0), libgnome-desktop-4-2t64 (>= 42~beta), libgraphene-1.0-0 (>= 1.5.4), libgtk-4-1 (>= 4.19.3), libicu78 (>= 78.1-1~), libnautilus-extension4 (>= 43~beta), libpango-1.0-0 (>= 1.37.5), libportal-gtk4-1 (>= 0.5), libportal1 (>= 0.7), libselinux1 (>= 3.1~), libsqlite3-0 (>= 3.5.9), libtinysparql-3.0-0 (>= 3.8.1), libwayland-client0 (>= 1.20.0), libx11-6, gsettings-desktop-schemas, gvfs, libglib2.0-bin, dconf-gsettings-backend | gsettings-backend, nautilus-data, desktop-file-utils, hicolor-icon-theme, shared-mime-info
 Recommends: zfsutils-linux
-Filename: pool/main/a/ammonite-shell/ammonite-shell_0.4.4-1_amd64.deb
-Size: 3236612
-MD5sum: 37b0cc7c57007550686f1152a3f31e68
-SHA1: de65eeefc2a50a066a08018467b2cdce002da196
-SHA256: b73f3e5f7e2b4cb2a95d8ca217b9c5bdf287c667985ac2d905032f0e2ba87d53
+Filename: pool/main/a/ammonite-shell/ammonite-shell_0.4.11-1_amd64.deb
+Size: 3248232
+MD5sum: a096a25c74db9502786163c884991377
+SHA1: da4cdca903bec8ef1535484d2bf13059447b1c64
+SHA256: 6b6133618bd3bdd34a92dfdf437be40f859015b0fd0a39eb2d322f9447cb3ec0
 Section: utils
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite
@@ -116,4 +194,153 @@ Description: Ammonite spatial file manager (GNOME 2 style Nautilus fork)
  menu bar, a status bar, freeform icon positioning, per-folder colors and
  patterns, and an emblems picker. It installs side by side with stock
  Nautilus as /usr/bin/ammonite-shell.
+
+Package: ammonite-shell-all
+Version: 0.4.5-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 40
+Depends: ammonite-shell (>= 0.4.4-1), ammonite-desktop (>= 0.4.4-1), ammonite-purge-nautilus (>= 0.4.1-1) | ammonite-replace-nautilus (>= 0.4.1-1), ammonite-recent-nanny (>= 0.4.1-1), ammonite-chrome (>= 0.1.0-1), gnome-shell-extension-top-menubar, gnome-shell-extension-apps-menu, gnome-shell-extension-places-menu, zfsutils-linux, pipewire-bin, pipewire-audio, gvfs, gvfs-daemons, gvfs-backends, gvfs-fuse, glycin-thumbnailers, ptyxis, gnome-text-editor, loupe, gnome-disk-utility, ammonite-fonts-noto (>= 0.1.0-1), locales, language-pack-en, language-pack-fr, language-pack-de, language-pack-gnome-en, language-pack-gnome-fr, language-pack-gnome-de, ibus-m17n, m17n-db, xkb-data, fonts-noto-core, fonts-noto-mono, fonts-noto-ui-core, fonts-noto-color-emoji, fonts-noto-cjk
+Filename: pool/main/a/ammonite-shell-all/ammonite-shell-all_0.4.5-1_all.deb
+Size: 13244
+MD5sum: a172e3596c58419af899242fe4e7d4a1
+SHA1: a9237af8714a5e7f6890e80abb7aa6094c192fa3
+SHA256: 0b4c8b3b942d20548e7404aea4d2ee4d836a9e5cccb9d452354bc4eee490cf56
+Section: metapackages
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite with everything needed for all features
+ Metapackage for the Ammonite spatial file manager: ammonite-shell, the
+ ammonite-desktop extension, a Nautilus replacement (ammonite-purge-nautilus
+ by default), ammonite-recent-nanny, ammonite-chrome, the top-menubar,
+ apps-menu and places-menu GNOME Shell extensions, ZFS tools, PipeWire
+ (pw-play for the transporter sound), GVfs, glycin thumbnailers, Ptyxis,
+ GNOME Text Editor, Loupe and GNOME Disk Utility.
+ .
+ It also requires ammonite-fonts-noto (Noto as the default font for all
+ languages; US English, Canadian French, German and Cherokee as default
+ input sources and locales), the English, French and German language packs,
+ ibus-m17n, m17n-db, xkb-data and the Noto font packages.
+ .
+ This package contains no files and changes no settings.
+
+Package: ammonite-shell-greeter
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 72
+Depends: greetd (>= 0.10.3), tuigreet (>= 0.9.1)
+Recommends: gnome-keyring, libpam-gnome-keyring
+Filename: pool/main/a/ammonite-shell-greeter/ammonite-shell-greeter_0.1.0-1_all.deb
+Size: 19956
+MD5sum: 78b21548756d8bdd72f9ed7cd67d0cb9
+SHA1: 10f5208d44aadbba5bbef3e12f3d65b3add5be76
+SHA256: 0be00bae457430999faf74a0f0edf8594b039edd06704594117c74c567e623aa
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: greetd + tuigreet dark login screen in place of GDM (Ammonite)
+ Replaces the GDM login screen with greetd and the tuigreet text greeter in a
+ dark theme (black box, gray frame, cyan title and prompt, white text). Boot
+ auto-login is carried over from GDM's AutomaticLogin setting in
+ /etc/gdm3/custom.conf, the GNOME keyring is unlocked on password login, the
+ greeter runs on tty1 and blank virtual consoles lose their blinking cursor
+ (vt.global_cursor_default=0).
+ .
+ gdm3 stays installed (ubuntu-desktop-minimal depends on it) but is disabled;
+ removing this package re-enables it and restores /etc/greetd/config.toml.
+ Installing or removing never stops gdm or an open session: the change takes
+ effect at the next reboot. Configure with /etc/default/ammonite-shell-greeter
+ and ammonite-greeter-config(8).
+
+Package: ammonite-shell-nanny
+Version: 0.2.0-1
+Architecture: amd64
+Maintainer: David Norris <webaugur@users.noreply.github.com>
+Installed-Size: 80
+Depends: libc6 (>= 2.28), libsqlite3-0 (>= 3.24)
+Recommends: attr
+Filename: pool/main/a/ammonite-shell-nanny/ammonite-shell-nanny_0.2.0-1_amd64.deb
+Size: 21396
+MD5sum: 0cda1f543c0daa16b92e236f1adbc95b
+SHA1: 1c6ddabe2e8a30431b7fbf7661c8720fccb399b3
+SHA256: 69c958ed17daf306e0099b4d65d73e880848bfc1523046a19d49014a77493942
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: live folder metadata for the Ammonite spatial file manager
+ A small root daemon that watches whole filesystems with fanotify
+ (FAN_MARK_FILESYSTEM + FAN_REPORT_DFID_NAME) and keeps expensive-to-scan
+ folder statistics (item counts, recursive files/folders/bytes, ZFS snapshot
+ coverage, freshness) in user.ammonite.* extended attributes on each folder,
+ plus a weekly verify/fix timer. File and folder notes, tags and key/value
+ annotations live in a per-volume SQLite database (<mount>/.ammonite-meta.db)
+ so they travel with the disk. Ammonite's Properties window reads both.
+
+Package: ammonite-splash
+Version: 0.1.9-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 21040
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2)
+Recommends: libasound2t64 | libasound2
+Suggests: ffmpeg, dracut | initramfs-tools
+Filename: pool/main/a/ammonite-splash/ammonite-splash_0.1.9-1_amd64.deb
+Size: 19412136
+MD5sum: c15f516228be221aa1741df516d1e4fe
+SHA1: 0a6036c693c67e6504e1ece2e4b91726d2e17e55
+SHA256: 9d1faffb9070541efda3a435927067c7e29bb8a5200d969e360c7d3748c56d7b
+Section: misc
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: lean zero-flicker boot splash (Plymouth replacement) for Ammonite
+ ammonite-splash draws an animated frame-sequence theme straight to DRM/KMS
+ (fbdev fallback), plays a startup chime through ALSA the moment a sound card
+ appears, and hands the screen to the display manager without a black flash by
+ dropping DRM master over /run/ammonite-splash.sock.
+ .
+ Installed side by side with Plymouth: nothing is enabled until you run
+ systemctl enable (see /usr/share/doc/ammonite-splash/README.md).
+
+Package: ammonite-wallpapers
+Version: 1.0-2
+Architecture: all
+Maintainer: David Norris <david@webaugur.com>
+Installed-Size: 5316
+Provides: ubuntu-wallpapers
+Filename: pool/main/a/ammonite-wallpapers/ammonite-wallpapers_1.0-2_all.deb
+Size: 5378308
+MD5sum: 247f76d4dfcb0be6e86dcf63e456a06a
+SHA1: c19867ea39df2057deebe3cae3feb065612c4299
+SHA256: ce9f0e009d4a403949eee0cf9dceeb5f9540a59fc046d6672ddd617457593a96
+Section: x11
+Priority: optional
+Description: Ammonite desktop wallpapers
+ A compact set of original wallpapers for the Ammonite Linux desktop:
+ a paired light/dark Ammonite fossil background, space and nature scenes
+ (Deep Space Spiral, Ringed Horizon, Starlight Aurora, Alpine Dawn,
+ Woodland Creek, Twilight Coast) and cyberpunk flying-car scenes
+ (Neon Skyway, Grid Rain, Horizon Run), all 2560x1440. Includes GNOME
+ background properties so they appear in Settings > Appearance.
+
+Package: gnome-shell-extension-top-menubar
+Version: 1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 28
+Depends: gnome-shell (>= 50)
+Filename: pool/main/a/gnome-shell-extension-top-menubar/gnome-shell-extension-top-menubar_1.0-1_all.deb
+Size: 4840
+MD5sum: 4656e1c838dc2f767c5fbc5a9e42ddad
+SHA1: d192e78849deeda132ce3b00d1c3e158de48df05
+SHA256: fda129a8b0e5a3d26d8ee49db601aa1a8a2525775cf4b17165789e0703b55b43
+Section: gnome
+Priority: optional
+Homepage: https://github.com/webaugur/gnome-top-menubar
+Description: GNOME Shell extension showing the focused app's menubar in the top panel
+ top-menubar@webaugur.com docks the focused GTK application's exported
+ menubar (org.gtk.Menus / org.gtk.Actions) in the top panel, right after
+ Activities, like the classic GNOME 2 / macOS global menu. While enabled it
+ owns com.webaugur.TopMenubar on the session bus so applications such as
+ Ammonite can hide their in-window menu bar.
 
