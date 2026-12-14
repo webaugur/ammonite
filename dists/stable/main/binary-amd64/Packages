@@ -138,6 +138,26 @@ Description: Wild Potato Clan login screen for Ammonite (GDM)
  gdm-theme.gresource) and sets a dark scheme, green accent and Noto Sans
  for the greeter through /usr/share/gdm/dconf. Remove the package to revert.
 
+Package: ammonite-gdm-theme
+Version: 0.1.1-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 1656
+Depends: gdm3, yaru-theme-gnome-shell, dconf-cli | libdconf1, ammonite-fonts-noto
+Filename: pool/main/a/ammonite-gdm-theme/ammonite-gdm-theme_0.1.1-1_all.deb
+Size: 375340
+MD5sum: 136205c9fd30f125f545a0a54073dbd6
+SHA1: cb3544675d1766e778c89a45cd66ecde257b48a8
+SHA256: 40bceb45c88c6754d03ccc7e07ef0ae64fb1789a9877be64e7ae4caebfb3820a
+Section: gnome
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Wild Potato Clan login screen for Ammonite (GDM)
+ Shows the Wild Potato Clan dark wallpaper behind the GDM login screen
+ (gnome-shell theme gresource registered as an alternative for
+ gdm-theme.gresource) and sets a dark scheme, green accent and Noto Sans
+ for the greeter through /usr/share/gdm/dconf. Remove the package to revert.
+
 Package: ammonite-help
 Version: 0.1.2-1
 Architecture: all
