@@ -118,6 +118,26 @@ Description: Noto default fonts and US/Canadian French/German/Cherokee input for
  input switcher is shown, and generates the en_US.UTF-8, fr_CA.UTF-8,
  de_DE.UTF-8 and chr_US.UTF-8 locales without changing the default locale.
 
+Package: ammonite-gdm-theme
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 1656
+Depends: gdm3, yaru-theme-gnome-shell, dconf-cli | libdconf1, ammonite-fonts-noto
+Filename: pool/main/a/ammonite-gdm-theme/ammonite-gdm-theme_0.1.0-1_all.deb
+Size: 375312
+MD5sum: c71bf3a4a4bdf110c48aeadd4fbc4430
+SHA1: 882583832a9a3ee72635b9e9beff04ac3ccd30be
+SHA256: 114642d79034473b7e69a09a1cfdd38a4f5ba6feacdfd2304778cf038784e480
+Section: gnome
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Wild Potato Clan login screen for Ammonite (GDM)
+ Shows the Wild Potato Clan dark wallpaper behind the GDM login screen
+ (gnome-shell theme gresource registered as an alternative for
+ gdm-theme.gresource) and sets a dark scheme, green accent and Noto Sans
+ for the greeter through /usr/share/gdm/dconf. Remove the package to revert.
+
 Package: ammonite-help
 Version: 0.1.2-1
 Architecture: all
