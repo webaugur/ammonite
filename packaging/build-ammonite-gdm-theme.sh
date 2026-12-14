@@ -9,7 +9,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-gdm-theme
-DEBVER="${AMMONITE_DEBVER:-0.1.0-1}"
+DEBVER="${AMMONITE_DEBVER:-0.1.1-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 WORK="${TMPDIR:-/tmp}/$PKG-work"
 BASE=/usr/share/gnome-shell/theme/Yaru/gnome-shell-theme.gresource
@@ -43,12 +43,15 @@ cat > "$ROOT/usr/share/gdm/dconf/95-ammonite" <<'EOF'
 color-scheme='prefer-dark'
 accent-color='green'
 font-name='Noto Sans 13'
+
+[org/gnome/login-screen]
+logo=''
 EOF
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
 $PKG ($DEBVER) stable; urgency=medium
 
-  * Wild Potato Clan wallpaper behind the GDM login screen, dark scheme, green accent, Noto Sans.
+  * Wild Potato Clan wallpaper behind the GDM login screen, dark scheme, green accent, Noto Sans; no Ubuntu logo.
 
  -- David L Norris <dave@webaugur.com>  $(date -R)
 EOF
