@@ -34,6 +34,8 @@ import Graphene from 'gi://Graphene';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as Background from 'resource:///org/gnome/shell/ui/background.js';
+import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js';
 import {WorkspaceBackground} from 'resource:///org/gnome/shell/ui/workspace.js';
 import {WorkspaceThumbnail} from 'resource:///org/gnome/shell/ui/workspaceThumbnail.js';
 
@@ -68,6 +70,10 @@ export default class AmmoniteDesktopExtension extends Extension {
         this._windowSignals = new Map();
         this._titleWatches = new Map();
         this._overrides = [];
+        // Hide the Activities workspace-dots pill; hot corner and workspaces are unaffected.
+        Main.panel.statusArea.activities?.hide();
+        this._enableOverviewBackdrop();
+        this._enableOverviewRow();
         this._client = null;
         this._subprocess = null;
         this._quickFailures = 0;
@@ -178,8 +184,142 @@ export default class AmmoniteDesktopExtension extends Extension {
         this._startupOverride = false;
     }
 
+    // Overview backdrop: a blurred, dimmed copy of the wallpaper replaces the
+    // flat grey behind the workspace view. Fades with the overview.
+    _enableOverviewBackdrop() {
+        this._backdropGroup = new Clutter.Actor({opacity: 0});
+        Main.layoutManager.overviewGroup.insert_child_at_index(this._backdropGroup, 0);
+        this._buildBackdrops();
+        this._backdropSignals = [
+            [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this._buildBackdrops())],
+            [Main.overview, Main.overview.connect('showing', () => this._backdropGroup.ease({
+                opacity: 255, duration: 250, mode: Clutter.AnimationMode.EASE_OUT_QUAD}))],
+            [Main.overview, Main.overview.connect('hiding', () => this._backdropGroup.ease({
+                opacity: 0, duration: 250, mode: Clutter.AnimationMode.EASE_OUT_QUAD}))],
+        ];
+    }
+
+    _buildBackdrops() {
+        for (const m of this._backdropManagers ?? [])
+            m.destroy();
+        this._backdropManagers = [];
+        this._backdropGroup.destroy_all_children();
+        for (const monitor of Main.layoutManager.monitors) {
+            const widget = new Clutter.Actor({
+                x: monitor.x, y: monitor.y, width: monitor.width, height: monitor.height,
+                clip_to_allocation: true,
+            });
+            widget.add_effect(new Shell.BlurEffect({radius: 60, brightness: 0.6, mode: Shell.BlurMode.ACTOR}));
+            this._backdropGroup.add_child(widget);
+            this._backdropManagers.push(new Background.BackgroundManager({
+                container: widget, monitorIndex: monitor.index, vignette: false,
+            }));
+        }
+    }
+
+    // Overview top row (interim, see ammonite#18): search entry left-aligned and
+    // workspace thumbnails right-aligned on the same row; the workspace view
+    // takes back the row the thumbnails used to occupy.
+    _enableOverviewRow() {
+        const controls = Main.overview._overview?._controls;
+        if (!controls)
+            return;
+        this._rowControls = controls;
+        const proto = Object.getPrototypeOf(controls.layout_manager);
+        const orig = proto._computeWorkspacesBoxForState;
+        this._rowProto = proto;
+        this._rowOrig = orig;
+        proto._computeWorkspacesBoxForState = function (state, box, searchHeight, dashHeight, thumbnailsHeight, spacing) {
+            if (state === ControlsState.WINDOW_PICKER) {
+                const wb = orig.call(this, state, box, Math.max(searchHeight, thumbnailsHeight), dashHeight, 0, spacing);
+                // Keep the workspace preview at the screen's aspect ratio
+                // (shrink whichever side is too long, keep it centered).
+                const wa = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+                const aspect = wa.width / wa.height;
+                const [x, y] = wb.get_origin();
+                const [w, h] = wb.get_size();
+                let nw = w, nh = h;
+                if (w / h > aspect)
+                    nw = Math.round(h * aspect);
+                else
+                    nh = Math.round(w / aspect);
+                wb.set_origin(Math.round(x + (w - nw) / 2), Math.round(y + (h - nh) / 2));
+                wb.set_size(nw, nh);
+                return wb;
+            }
+            return orig.call(this, state, box, searchHeight, dashHeight, thumbnailsHeight, spacing);
+        };
+        const entry = controls._searchEntry;
+        this._rowEntryAlign = entry.x_align;
+        entry.x_align = Clutter.ActorAlign.START;
+        this._rowEntryStyle = entry.get_style();
+        entry.set_style(`${this._rowEntryStyle ?? ''} margin-left: 24px;`);
+        const thumbs = controls._thumbnailsBox;
+        const bin = controls._searchEntryBin;
+        const place = () => {
+            if (!thumbs.has_allocation() || !bin.has_allocation())
+                return;
+            // Work area, so the left dock is not covered.
+            const mon = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+            // Search entry: pin its left edge 24px from the monitor's left edge.
+            const [ex] = entry.get_transformed_position();
+            entry.translation_x += Math.round(mon.x + 24 - ex);
+            // Thumbnails: vertically centered on the search row...
+            const tb = thumbs.get_allocation_box();
+            thumbs.translation_y = Math.round(bin.get_allocation_box().y1 +
+                (bin.get_allocation_box().get_height() - tb.get_height()) / 2 - tb.y1);
+            // ...and their visible strip's right edge 24px from the monitor's right edge.
+            const items = thumbs._thumbnails ?? [];
+            const last = items[items.length - 1];
+            if (last) {
+                const [lx] = last.get_transformed_position();
+                const [lw] = last.get_transformed_size();
+                thumbs.translation_x += Math.round(mon.x + mon.width - 24 - (lx + lw));
+            }
+        };
+        this._rowSignals = [
+            [thumbs, thumbs.connect('notify::allocation', place)],
+            [bin, bin.connect('notify::allocation', place)],
+            [entry, entry.connect('notify::allocation', place)],
+        ];
+        controls.queue_relayout();
+    }
+
+    _disableOverviewRow() {
+        if (this._rowProto && this._rowOrig)
+            this._rowProto._computeWorkspacesBoxForState = this._rowOrig;
+        this._rowProto = this._rowOrig = null;
+        for (const [obj, id] of this._rowSignals ?? [])
+            obj.disconnect(id);
+        this._rowSignals = null;
+        const c = this._rowControls;
+        if (c) {
+            c._searchEntry.x_align = this._rowEntryAlign ?? Clutter.ActorAlign.CENTER;
+            c._searchEntry.set_style(this._rowEntryStyle ?? null);
+            c._thumbnailsBox.translation_x = 0;
+            c._searchEntry.translation_x = 0;
+            c._thumbnailsBox.translation_y = 0;
+            c.queue_relayout();
+        }
+        this._rowControls = null;
+    }
+
+    _disableOverviewBackdrop() {
+        for (const [obj, id] of this._backdropSignals ?? [])
+            obj.disconnect(id);
+        this._backdropSignals = null;
+        for (const m of this._backdropManagers ?? [])
+            m.destroy();
+        this._backdropManagers = null;
+        this._backdropGroup?.destroy();
+        this._backdropGroup = null;
+    }
+
     disable() {
         this._enabled = false;
+        Main.panel.statusArea.activities?.show();
+        this._disableOverviewBackdrop();
+        this._disableOverviewRow();
         this._restoreStartupAnimation();
         for (const id of [this._relaunchId, this._fitId]) {
             if (id)
