@@ -38,6 +38,7 @@ import * as Background from 'resource:///org/gnome/shell/ui/background.js';
 import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js';
 import {WorkspaceBackground} from 'resource:///org/gnome/shell/ui/workspace.js';
 import {WorkspaceThumbnail} from 'resource:///org/gnome/shell/ui/workspaceThumbnail.js';
+import {WorkspacesView} from 'resource:///org/gnome/shell/ui/workspacesView.js';
 
 const TITLE_PREFIX = '@!ammonite-desktop';
 // Prefer the packaged binary so a stale ~/.local/bin/ammonite-shell earlier in
@@ -249,6 +250,49 @@ export default class AmmoniteDesktopExtension extends Extension {
             }
             return orig.call(this, state, box, searchHeight, dashHeight, thumbnailsHeight, spacing);
         };
+        // The window-picker workspace must keep the monitor work area's aspect
+        // ratio or the desktop and wallpaper are drawn stretched. Size it from
+        // the work area directly instead of trusting get_preferred_width().
+        const fitOrig = WorkspacesView.prototype._getFirstFitSingleWorkspaceBox;
+        this._fitOrig = fitOrig;
+        WorkspacesView.prototype._getFirstFitSingleWorkspaceBox = function (box, spacing, vertical) {
+            const wa = Main.layoutManager.getWorkAreaForMonitor(this._monitorIndex);
+            if (!wa || wa.width <= 0 || wa.height <= 0 || !this._workspaces?.length)
+                return fitOrig.call(this, box, spacing, vertical);
+            const aspect = wa.width / wa.height;
+            let [w, h] = box.get_size();
+            if (w / h > aspect)
+                w = Math.round(h * aspect);
+            else
+                h = Math.round(w / aspect);
+            const [bw, bh] = box.get_size();
+            const rtl = this.text_direction === Clutter.TextDirection.RTL;
+            const adj = this._scrollAdjustment;
+            const cur = vertical || !rtl ? adj.value : adj.upper - adj.value - 1;
+            let [x1, y1] = box.get_origin();
+            x1 += (bw - w) / 2;
+            y1 += (bh - h) / 2;
+            if (vertical)
+                y1 -= cur * (h + spacing);
+            else
+                x1 -= cur * (w + spacing);
+            const out = new Clutter.ActorBox({x1, y1});
+            out.set_size(w, h);
+            return out;
+        };
+        // One diagnostic line per overview open, so a stretched preview can be
+        // measured from the journal.
+        this._rowSignals = this._rowSignals ?? [];
+        this._rowSignals.push([Main.overview, Main.overview.connect('shown', () => {
+            try {
+                const ws = controls._workspacesDisplay?._workspacesViews?.[0]?._workspaces?.[0];
+                const bg = ws?._background;
+                const kids = bg?._bin?.get_children().map(k => `${k.name}:${k.width}x${k.height}@${k.scale_x.toFixed(3)},${k.scale_y.toFixed(3)}`);
+                console.log(`ammonite-desktop overview: ws=${ws?.width}x${ws?.height}@${ws?.scale_x},${ws?.scale_y} bin=${bg?._bin?.width}x${bg?._bin?.height}@${bg?._bin?.scale_x},${bg?._bin?.scale_y} kids=${kids}`);
+            } catch (e) {
+                console.log(`ammonite-desktop overview diag: ${e}`);
+            }
+        })]);
         const entry = controls._searchEntry;
         this._rowEntryAlign = entry.x_align;
         entry.x_align = Clutter.ActorAlign.START;
@@ -277,15 +321,18 @@ export default class AmmoniteDesktopExtension extends Extension {
                 thumbs.translation_x += Math.round(mon.x + mon.width - 24 - (lx + lw));
             }
         };
-        this._rowSignals = [
+        this._rowSignals.push(
             [thumbs, thumbs.connect('notify::allocation', place)],
             [bin, bin.connect('notify::allocation', place)],
             [entry, entry.connect('notify::allocation', place)],
-        ];
+        );
         controls.queue_relayout();
     }
 
     _disableOverviewRow() {
+        if (this._fitOrig)
+            WorkspacesView.prototype._getFirstFitSingleWorkspaceBox = this._fitOrig;
+        this._fitOrig = null;
         if (this._rowProto && this._rowOrig)
             this._rowProto._computeWorkspacesBoxForState = this._rowOrig;
         this._rowProto = this._rowOrig = null;
