@@ -211,6 +211,30 @@ Description: macOS-Help-style searchable menus, actions and docs for GNOME
  The package is standalone and does not depend on any other Ammonite
  component.
 
+Package: ammonite-initramfs
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 60
+Depends: dracut-core | dracut, kmod, systemd
+Filename: pool/main/a/ammonite-initramfs/ammonite-initramfs_0.1.0-1_all.deb
+Size: 15956
+MD5sum: 3c588e3c40a4308e894551d53dbf3e5a
+SHA1: f928b5028b1ef4412e6f2b928973cc9c1d924884
+SHA256: fa2618a9d6d027a45ec5ef9512c9d78ef8c4040b93ed7143e47a2fb6d62e3bc3
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: early initramfs display and audio driver preload for Ammonite
+ Adds the dracut module 80ammonite-initramfs, which puts snd-seq and the safe
+ built-in ALSA and DRM drivers into the initrd, and an initrd-only service that
+ loads them before udev coldplug and before ammonite-splash starts. This fixes
+ the initrd "install snd" failure (modprobe snd-seq, retcode 1) and lets the
+ boot chime start together with the boot animation.
+ .
+ Allowlist only: PERC/RAID/HBA/storage/ZFS drivers (mpt3sas, mpt2sas,
+ megaraid_sas, ahci, nvme, zfs, spl, md_*, dm_*, scsi_*) are never preloaded.
+
 Package: ammonite-lang-chr
 Version: 0.1.0-1
 Architecture: all

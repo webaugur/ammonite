@@ -7,18 +7,18 @@ Suite: stable
 Codename: stable
 Architectures: amd64
 Components: main
-Date: Fri, 18 Dec 2026 09:13:14 UTC
+Date: Fri, 18 Dec 2026 10:01:18 UTC
 Description: Ammonite APT repository
 MD5Sum:
- 40a39edd6282e01bb97e489b35c7a28a    36193 main/binary-amd64/Packages
- f63752832b733177d57cadd85a68315f     9966 main/binary-amd64/Packages.gz
+ 6efea8f3434cc52d51136fc70f2ed951    37290 main/binary-amd64/Packages
+ 4de37f5cf21ee851ad7b2f4f80b8b042    10415 main/binary-amd64/Packages.gz
 SHA256:
- 6cf5b555a53f025b688f090a574c14add1bae6f18482031247df89eba6a5a682    36193 main/binary-amd64/Packages
- b32018706370ce383824c91ef9410b0de45ed73b45abdd809301cb6dd446c7d1     9966 main/binary-amd64/Packages.gz
+ 762e8a30f41eb214c06bc58421e89aab298a7689356d5523357f0412017a503c    37290 main/binary-amd64/Packages
+ 6a560c755857ae946c21316b8f17057ffff89eb1765cbffe0ad6369333237239    10415 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCayT5KgAKCRClnaRgsZWL
-9nWLAQDOkx7d+47PbrgI9FW+H3H+AgcEUDp2xgQkg4WkH0Ll4QD+OKrBHunzCGU5
-GQOgg8eJ1Nx1VGJthbrBINDuiXbRrgg=
-=5Yub
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCayUEbgAKCRClnaRgsZWL
+9lJHAQCv8WBJoDpxiyrJmdkJQ6PwsD7K/asVbDRyGNby4ysPNgD/UlfKW4uAwM0K
++KwwmrapCZjCP49XdtwEatDNNYBnXQg=
+=X86F
 -----END PGP SIGNATURE-----
