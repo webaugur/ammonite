@@ -714,6 +714,31 @@ Description: lean zero-flicker boot splash (Plymouth replacement) for Ammonite
  Installed side by side with Plymouth: nothing is enabled until you run
  systemctl enable (see /usr/share/doc/ammonite-splash/README.md).
 
+Package: ammonite-splash
+Version: 0.1.13-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 23990
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2)
+Recommends: libasound2t64 | libasound2, python3-gi, gir1.2-gtk-4.0, pipewire-bin
+Suggests: ffmpeg, dracut | initramfs-tools
+Filename: pool/main/a/ammonite-splash/ammonite-splash_0.1.13-1_amd64.deb
+Size: 21696692
+MD5sum: 84eca3fd802edc2e0c8746bc9a6c300b
+SHA1: dbbe28af9737fe548dc67fef8d6ad05dcce6c45b
+SHA256: 546c56d5df15f91dd644ec32a83738a529aa5551d650e66f99f5859d1aedae05
+Section: misc
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: lean zero-flicker boot splash (Plymouth replacement) for Ammonite
+ ammonite-splash draws an animated frame-sequence theme straight to DRM/KMS
+ (fbdev fallback), plays a startup chime through ALSA the moment a sound card
+ appears, and hands the screen to the display manager without a black flash by
+ dropping DRM master over /run/ammonite-splash.sock.
+ .
+ Installed side by side with Plymouth: nothing is enabled until you run
+ systemctl enable (see /usr/share/doc/ammonite-splash/README.md).
+
 Package: ammonite-top-menubar
 Version: 2.0-1
 Architecture: all
