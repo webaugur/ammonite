@@ -52,6 +52,28 @@ Description: Silent, dialog-free local coredump collection for Ammonite
  installing so running sessions pick up the raised core size limit.
 
 Package: ammonite-desktop
+Version: 0.4.10-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 76
+Depends: ammonite-shell (>= 0.4.11-1), gnome-shell (>= 50), zfsutils-linux, zfs-zed, sanoid, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Enhances: ammonite-shell
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.10-1_all.deb
+Size: 24204
+MD5sum: 5990ea4d5dd862ccdd4ea2172fcfd2f6
+SHA1: 038c8a9d7bfff1eeb432e27216d43ed3c79bb2d3
+SHA256: be7412a6146940e52f50006e96aac02c72990faf516533b196c9f33865cc3de2
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-desktop
 Version: 0.4.7-1
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
