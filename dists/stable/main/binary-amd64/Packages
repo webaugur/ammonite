@@ -96,6 +96,29 @@ Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
  windows. DING is not disabled automatically; switch with gnome-extensions.
 
 Package: ammonite-desktop
+Version: 0.4.12-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 80
+Depends: ammonite-shell (>= 0.4.14-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-3), ammonite-splash (>= 0.1.10-1), ammonite-coredump, ammonite-sound-nanny, ammonite-chrome, chrome-polish, ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, zfsutils-linux, zfs-zed, sanoid, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Recommends: ammonite-initramfs
+Enhances: ammonite-shell
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.12-1_all.deb
+Size: 26316
+MD5sum: eb16e6911f7ff1a612a15c62b2bfba52
+SHA1: 7dce5bc96e1bf937ca7e0993f10f8da08b5e0a95
+SHA256: 3112fa4602514e2e6f2ce99e659b1c214019d0bef7f74c38d28090352cb89693
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-desktop
 Version: 0.4.7-1
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
@@ -468,6 +491,28 @@ Description: Ammonite spatial file manager (GNOME 2 style Nautilus fork)
  patterns, and an emblems picker. It installs side by side with stock
  Nautilus as /usr/bin/ammonite-shell.
 
+Package: ammonite-shell
+Version: 0.4.14-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 15616
+Depends: libadwaita-1-0 (>= 1.7~alpha), libc6 (>= 2.38), libcairo2 (>= 1.2.4), libcloudproviders0 (>= 0.2.5), libgdk-pixbuf-2.0-0 (>= 2.25.2), libglib2.0-0t64 (>= 2.83.0), libglycin-2-0 (>= 2.0~beta), libglycin-gtk4-2-0 (>= 2.0~beta), libgnome-autoar-0-0 (>= 0.4.0), libgnome-desktop-4-2t64 (>= 42~beta), libgraphene-1.0-0 (>= 1.5.4), libgtk-4-1 (>= 4.19.3), libicu78 (>= 78.1-1~), libnautilus-extension4 (>= 43~beta), libpango-1.0-0 (>= 1.37.5), libportal-gtk4-1 (>= 0.5), libportal1 (>= 0.7), libselinux1 (>= 3.1~), libtinysparql-3.0-0 (>= 3.8.1), libwayland-client0 (>= 1.20.0), libx11-6, gsettings-desktop-schemas, gvfs, libglib2.0-bin, dconf-gsettings-backend | gsettings-backend, nautilus-data, desktop-file-utils, hicolor-icon-theme, shared-mime-info
+Recommends: zfsutils-linux
+Filename: pool/main/a/ammonite-shell/ammonite-shell_0.4.14-1_amd64.deb
+Size: 3241236
+MD5sum: 8839bd4ddd15c6e3269e99e771044b05
+SHA1: 6412b79d2fdfa3a44a376fc5b1d8eddc0f778162
+SHA256: 2ec885cd58aff0f158684cf20a0594848fe62b2b93f2d1f0ca371cba74fbb841
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial file manager (GNOME 2 style Nautilus fork)
+ Ammonite is a fork of GNOME Files (Nautilus 50) that restores the classic
+ GNOME 2 spatial file-manager experience: one window per folder, a classic
+ menu bar, a status bar, freeform icon positioning, per-folder colors and
+ patterns, and an emblems picker. It installs side by side with stock
+ Nautilus as /usr/bin/ammonite-shell.
+
 Package: ammonite-shell-all
 Version: 0.4.5-1
 Architecture: all
@@ -585,6 +630,31 @@ Size: 19417932
 MD5sum: bd38e00e33576a856315fcd102459498
 SHA1: 8a825b2b894dd6d742fcaf969b8ad64d1843f2ba
 SHA256: 99d30e99aecd9ae35da8b003c8e0ff4a65cdb163c148e4e4313711ed9601c92c
+Section: misc
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: lean zero-flicker boot splash (Plymouth replacement) for Ammonite
+ ammonite-splash draws an animated frame-sequence theme straight to DRM/KMS
+ (fbdev fallback), plays a startup chime through ALSA the moment a sound card
+ appears, and hands the screen to the display manager without a black flash by
+ dropping DRM master over /run/ammonite-splash.sock.
+ .
+ Installed side by side with Plymouth: nothing is enabled until you run
+ systemctl enable (see /usr/share/doc/ammonite-splash/README.md).
+
+Package: ammonite-splash
+Version: 0.1.11-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 21046
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2)
+Recommends: libasound2t64 | libasound2
+Suggests: ffmpeg, dracut | initramfs-tools
+Filename: pool/main/a/ammonite-splash/ammonite-splash_0.1.11-1_amd64.deb
+Size: 19413856
+MD5sum: 123bcd0b40fe814c5fbc83cb710b3216
+SHA1: b60aa4cdb576e7a39e2c53be6dc73c4a3fc4e5d4
+SHA256: ded0f1e87c533097d84d4165147ab518ddfb66308fe91abc70b662b715fb085f
 Section: misc
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite
@@ -756,6 +826,29 @@ Description: Ammonite desktop wallpapers
  Woodland Creek, Twilight Coast) and cyberpunk flying-car scenes
  (Neon Skyway, Grid Rain, Horizon Run), all 2560x1440. Includes GNOME
  background properties so they appear in Settings > Appearance.
+
+Package: chrome-polish
+Version: 1.0.0
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Enhances: google-chrome-stable
+Filename: pool/main/a/chrome-polish/chrome-polish_1.0.0_all.deb
+Size: 1326
+MD5sum: d499c472af264629ebf1b678da33b7ec
+SHA1: 37c7d86075794f68fcccf6cf8fb03f2b5a181971
+SHA256: 0184c3c3b4376b3fe17defe4a700600957a584c11e6aa10dc9ac3ad3881b58a4
+Section: web
+Priority: optional
+Description: Lean system-wide policy for Google Chrome
+ Installs the managed enterprise policy file
+ /etc/opt/chrome/policies/managed/chrome-polish.json for Google Chrome.
+ It turns on Memory Saver, disables network prediction/prerendering and
+ background mode, caps the disk cache at 256 MiB, and turns off metrics and
+ crash reporting, URL-keyed data collection, promotions, feedback surveys,
+ the Privacy Sandbox ad features, shopping lists, the Lens overlay, cloud
+ spellcheck, and Chrome's generative-AI features (GenAI, AI Mode, Gemini).
+ Google Sync, Widevine DRM, hardware acceleration, omnibox search
+ suggestions and built-in Translate are left alone.
 
 Package: gnome-shell-extension-top-menubar
 Version: 1.0-1
