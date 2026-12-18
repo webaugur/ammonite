@@ -8,7 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-desktop
-UPSTREAM=0.4.10
+UPSTREAM=0.4.11
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 # --desktop / --close-desktop were added in ammonite-shell 0.4.0-1; the
 # transporter beam-in this package turns on at login was ported from the boot
@@ -65,6 +65,50 @@ Pin: release *
 Pin-Priority: -1
 EOF
 
+# 2026-12-18 (David, from systemd-analyze): start Docker/containerd and libvirt only on
+# demand. Preset (read on package install / systemctl preset; first match wins, and
+# /etc/systemd/system-preset overrides /usr/lib): socket units enabled, the daemons
+# disabled so they start when a client connects. postinst applies the same to systems
+# where docker/libvirt are already installed. Sockets are activated by a client
+# connection (docker CLI, virt-manager, virsh), never at boot.
+mkdir -p "$ROOT/usr/lib/systemd/system-preset"
+cat > "$ROOT/usr/lib/systemd/system-preset/80-ammonite-ondemand.preset" <<'EOF'
+# ammonite-desktop: Docker and libvirt start on demand through their sockets.
+disable docker.service
+disable containerd.service
+enable docker.socket
+disable libvirtd.service
+disable virtlockd.service
+disable virtlogd.service
+enable libvirtd.socket
+enable libvirtd-ro.socket
+enable libvirtd-admin.socket
+enable virtlockd.socket
+enable virtlogd.socket
+EOF
+
+# fwupd-refresh.timer (fwupd): OnCalendar=*-*-* *:00:00, RandomizedDelaySec=1h,
+# Persistent=true. Persistent=true replays a missed hourly run as soon as the timer
+# starts at boot, and the random delay can put that run inside the boot window;
+# fwupdmgr refresh then D-Bus-activates fwupd.service. Persistent=false stops the
+# catch-up run; the hourly schedule stays, so metadata still refreshes after boot.
+mkdir -p "$ROOT/etc/systemd/system/fwupd-refresh.timer.d"
+cat > "$ROOT/etc/systemd/system/fwupd-refresh.timer.d/10-ammonite-defer.conf" <<'EOF'
+# ammonite-desktop: no catch-up metadata refresh at boot (fwupd itself stays D-Bus activated).
+[Timer]
+Persistent=false
+EOF
+
+# journald: cap disk use so systemd-journal-flush and journal reads stay small.
+mkdir -p "$ROOT/etc/systemd/journald.conf.d"
+cat > "$ROOT/etc/systemd/journald.conf.d/10-ammonite-journal.conf" <<'EOF'
+# ammonite-desktop: cap the persistent journal.
+[Journal]
+SystemMaxUse=256M
+MaxRetentionSec=14day
+Compress=yes
+EOF
+
 cat > "$ROOT/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
@@ -92,6 +136,32 @@ if [ "$1" = configure ]; then
     echo "ammonite-desktop: SMB/NFS server or excluded service packages still installed:$left"
     echo "  inbound file access should be SSH-only; remove them with: sudo apt-get purge$left && sudo apt-get autoremove --purge"
   fi
+  # 2026-12-18: on-demand Docker/libvirt. Only disable/enable (symlink changes); running
+  # daemons and containers are left alone. Guarded by unit file existence.
+  unit_file() {
+    for d in /etc/systemd/system /run/systemd/system /usr/lib/systemd/system /lib/systemd/system; do
+      [ -e "$d/$1" ] && return 0
+    done
+    return 1
+  }
+  if command -v systemctl >/dev/null 2>&1; then
+    if unit_file docker.socket; then
+      systemctl disable docker.service containerd.service >/dev/null 2>&1 || true
+      systemctl enable docker.socket >/dev/null 2>&1 || true
+    fi
+    if unit_file libvirtd.socket; then
+      systemctl disable libvirtd.service virtlockd.service virtlogd.service >/dev/null 2>&1 || true
+      systemctl enable libvirtd.socket libvirtd-ro.socket libvirtd-admin.socket \
+        virtlockd.socket virtlogd.socket >/dev/null 2>&1 || true
+    fi
+    if [ -d /run/systemd/system ]; then
+      systemctl daemon-reload >/dev/null 2>&1 || true
+    fi
+  fi
+  # Trim existing journals to the new cap (safe while journald runs).
+  if command -v journalctl >/dev/null 2>&1; then
+    journalctl --vacuum-size=256M --vacuum-time=14d >/dev/null 2>&1 || true
+  fi
 fi
 exit 0
 EOF
@@ -101,6 +171,24 @@ sh -n "$ROOT/DEBIAN/postinst"
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
 $PKG ($DEBVER) stable; urgency=medium
+
+  * On-demand Docker and libvirt: ships
+    /usr/lib/systemd/system-preset/80-ammonite-ondemand.preset (disable
+    docker.service, containerd.service, libvirtd.service, virtlockd.service,
+    virtlogd.service; enable docker.socket, libvirtd.socket,
+    libvirtd-ro.socket, libvirtd-admin.socket, virtlockd.socket,
+    virtlogd.socket). postinst applies the same, guarded by unit existence,
+    without stopping running daemons or containers.
+  * fwupd: ships fwupd-refresh.timer.d/10-ammonite-defer.conf with
+    Persistent=false, so a missed hourly refresh is not replayed at boot
+    (fwupd.service stays D-Bus activated).
+  * journald: ships journald.conf.d/10-ammonite-journal.conf
+    (SystemMaxUse=256M, MaxRetentionSec=14day, Compress=yes); postinst runs
+    journalctl --vacuum-size=256M --vacuum-time=14d.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG (0.4.10-1) stable; urgency=medium
 
   * Inbound filesystem access only over SSH and encrypted tunnels: ships
     /etc/systemd/system/zfs-share.service -> /dev/null (zfs-share masked;
