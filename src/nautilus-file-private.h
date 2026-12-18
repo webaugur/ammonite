@@ -47,6 +47,7 @@ struct NautilusFilePrivate
 	GFileType type;
 
 	GRefString *display_name;
+	char *desktop_label; /* display name without the .desktop suffix for launchers */
 	char *display_name_collation_key;
 	char *directory_name_collation_key;
 	GRefString *edit_name;
