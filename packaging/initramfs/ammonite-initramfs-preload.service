@@ -1,0 +1,13 @@
+[Unit]
+Description=Ammonite early display and audio driver preload (initrd)
+Documentation=file:///usr/share/doc/ammonite-initramfs/README.md
+DefaultDependencies=no
+ConditionPathExists=/etc/initrd-release
+Before=systemd-udevd.service systemd-udev-trigger.service ammonite-splash.service sysinit.target
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/usr/lib/ammonite-initramfs/ammonite-initramfs-preload

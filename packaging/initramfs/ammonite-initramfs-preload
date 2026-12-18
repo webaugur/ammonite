@@ -1,0 +1,35 @@
+#!/bin/sh
+# ammonite-initramfs-preload: load safe display + audio drivers in the initrd before udev coldplug,
+# so the boot splash finds a DRM device and a sound card as soon as it starts.
+# Allowlist only. Never loads storage/PERC/HBA/ZFS drivers. Missing modules are ignored (-q).
+# Installed into the initrd only; does nothing if run outside it.
+
+[ -e /etc/initrd-release ] || exit 0
+
+AMMONITE_INITRAMFS_PRELOAD=yes
+[ -r /etc/default/ammonite-initramfs ] && . /etc/default/ammonite-initramfs
+[ "$AMMONITE_INITRAMFS_PRELOAD" = yes ] || exit 0
+
+MODPROBE=/usr/sbin/modprobe
+[ -x "$MODPROBE" ] || MODPROBE=/sbin/modprobe
+
+# 1) snd-seq first: alsa-base.conf "install snd" runs modprobe snd-seq and fails (retcode 1) without it.
+# 2) ALSA drivers for the built-in HDA controllers and USB audio, plus common HDA codecs.
+for m in snd-seq snd-hda-intel snd-usb-audio snd-hda-codec-generic snd-hda-codec-hdmi \
+         snd-hda-codec-atihdmi snd-hda-codec-realtek-lib snd-hda-codec-alc269 \
+         ${AMMONITE_INITRAMFS_AUDIO_MODULES:-}; do
+    "$MODPROBE" -bq "$m" >/dev/null 2>&1 || true
+done
+
+# 3) Display: load each PCI display controller's own driver by modalias (class 0x03xxxx), so exactly
+#    the driver the kernel would pick is loaded (e.g. amdgpu, not radeon as well).
+for d in /sys/bus/pci/devices/*; do
+    [ -r "$d/class" ] && [ -r "$d/modalias" ] || continue
+    case "$(cat "$d/class")" in
+        0x03*) "$MODPROBE" -bq "$(cat "$d/modalias")" >/dev/null 2>&1 || true ;;
+    esac
+done
+for m in ${AMMONITE_INITRAMFS_DRM_MODULES:-}; do
+    "$MODPROBE" -bq "$m" >/dev/null 2>&1 || true
+done
+exit 0
