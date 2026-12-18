@@ -7,18 +7,18 @@ Suite: stable
 Codename: stable
 Architectures: amd64
 Components: main
-Date: Fri, 18 Dec 2026 07:41:42 UTC
+Date: Fri, 18 Dec 2026 08:39:00 GMT
 Description: Ammonite APT repository
 MD5Sum:
- adb4d2da92fe63b237f57340ba964e19    33098 main/binary-amd64/Packages
- 07c0e7b55f9ae3cc92b3f5df08c8f447     9314 main/binary-amd64/Packages.gz
+ 05a4ded93018b13d584867cea9322de6            34089 main/binary-amd64/Packages
+ 88f4da5daf3ca62457d653a1b67ddb11             9425 main/binary-amd64/Packages.gz
 SHA256:
- b0ca8185f0165a40cc2cc0aaa3f3e498349d377e696ef975ee813907c3044be5    33098 main/binary-amd64/Packages
- 7d67bfa8f385c80555dcc7d4b9fde3a408747c0213dff77b7116da8d2d839c59     9314 main/binary-amd64/Packages.gz
+ 235438609724671f4f16682607af32b5cff096d893e21f6d423674a3f335dc77            34089 main/binary-amd64/Packages
+ d1b1ca2ff0d28d037049c50b6741f3bef68d41565a5300b0aee6f55d22023c9a             9425 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCayTjtgAKCRClnaRgsZWL
-9kSiAP4nLkpHqN9MH+GWEsNAzmTrMj8Wyd78x4o4nMYnLYI28wD/XnKQ6tczs2cW
-UmTTGBQWA/4SHBn1/svJerUXmcEWmAU=
-=UAWk
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCayTxJAAKCRClnaRgsZWL
+9j5AAPkBN1gbQzh4qXMQTWK7eB6X7IV2xDckX0EYtXdAhcFhzAD7Bc/iXiohMGBF
+6yMwXwUPOXZ9hUSF069Mghfufuczywk=
+=o3A9
 -----END PGP SIGNATURE-----
