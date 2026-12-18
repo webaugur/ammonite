@@ -8,7 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-desktop
-UPSTREAM=0.4.9
+UPSTREAM=0.4.10
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 # --desktop / --close-desktop were added in ammonite-shell 0.4.0-1; the
 # transporter beam-in this package turns on at login was ported from the boot
@@ -29,12 +29,69 @@ rm -rf "$ROOT"
 mkdir -p "$ROOT/DEBIAN" "$ROOT$EXTDIR" "$ROOT/usr/share/doc/$PKG"
 install -m 644 "$SRC/metadata.json" "$SRC/extension.js" "$ROOT$EXTDIR/"
 
+# 2026-12-18: inbound filesystem access only over SSH/encrypted tunnels (David).
+# zfs-share.service is masked the same way the Live ISO masks casper-md5check and
+# Plymouth: an /etc/systemd/system/<unit> -> /dev/null symlink owned by the package.
+# The SMB/NFS server, discovery and mount packages are pinned to -1 (never installed,
+# now or on future upgrades), the same mechanism as the Live ISO no-bloat.pref for
+# snapd/firefox. No Conflicts:, so upgrading never removes or holds back packages;
+# already-installed ones are removed with apt purge. Client libraries (libsmbclient0,
+# libnfs14, samba-common) are deliberately not listed.
+mkdir -p "$ROOT/etc/systemd/system" "$ROOT/etc/apt/preferences.d"
+ln -s /dev/null "$ROOT/etc/systemd/system/zfs-share.service"
+# 2026-12-18 (David, from systemd-analyze): mask unused boot services. Masked, not
+# purged, because their packages are needed or depended on: grub2-common (GRUB
+# binaries), lvm2 (libvirt-daemon-driver-storage-logical Depends on it),
+# ubuntu-drivers-common / gpu-manager (ubuntu-desktop-minimal Depends on it),
+# cups-daemon (kept installed; libcups2t64 stays), wpasupplicant
+# (ubuntu-desktop-minimal Depends on it; masking disables Wi-Fi until unmasked).
+# systemd-udev-settle is deliberately NOT masked: zfs-import-cache.service and
+# zfs-load-module.service have Requires=systemd-udev-settle.service.
+for u in grub-initrd-fallback.service grub2-common.service lvm2-monitor.service \
+         gpu-manager.service cups.service cups.socket cups.path cups-browsed.service \
+         wpa_supplicant.service; do
+  ln -s /dev/null "$ROOT/etc/systemd/system/$u"
+done
+cat > "$ROOT/etc/apt/preferences.d/ammonite-desktop-ssh-only-files.pref" <<'EOF'
+# ammonite-desktop: inbound filesystem access only over SSH and encrypted tunnels.
+# Never install SMB/NFS server, discovery or mount daemons (client libraries stay).
+Package: samba samba-common-bin wsdd nfs-common nfs-kernel-server rpcbind
+Pin: release *
+Pin-Priority: -1
+
+# 2026-12-18: unused boot services whose packages nothing depends on.
+Package: networkd-dispatcher rsyslog
+Pin: release *
+Pin-Priority: -1
+EOF
+
 cat > "$ROOT/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
 if [ "$1" = configure ]; then
   echo "ammonite-desktop: DING is left enabled. To switch each user's desktop to Ammonite, run (as that user):"
   echo "  gnome-extensions disable ding@rastersoft.com && gnome-extensions enable ammonite-desktop@webaugur.com"
+  # zfs-share.service ships masked (-> /dev/null); stop it if it is running.
+  if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+    systemctl stop zfs-share.service grub-initrd-fallback.service grub2-common.service \
+      lvm2-monitor.service gpu-manager.service cups.service cups.socket cups.path \
+      cups-browsed.service wpa_supplicant.service >/dev/null 2>&1 || true
+  fi
+  left=
+  for p in samba samba-common-bin wsdd nfs-common nfs-kernel-server rpcbind; do
+    if [ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null || true)" = installed ]; then
+      left="$left $p"
+    fi
+  done
+  for p in networkd-dispatcher rsyslog; do
+    if [ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null || true)" = installed ]; then
+      left="$left $p"
+    fi
+  done
+  if [ -n "$left" ]; then
+    echo "ammonite-desktop: SMB/NFS server or excluded service packages still installed:$left"
+    echo "  inbound file access should be SSH-only; remove them with: sudo apt-get purge$left && sudo apt-get autoremove --purge"
+  fi
 fi
 exit 0
 EOF
@@ -44,6 +101,32 @@ sh -n "$ROOT/DEBIAN/postinst"
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
 $PKG ($DEBVER) stable; urgency=medium
+
+  * Inbound filesystem access only over SSH and encrypted tunnels: ships
+    /etc/systemd/system/zfs-share.service -> /dev/null (zfs-share masked;
+    zfsutils-linux itself stays installed) and an apt pin (-1) that keeps the
+    SMB/NFS server, discovery and mount packages samba, samba-common-bin,
+    wsdd, nfs-common, nfs-kernel-server and rpcbind from being installed.
+    Client libraries libsmbclient0 and libnfs14 are unaffected. No Conflicts,
+    so upgrades are never held back; postinst reports any of those packages
+    that are still installed and the apt purge command to remove them.
+  * Boot services from systemd-analyze: ships /dev/null masks for
+    grub-initrd-fallback.service, grub2-common.service, lvm2-monitor.service,
+    gpu-manager.service, cups.service (plus cups.socket, cups.path and
+    cups-browsed.service) and wpa_supplicant.service; masks keep the owning
+    packages (grub2-common, lvm2, ubuntu-drivers-common, cups-daemon,
+    wpasupplicant) installed. Masking wpa_supplicant disables Wi-Fi until it
+    is unmasked. networkd-dispatcher and rsyslog are pinned to -1 and
+    reported by postinst if still installed. systemd-udev-settle.service is
+    not masked because zfs-import-cache.service and zfs-load-module.service
+    Require it.
+  * Depends on the ZFS + SSH file-access toolkit: zfsutils-linux, zfs-zed,
+    sanoid, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+    (zfs-dracut is left to the Live ISO installer).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG (0.4.9-1) stable; urgency=medium
 
   * Desktop never waits on xdg-desktop-portal: ammonite-shell --desktop is
     launched with GDK_DEBUG=no-portals and ADW_DISABLE_PORTAL=1. GTK 4.22 and
@@ -123,7 +206,7 @@ Version: $DEBVER
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: ammonite-shell (>= $MINSHELL), gnome-shell (>= 50)
+Depends: ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), zfsutils-linux, zfs-zed, sanoid, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
 Enhances: ammonite-shell
 Section: utils
 Priority: optional
