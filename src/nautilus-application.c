@@ -107,6 +107,13 @@ struct _NautilusApplication
     gboolean desktop_mode;
     gboolean desktop_forward_bypass;
     NautilusWindow *desktop_window; /* weak */
+
+    /* Ammonite: watch com.webaugur.AmmoniteMenubar so Go/Places hide only while absorbed */
+    guint ammonite_menubar_watch_id;
+    GDBusProxy *ammonite_menubar_proxy;
+    GCancellable *ammonite_menubar_cancellable;
+    GMenu *exported_menubar;
+    gboolean shell_menus_absorbed;
 };
 
 G_DEFINE_FINAL_TYPE (NautilusApplication, nautilus_application, ADW_TYPE_APPLICATION)
@@ -588,6 +595,15 @@ nautilus_application_finalize (GObject *object)
     nautilus_trash_monitor_clear ();
 
     g_clear_handle_id (&self->dbus_location_update_timeout_id, g_source_remove);
+
+    if (self->ammonite_menubar_cancellable != NULL)
+    {
+        g_cancellable_cancel (self->ammonite_menubar_cancellable);
+        g_clear_object (&self->ammonite_menubar_cancellable);
+    }
+    g_clear_handle_id (&self->ammonite_menubar_watch_id, g_bus_unwatch_name);
+    g_clear_object (&self->ammonite_menubar_proxy);
+    g_clear_object (&self->exported_menubar);
 
     G_OBJECT_CLASS (nautilus_application_parent_class)->finalize (object);
 }
@@ -1177,6 +1193,115 @@ nautilus_application_identify_to_portal (GApplication *app)
                             NULL, NULL, NULL);
 }
 
+
+static void
+apply_shell_menus_absorbed (NautilusApplication *self,
+                            gboolean             absorbed)
+{
+    if (self->shell_menus_absorbed == absorbed)
+    {
+        return;
+    }
+    self->shell_menus_absorbed = absorbed;
+    if (self->exported_menubar != NULL)
+    {
+        nautilus_menubar_populate (self->exported_menubar, absorbed);
+    }
+    g_debug ("Ammonite: exported menubar Go/Places %s (n_items=%d)",
+             absorbed ? "hidden (absorbed by top-menubar)" : "shown",
+             self->exported_menubar ? g_menu_model_get_n_items (G_MENU_MODEL (self->exported_menubar)) : -1);
+}
+
+static void
+sync_absorption_from_proxy (NautilusApplication *self)
+{
+    gboolean absorbed = FALSE;
+    if (self->ammonite_menubar_proxy != NULL)
+    {
+        g_autoptr (GVariant) val = g_dbus_proxy_get_cached_property (self->ammonite_menubar_proxy,
+                                                                     "AbsorbingShellMenus");
+        if (val != NULL && g_variant_is_of_type (val, G_VARIANT_TYPE_BOOLEAN))
+        {
+            absorbed = g_variant_get_boolean (val);
+        }
+    }
+    apply_shell_menus_absorbed (self, absorbed);
+}
+
+static void
+on_ammonite_menubar_props_changed (GDBusProxy  *proxy,
+                                   GVariant    *changed_properties,
+                                   GStrv        invalidated_properties,
+                                   gpointer     user_data)
+{
+    NautilusApplication *self = NAUTILUS_APPLICATION (user_data);
+    sync_absorption_from_proxy (self);
+}
+
+static void
+on_ammonite_menubar_proxy_ready (GObject      *source,
+                                 GAsyncResult *res,
+                                 gpointer      user_data)
+{
+    g_autoptr (GError) error = NULL;
+    GDBusProxy *proxy = g_dbus_proxy_new_finish (res, &error);
+    if (proxy == NULL)
+    {
+        if (!g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
+        {
+            g_debug ("Ammonite: menubar proxy failed: %s", error->message);
+        }
+        return;
+    }
+
+    NautilusApplication *self = NAUTILUS_APPLICATION (user_data);
+    g_clear_object (&self->ammonite_menubar_proxy);
+    self->ammonite_menubar_proxy = proxy;
+    g_signal_connect_object (proxy, "g-properties-changed",
+                             G_CALLBACK (on_ammonite_menubar_props_changed),
+                             self, 0);
+    sync_absorption_from_proxy (self);
+}
+
+static void
+on_ammonite_menubar_appeared (GDBusConnection *connection,
+                              const gchar     *name,
+                              const gchar     *name_owner,
+                              gpointer         user_data)
+{
+    NautilusApplication *self = NAUTILUS_APPLICATION (user_data);
+    if (self->ammonite_menubar_cancellable != NULL)
+    {
+        g_cancellable_cancel (self->ammonite_menubar_cancellable);
+        g_clear_object (&self->ammonite_menubar_cancellable);
+    }
+    self->ammonite_menubar_cancellable = g_cancellable_new ();
+    g_dbus_proxy_new (connection,
+                      G_DBUS_PROXY_FLAGS_DO_NOT_AUTO_START,
+                      NULL,
+                      "com.webaugur.AmmoniteMenubar",
+                      "/com/webaugur/AmmoniteMenubar",
+                      "com.webaugur.AmmoniteMenubar",
+                      self->ammonite_menubar_cancellable,
+                      on_ammonite_menubar_proxy_ready,
+                      self);
+}
+
+static void
+on_ammonite_menubar_vanished (GDBusConnection *connection,
+                              const gchar     *name,
+                              gpointer         user_data)
+{
+    NautilusApplication *self = NAUTILUS_APPLICATION (user_data);
+    if (self->ammonite_menubar_cancellable != NULL)
+    {
+        g_cancellable_cancel (self->ammonite_menubar_cancellable);
+        g_clear_object (&self->ammonite_menubar_cancellable);
+    }
+    g_clear_object (&self->ammonite_menubar_proxy);
+    apply_shell_menus_absorbed (self, FALSE);
+}
+
 static void
 nautilus_application_startup (GApplication *app)
 {
@@ -1219,11 +1344,19 @@ nautilus_application_startup (GApplication *app)
     nautilus_global_preferences_init ();
 
     /* Ammonite: export the classic menubar over org.gtk.Menus so a top panel
-     * menubar (top-menubar@webaugur.com) can show it. */
+     * menubar (top-menubar@webaugur.com) can show it, hiding Go/Places only
+     * while top-menubar has absorbed them. */
     {
-        g_autoptr (GMenuModel) menubar = nautilus_menubar_model_new ();
-
-        gtk_application_set_menubar (GTK_APPLICATION (self), menubar);
+        self->exported_menubar = g_menu_new ();
+        nautilus_menubar_populate (self->exported_menubar, FALSE);
+        gtk_application_set_menubar (GTK_APPLICATION (self), G_MENU_MODEL (self->exported_menubar));
+        self->ammonite_menubar_watch_id = g_bus_watch_name (G_BUS_TYPE_SESSION,
+                                                            "com.webaugur.AmmoniteMenubar",
+                                                            G_BUS_NAME_WATCHER_FLAGS_NONE,
+                                                            on_ammonite_menubar_appeared,
+                                                            on_ammonite_menubar_vanished,
+                                                            self,
+                                                            NULL);
     }
 
     /* initialize data preference watchers */

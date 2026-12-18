@@ -224,23 +224,40 @@ build_help_menu (void)
     return menu;
 }
 
-GMenuModel *
-nautilus_menubar_model_new (void)
+void
+nautilus_menubar_populate (GMenu    *bar,
+                           gboolean  absorbed)
 {
-    GMenu *bar = g_menu_new ();
     g_autoptr (GMenu) file = build_file_menu ();
     g_autoptr (GMenu) edit = build_edit_menu ();
     g_autoptr (GMenu) view = build_view_menu ();
-    g_autoptr (GMenu) go = build_go_menu ();
-    g_autoptr (GMenu) places = build_places_menu ();
     g_autoptr (GMenu) help = build_help_menu ();
 
+    g_menu_remove_all (bar);
     g_menu_append_submenu (bar, _("_File"), G_MENU_MODEL (file));
     g_menu_append_submenu (bar, _("_Edit"), G_MENU_MODEL (edit));
     g_menu_append_submenu (bar, _("_View"), G_MENU_MODEL (view));
-    g_menu_append_submenu (bar, _("_Go"), G_MENU_MODEL (go));
-    g_menu_append_submenu (bar, _("_Places"), G_MENU_MODEL (places));
-    g_menu_append_submenu (bar, _("_Help"), G_MENU_MODEL (help));
+    if (!absorbed)
+    {
+        g_autoptr (GMenu) go = build_go_menu ();
+        g_autoptr (GMenu) places = build_places_menu ();
 
+        g_menu_append_submenu (bar, _("_Go"), G_MENU_MODEL (go));
+        g_menu_append_submenu (bar, _("_Places"), G_MENU_MODEL (places));
+    }
+    g_menu_append_submenu (bar, _("_Help"), G_MENU_MODEL (help));
+}
+
+GMenuModel *
+nautilus_menubar_model_new_for_top_menubar (gboolean absorbed)
+{
+    GMenu *bar = g_menu_new ();
+    nautilus_menubar_populate (bar, absorbed);
     return G_MENU_MODEL (bar);
+}
+
+GMenuModel *
+nautilus_menubar_model_new (void)
+{
+    return nautilus_menubar_model_new_for_top_menubar (FALSE);
 }
