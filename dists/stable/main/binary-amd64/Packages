@@ -26,6 +26,31 @@ Description: Theme editor for GNOME 50 / GTK4 / Libadwaita
  Shell extension and the ammonite-soundd user service, which places window
  sounds and a mouse air whoosh on a FL/FR/FC screen triangle.
 
+Package: ammonite-coredump
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 44
+Depends: systemd-coredump
+Filename: pool/main/a/ammonite-coredump/ammonite-coredump_0.1.0-1_all.deb
+Size: 13488
+MD5sum: f642d5e6358637139254754ff1b0b926
+SHA1: 44e8ee524acb387e95c6a7c350341ac2baf6c951
+SHA256: dbdb68fea6e7c2eff130493a3bc3af25089177964f54124fb0ac788f634dcd58
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Silent, dialog-free local coredump collection for Ammonite
+ Installs systemd-coredump and configures it so that crashed programs leave
+ a compressed core dump in /var/lib/systemd/coredump/, which can be listed
+ and analyzed later with "coredumpctl list", "coredumpctl info" and
+ "coredumpctl gdb". Nothing is uploaded and no crash dialog or question is
+ shown; apport is not installed or required.
+ .
+ Storage is bounded: dumps up to 2G each, at most 2G of dumps in total, and
+ at least 5G of free disk space is kept. Log out and back in once after
+ installing so running sessions pick up the raised core size limit.
+
 Package: ammonite-desktop
 Version: 0.4.7-1
 Architecture: all
