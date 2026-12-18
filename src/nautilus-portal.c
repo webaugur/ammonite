@@ -11,6 +11,7 @@
 #include "nautilus-portal.h"
 
 #include <config.h>
+#include <errno.h>
 #include <glib/gi18n.h>
 #include <xdp-gnome/externalwindow.h>
 #include <xdp-gnome/request.h>
@@ -130,6 +131,99 @@ complete_file_chooser (FileChooserData *data,
     g_application_release (g_application_get_default ());
 }
 
+/* --- Ammonite #33: remember the last Open/Save dialog location -----------
+ * $PWD / environment cannot carry this between apps: each app and the file
+ * manager are separate processes, and apps launched from GNOME Shell inherit
+ * the shell's cwd, not the folder last used in a dialog. Instead the directory
+ * of the last accepted choice is written to
+ * $XDG_STATE_HOME/ammonite/last-dialog-dir and read back when the next dialog
+ * opens without an explicit folder from the caller. */
+
+static char *
+last_dialog_dir_state_path (void)
+{
+    return g_build_filename (g_get_user_state_dir (), "ammonite", "last-dialog-dir", NULL);
+}
+
+static void
+remember_last_dialog_dir (GList *locations)
+{
+    if (locations == NULL || locations->data == NULL)
+    {
+        return;
+    }
+
+    GFile *location = G_FILE (locations->data);
+    g_autoptr (GFile) dir = NULL;
+    g_autofree char *path = NULL;
+
+    if (g_file_query_file_type (location, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL) == G_FILE_TYPE_DIRECTORY)
+    {
+        dir = g_object_ref (location);
+    }
+    else
+    {
+        /* A file (possibly a Save target that does not exist yet). */
+        dir = g_file_get_parent (location);
+    }
+
+    if (dir == NULL || !g_file_is_native (dir))
+    {
+        return;
+    }
+
+    path = g_file_get_path (dir);
+    if (path == NULL || !g_file_test (path, G_FILE_TEST_IS_DIR))
+    {
+        return;
+    }
+
+    g_autofree char *state_path = last_dialog_dir_state_path ();
+    g_autofree char *state_dir = g_path_get_dirname (state_path);
+    g_autoptr (GError) error = NULL;
+
+    if (g_mkdir_with_parents (state_dir, 0700) != 0)
+    {
+        g_warning ("#33: cannot create %s: %s", state_dir, g_strerror (errno));
+        return;
+    }
+
+    /* g_file_set_contents writes to a temporary file and renames it (atomic). */
+    if (!g_file_set_contents (state_path, path, -1, &error))
+    {
+        g_warning ("#33: cannot save last dialog dir: %s", error->message);
+    }
+}
+
+static GFile *
+load_last_dialog_dir (void)
+{
+    g_autofree char *state_path = last_dialog_dir_state_path ();
+    g_autofree char *contents = NULL;
+
+    if (!g_file_get_contents (state_path, &contents, NULL, NULL))
+    {
+        return NULL;
+    }
+
+    g_strstrip (contents);
+    if (contents[0] != '/' || !g_file_test (contents, G_FILE_TEST_IS_DIR))
+    {
+        /* Missing or unmounted: fall back to the usual default. */
+        return NULL;
+    }
+
+    return g_file_new_for_path (contents);
+}
+
+static gboolean
+location_is_home (GFile *location)
+{
+    g_autoptr (GFile) home = g_file_new_for_path (g_get_home_dir ());
+
+    return location != NULL && g_file_equal (location, home);
+}
+
 static void
 build_uris_variant (GVariantBuilder *uris,
                     GList           *locations)
@@ -241,6 +335,22 @@ on_file_chooser_accepted (gpointer       user_data,
     const char *method_name = g_dbus_method_invocation_get_method_name (data->invocation);
     gboolean writable = FALSE;
     GVariant *choices = get_choices (data, &writable);
+
+    /* #33: remember where the user accepted, for the next dialog. For SaveFiles
+     * the accepted locations are the files to be created in the chosen folder,
+     * so store that folder. */
+    if (strcmp (method_name, "SaveFiles") == 0)
+    {
+        if (locations != NULL && locations->data != NULL)
+        {
+            g_autoptr (GFile) directory = g_file_get_parent (G_FILE (locations->data));
+            remember_last_dialog_dir (&(GList){ .data = directory });
+        }
+    }
+    else
+    {
+        remember_last_dialog_dir (locations);
+    }
 
     if (strcmp (method_name, "SaveFiles") == 0 && data->filenames_to_save != NULL)
     {
@@ -516,6 +626,19 @@ handle_file_chooser_methods (XdpImplFileChooser    *object,
             path[0] != '\0')
         {
             starting_location = g_file_new_for_path (path);
+        }
+    }
+
+    /* #33: unless the caller asked for a specific folder (SaveFile current_file,
+     * or a current_folder other than $HOME), reopen in the last used folder. */
+    if (starting_location == NULL || location_is_home (starting_location))
+    {
+        g_autoptr (GFile) last_dir = load_last_dialog_dir ();
+
+        if (last_dir != NULL)
+        {
+            g_set_object (&starting_location, last_dir);
+            g_debug ("#33: starting dialog in last used folder %s", g_file_peek_path (last_dir));
         }
     }
 

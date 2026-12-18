@@ -58,6 +58,11 @@ struct _NautilusFileChooser
 
     NautilusFilenameValidator *validator;
     AdwBreakpoint *breakpoint;
+
+    /* Ammonite #28: selected files in the order the user picked them
+     * (NautilusFile *, owned refs). The view's selection is a bitset and is
+     * always returned in view/sort order. */
+    GList *selection_order;
 };
 
 G_DEFINE_FINAL_TYPE (NautilusFileChooser, nautilus_file_chooser, ADW_TYPE_WINDOW)
@@ -194,6 +199,116 @@ nautilus_file_chooser_can_accept (NautilusFileChooser *self,
     }
 }
 
+/* --- Ammonite #28: preserve the user's selection order ------------------- */
+
+static gboolean
+file_list_contains_same (GList        *list,
+                         NautilusFile *file)
+{
+    for (GList *l = list; l != NULL; l = l->next)
+    {
+        if (l->data == file || nautilus_file_compare_location (l->data, file) == 0)
+        {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+static void
+clear_selection_order (NautilusFileChooser *self)
+{
+    g_list_free_full (self->selection_order, g_object_unref);
+    self->selection_order = NULL;
+}
+
+/* Called on every slot selection change: drop files that are no longer
+ * selected, append newly selected files (in view order when several arrive
+ * at once, e.g. Shift+click range or Select All). */
+static void
+update_selection_order (NautilusFileChooser *self)
+{
+    GList *selection = NULL; /* borrowed from the slot: do not free */
+    GList *kept = NULL;
+
+    if (self->slot == NULL)
+    {
+        return;
+    }
+
+    selection = nautilus_window_slot_get_selection (self->slot);
+
+    if (selection == NULL || nautilus_window_slot_is_selection_auto (self->slot))
+    {
+        clear_selection_order (self);
+        return;
+    }
+
+    for (GList *l = self->selection_order; l != NULL; l = l->next)
+    {
+        if (file_list_contains_same (selection, l->data))
+        {
+            kept = g_list_append (kept, l->data);
+        }
+        else
+        {
+            g_object_unref (l->data);
+        }
+    }
+    g_list_free (self->selection_order);
+    self->selection_order = kept;
+
+    for (GList *l = selection; l != NULL; l = l->next)
+    {
+        if (!file_list_contains_same (self->selection_order, l->data))
+        {
+            self->selection_order = g_list_append (self->selection_order, g_object_ref (l->data));
+        }
+    }
+}
+
+static void
+on_slot_selection_order_notify (NautilusFileChooser *self)
+{
+    update_selection_order (self);
+}
+
+/* Return a new list of files: those in selection_order that are still in
+ * @files, in selection order, followed by any others in their original order. */
+static GList *
+sort_files_by_selection_order (NautilusFileChooser *self,
+                               GList               *files)
+{
+    GList *result = NULL;
+
+    if (self->selection_order == NULL || files == NULL || files->next == NULL)
+    {
+        return g_list_copy (files);
+    }
+
+    for (GList *l = self->selection_order; l != NULL; l = l->next)
+    {
+        for (GList *f = files; f != NULL; f = f->next)
+        {
+            NautilusFile *file = f->data;
+            if ((file == l->data || nautilus_file_compare_location (file, l->data) == 0) &&
+                !g_list_find (result, file))
+            {
+                result = g_list_append (result, file);
+                break;
+            }
+        }
+    }
+    for (GList *f = files; f != NULL; f = f->next)
+    {
+        if (!g_list_find (result, f->data))
+        {
+            result = g_list_append (result, f->data);
+        }
+    }
+    return result;
+}
+
 static void
 emit_accepted (NautilusFileChooser *self,
                GList               *file_locations)
@@ -295,7 +410,8 @@ action_accept (GSimpleAction *action,
 
         if (mode_can_accept_files (self->mode, selection))
         {
-            g_autolist (GFile) file_locations = g_list_copy_deep (selection,
+            g_autolist (NautilusFile) ordered = sort_files_by_selection_order (self, selection);
+            g_autolist (GFile) file_locations = g_list_copy_deep (ordered,
                                                                   (GCopyFunc) get_file_chooser_activation_location,
                                                                   NULL);
 
@@ -415,7 +531,8 @@ on_slot_activate_files (NautilusFileChooser *self,
     else
     {
         /* The slot selection is updated in an idle, so it may be outdated. */
-        g_autolist (GFile) file_locations = g_list_copy_deep (files,
+        g_autolist (NautilusFile) ordered = sort_files_by_selection_order (self, files);
+        g_autolist (GFile) file_locations = g_list_copy_deep (ordered,
                                                               (GCopyFunc) get_file_chooser_activation_location,
                                                               NULL);
 
@@ -670,6 +787,8 @@ nautilus_file_chooser_dispose (GObject *object)
         g_clear_object (&self->slot);
     }
 
+    clear_selection_order (self);
+
     G_OBJECT_CLASS (nautilus_file_chooser_parent_class)->dispose (object);
 }
 
@@ -762,6 +881,9 @@ nautilus_file_chooser_constructed (GObject *object)
     nautilus_window_slot_set_active (self->slot, TRUE);
     g_signal_connect_swapped (self->slot, "notify::allow-stop",
                               G_CALLBACK (update_cursor), self);
+    g_signal_connect_object (self->slot, "notify::selection",
+                             G_CALLBACK (on_slot_selection_order_notify), self,
+                             G_CONNECT_SWAPPED);
     g_signal_connect_swapped (self->slot, "activate-files",
                               G_CALLBACK (on_slot_activate_files), self);
 
