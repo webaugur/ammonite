@@ -206,7 +206,7 @@
     <key type="b" name="desktop-beam-in">
       <default>true</default>
       <summary>Beam the desktop icons in like a transporter</summary>
-      <description>If true, the desktop (ammonite-shell --desktop) materializes its icons with a Star Trek: The Next Generation style transporter beam when it first shows them. Replay it any time with “ammonite-shell --replay-beam”.</description>
+      <description>If true, the desktop (ammonite-shell --desktop) materializes its icons with a Star Trek: The Next Generation style transporter beam when it first shows them. The automatic beam is skipped when GNOME animations are turned off. Replay it any time with “ammonite-shell --replay-beam”.</description>
     </key>
     <key type="b" name="desktop-beam-in-sound">
       <default>true</default>

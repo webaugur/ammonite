@@ -3128,8 +3128,8 @@ show_row_popover (NautilusSidebarRow *row,
     }
     else
     {
-        gtk_popover_set_pointing_to (GTK_POPOVER (sidebar->popover),
-                                     &(GdkRectangle){p_in_sidebar.x, p_in_sidebar.y, 0, 0});
+        nautilus_popover_menu_set_pointer_anchor (GTK_POPOVER (sidebar->popover),
+                                                  p_in_sidebar.x, p_in_sidebar.y);
     }
 
     gtk_popover_popup (GTK_POPOVER (sidebar->popover));

@@ -180,6 +180,8 @@ libnautilus_sources = [
   'nautilus-portal.h',
   'nautilus-preferences-dialog.c',
   'nautilus-preferences-dialog.h',
+  'nautilus-mutter-settings-page.c',
+  'nautilus-mutter-settings-page.h',
   'nautilus-previewer.c',
   'nautilus-previewer.h',
   'nautilus-program-choosing.c',
@@ -296,6 +298,7 @@ nautilus_deps = [
   nautilus_extension,
   selinux,
   tinysparql,
+  sqlite3_dep,
   xdp_gnome,
 ]
 

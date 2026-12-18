@@ -34,8 +34,11 @@ blueprints = custom_target('blueprints',
     'ui/nautilus-window.blp',
     'ui/shortcuts-dialog.blp',
   ),
-  output: '.',
-  command: [blueprint_cmd, 'batch-compile', '--minify', '@OUTPUT@', '@CURRENT_SOURCE_DIR@', '@INPUT@'],
+  # A stamp file, not '.', so ninja rebuilds whenever any .blp is newer than
+  # the last successful compile (see compile-blueprints.sh).
+  output: 'blueprints.stamp',
+  command: [find_program('sh'), files('compile-blueprints.sh'), blueprint_cmd,
+            '@OUTDIR@', '@CURRENT_SOURCE_DIR@', '@OUTPUT@', '@INPUT@'],
 )
 
 gresource_file = configure_file(

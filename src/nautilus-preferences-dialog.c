@@ -24,6 +24,7 @@
 #include <config.h>
 
 #include "nautilus-preferences-dialog.h"
+#include "nautilus-mutter-settings-page.h"
 #include "nautilus-ui-utilities.h"
 
 #include <adwaita.h>
@@ -238,5 +239,7 @@ nautilus_preferences_dialog_show (GtkWidget *parent)
                                     "preferences",
                                     G_ACTION_GROUP (action_group));
 
-    nautilus_dialog_present (ADW_DIALOG (preferences_dialog), parent);
+    nautilus_mutter_settings_page_add (preferences_dialog);
+
+    nautilus_dialog_present_detachable (ADW_DIALOG (preferences_dialog), parent);
 }

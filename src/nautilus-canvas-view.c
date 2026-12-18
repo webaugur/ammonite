@@ -91,6 +91,8 @@ struct _NautilusCanvasView
     gboolean beam_active;
     gboolean beam_played;        /* the automatic beam ran (once per canvas) */
     gboolean beam_sound_pending;
+    double beam_gap;             /* seconds between icons in this beam */
+    double beam_total;           /* seconds until the last icon has landed */
 };
 
 G_DEFINE_FINAL_TYPE (NautilusCanvasView, nautilus_canvas_view, GTK_TYPE_FIXED)
@@ -286,30 +288,45 @@ auto_place (NautilusCanvasView *self)
     }
 }
 
-/* ---- Ammonite: Star Trek TNG transporter beam-in ----
+/* ---- Ammonite: transporter beam-in for the desktop icons ----
  *
- * When the desktop (ammonite-shell --desktop) first shows its icons, each icon
- * materializes inside a glowing transporter column full of shimmering
- * sparkles, with the transporter sound. Everything is drawn in snapshot()
- * from the frame clock: icons are drawn with gtk_snapshot_push_opacity (their
- * own widget opacity is never touched), and the tick callback removes itself
- * when the effect ends, so there is no cost afterwards.
+ * A port of the beam-in in the ammonite-wizard-dystopian-wait-v2.mp4 boot
+ * preview (ammonite-splash scripts/render-boot-preview.py, teleport()).
+ * When the desktop (ammonite-shell --desktop) first shows its icons they beam
+ * in one after another, left column first, top to bottom, every 0.18 s
+ * (the whole stagger is capped at 2.4 s for crowded desktops). Per icon, over
+ * 1.10 s with p = t / 1.10 and e = smoothstep (p):
+ *   - a scan band sweeps from the top of the icon to the bottom (e); the icon
+ *     is revealed from the top down behind it with a 7 px soft edge;
+ *   - rows within 14 px of the band are jittered sideways by
+ *     3.5 * sin (0.55 y + 40 p) * (1 - p) px (the transporter shimmer);
+ *   - the band glows (gaussian, 4 px thick, cyan turning gold, fading as it
+ *     goes) and a translucent cyan column (gaussian, sigma 26 px, 16 % fading
+ *     out) lies over everything the band has passed;
+ *   - 40 deterministic cyan/gold sparkles per icon rise and twinkle;
+ *   - a short white flash (18 %) peaks at p = 0.9;
+ *   - the caption fades in over p = 0.72 .. 1.
+ * Pixel sizes in the preview are for a 64 px icon and scale with the icon size.
  *
- * Timeline per icon (seconds, after a 0-150 ms random stagger):
- *   0.00-0.25  column ignites       0.12-1.50  sparkles shimmer
- *   0.20-1.20  icon fades 0 -> 100% (with a faint transporter flicker)
- *   1.10-1.55  column and sparkles dissolve; total 1.70 s
+ * Everything is drawn in snapshot () from the frame clock: icons are recorded
+ * once per frame into a render node and replayed through clips, masks and
+ * opacity (their own widget opacity is never touched), and the tick callback
+ * removes itself when the effect ends, so there is no cost afterwards. The
+ * sound (the same shimmer as the preview, see data/sounds) is played once with
+ * the first frame.
  *
  * Settings: com.webaugur.ammonite.preferences desktop-beam-in and
- * desktop-beam-in-sound. Replay: ammonite-shell --replay-beam, or SIGUSR1 to
- * the desktop process. AMMONITE_BEAM_PREVIEW=1 enables the beam in normal
- * windows (for previews); AMMONITE_BEAM_SOUND overrides the sound file.
+ * desktop-beam-in-sound; the automatic beam is also skipped when animations
+ * are off (GNOME "enable-animations", i.e. reduced motion). Replay:
+ * ammonite-shell --replay-beam, or SIGUSR1 to the desktop process.
+ * AMMONITE_BEAM_PREVIEW=1 enables the beam in normal windows (for previews);
+ * AMMONITE_BEAM_SOUND overrides the sound file.
  */
 
-#define BEAM_STAGGER 0.15
-#define BEAM_ICON_TIME 1.55
-#define BEAM_TOTAL (BEAM_STAGGER + BEAM_ICON_TIME)
-#define BEAM_PARTICLES 46
+#define BEAM_GAP 0.18         /* seconds between icons */
+#define BEAM_MAX_STAGGER 2.4  /* the stagger of the last icon never exceeds this */
+#define BEAM_ICON_TIME 1.10
+#define BEAM_SPARKLES 40
 #define BEAM_SOUND_NAME "ammonite-transporter-beam.oga"
 
 static GList *beam_canvases = NULL; /* every live canvas, not owned */
@@ -318,6 +335,13 @@ static GQuark
 beam_seed_quark (void)
 {
     return g_quark_from_static_string ("ammonite-beam-seed");
+}
+
+/* rank + 1 of the icon in this beam, absent (0) for icons added mid-beam */
+static GQuark
+beam_rank_quark (void)
+{
+    return g_quark_from_static_string ("ammonite-beam-rank");
 }
 
 static double
@@ -462,7 +486,7 @@ beam_tick (GtkWidget     *widget,
     }
 
     gtk_widget_queue_draw (widget);
-    if ((now - self->beam_start_time) / (double) G_USEC_PER_SEC >= BEAM_TOTAL)
+    if ((now - self->beam_start_time) / (double) G_USEC_PER_SEC >= self->beam_total)
     {
         self->beam_tick_id = 0;
         self->beam_active = FALSE;
@@ -471,12 +495,63 @@ beam_tick (GtkWidget     *widget,
     return G_SOURCE_CONTINUE;
 }
 
+/* Left column first, top to bottom, then the next column: the order the
+ * preview beams the icons in. */
+static int
+beam_compare_children (gconstpointer a,
+                       gconstpointer b,
+                       gpointer      user_data)
+{
+    const CanvasChild *ca = *(CanvasChild * const *) a;
+    const CanvasChild *cb = *(CanvasChild * const *) b;
+    int slot_w = GPOINTER_TO_INT (user_data);
+    int col_a = ca->x / slot_w, col_b = cb->x / slot_w;
+
+    if (col_a != col_b)
+    {
+        return col_a < col_b ? -1 : 1;
+    }
+    if (ca->y != cb->y)
+    {
+        return ca->y < cb->y ? -1 : 1;
+    }
+    return ca->x < cb->x ? -1 : (ca->x > cb->x ? 1 : 0);
+}
+
+static void
+beam_assign_ranks (NautilusCanvasView *self)
+{
+    g_autoptr (GPtrArray) sorted = NULL;
+    int cell_w = 0, slot_w = 0, slot_h = 0;
+    guint n;
+
+    for (guint i = 0; i < self->ordered->len; i++)
+    {
+        CanvasChild *child = g_ptr_array_index (self->ordered, i);
+
+        g_object_set_qdata (G_OBJECT (child->cell), beam_rank_quark (), NULL);
+    }
+    get_cell_size (self, &cell_w, &slot_w, &slot_h);
+    sorted = g_ptr_array_copy (self->ordered, NULL, NULL);
+    g_ptr_array_sort_with_data (sorted, beam_compare_children, GINT_TO_POINTER (MAX (slot_w, 1)));
+    n = sorted->len;
+    for (guint i = 0; i < n; i++)
+    {
+        CanvasChild *child = g_ptr_array_index (sorted, i);
+
+        g_object_set_qdata (G_OBJECT (child->cell), beam_rank_quark (), GUINT_TO_POINTER (i + 1));
+    }
+    self->beam_gap = MIN (BEAM_GAP, BEAM_MAX_STAGGER / MAX (n > 0 ? n - 1 : 1, 1));
+    self->beam_total = (n > 0 ? n - 1 : 0) * self->beam_gap + BEAM_ICON_TIME + 0.05;
+}
+
 void
 nautilus_canvas_view_beam_in (NautilusCanvasView *self)
 {
     g_return_if_fail (NAUTILUS_IS_CANVAS_VIEW (self));
 
     beam_stop (self);
+    beam_assign_ranks (self);
     self->beam_played = TRUE;
     self->beam_active = TRUE;
     self->beam_start_time = 0;
@@ -499,6 +574,20 @@ nautilus_canvas_view_replay_beam_all (void)
     }
 }
 
+/* GNOME "enable-animations" (reduced motion) reaches GTK as this property. */
+static gboolean
+beam_animations_enabled (void)
+{
+    GtkSettings *settings = gtk_settings_get_default ();
+    gboolean enabled = TRUE;
+
+    if (settings != NULL)
+    {
+        g_object_get (settings, "gtk-enable-animations", &enabled, NULL);
+    }
+    return enabled;
+}
+
 /* The automatic beam: once per canvas, as soon as it is shown with icons. */
 static void
 beam_maybe_start (NautilusCanvasView *self)
@@ -509,7 +598,7 @@ beam_maybe_start (NautilusCanvasView *self)
         return;
     }
     self->beam_played = TRUE;
-    if (beam_setting ("desktop-beam-in"))
+    if (beam_setting ("desktop-beam-in") && beam_animations_enabled ())
     {
         nautilus_canvas_view_beam_in (self);
     }
@@ -527,111 +616,192 @@ beam_elapsed (NautilusCanvasView *self)
     return (gdk_frame_clock_get_frame_time (clock) - self->beam_start_time) / (double) G_USEC_PER_SEC;
 }
 
-static void
-beam_snapshot_column (NautilusCanvasView *self,
-                      GtkSnapshot        *snapshot,
-                      GtkWidget          *cell,
-                      guint               seed,
-                      double              t)
+static double
+beam_gauss (double x,
+            double sigma)
 {
-    double column = beam_smooth (t / 0.25) * (1.0 - beam_smooth ((t - 1.10) / 0.45));
-    double sparkle = beam_smooth ((t - 0.12) / 0.20) * (1.0 - beam_smooth ((t - 1.00) / 0.50));
+    return exp (-(x * x) / (2.0 * sigma * sigma));
+}
+
+static void
+beam_append_sparkle (GtkSnapshot *snapshot,
+                     double       x,
+                     double       y,
+                     double       k,
+                     GdkRGBA      color,
+                     double       a)
+{
+    /* The preview's 9-pixel plus: centre 1.0, arms 0.45, outer arms 0.2. */
+    static const struct { double reach, weight; } arms[] = { { 0.5, 1.0 }, { 1.5, 0.45 }, { 2.5, 0.2 } };
+
+    for (guint i = 0; i < G_N_ELEMENTS (arms); i++)
+    {
+        double r = arms[i].reach * k;
+        GdkRGBA c = color;
+
+        c.alpha = MIN (1.0, a * arms[i].weight);
+        if (i == 0)
+        {
+            gtk_snapshot_append_color (snapshot, &c, &GRAPHENE_RECT_INIT (x - r, y - r, 2 * r, 2 * r));
+            continue;
+        }
+        gtk_snapshot_append_color (snapshot, &c, &GRAPHENE_RECT_INIT (x - r, y - 0.5 * k, 2 * r, k));
+        gtk_snapshot_append_color (snapshot, &c, &GRAPHENE_RECT_INIT (x - 0.5 * k, y - r, k, 2 * r));
+    }
+}
+
+/* One icon at progress 0 < p < 1; node is the icon cell recorded in canvas
+ * coordinates, b its bounds there. */
+static void
+beam_snapshot_icon (NautilusCanvasView    *self,
+                    GtkSnapshot           *snapshot,
+                    GskRenderNode         *node,
+                    const graphene_rect_t *b,
+                    guint                  rank,
+                    double                 p)
+{
     double size = MAX (24.0, get_icon_size (self));
-    graphene_rect_t bounds;
-    double cx, cy, w, h, top;
+    double k = size / 64.0;
+    double bx = b->origin.x, by = b->origin.y, bw = b->size.width, bh = b->size.height;
+    double cx = bx + bw / 2.0;
+    double e = beam_smooth (p);
+    double sy = by + e * (bh + 24.0 * k) - 12.0 * k;      /* the scan band */
+    double icon_bottom = MIN (by + bh, by + 6.0 + size + 4.0);
+    double lab_vis = CLAMP ((p - 0.72) / 0.28, 0.0, 1.0);
+    double inten = 0.95 * (1.0 - 0.5 * p);
+    double flash = MAX (0.0, 1.0 - fabs (p - 0.9) / 0.1) * 0.18;
+    GdkRGBA col_t = { 0.45 * (1.0 - p) + 1.0 * p, 1.0 * (1.0 - p) + 0.85 * p, 0.95 * (1.0 - p) + 0.4 * p, 1.0 };
+    graphene_rect_t cell = GRAPHENE_RECT_INIT (bx, by, bw, bh);
+    graphene_rect_t icon_area = GRAPHENE_RECT_INIT (bx - 4.0 * k, by, bw + 8.0 * k, icon_bottom - by);
 
-    if ((column <= 0.001 && sparkle <= 0.001) ||
-        !gtk_widget_compute_bounds (cell, GTK_WIDGET (self), &bounds))
+    /* 1. The icon, revealed from the top down: rows above the band are drawn
+     * as they are, rows within 14 px of it with the sideways jitter, all
+     * through a vertical soft edge (7 px) ending at the band. */
+    gtk_snapshot_push_mask (snapshot, GSK_MASK_MODE_ALPHA);
     {
-        return;
-    }
-
-    cx = bounds.origin.x + bounds.size.width / 2.0;
-    cy = bounds.origin.y + 6.0 + size / 2.0; /* the icon, above the caption */
-    w = size * 1.05;
-    h = size * 2.1;
-    top = cy - h / 2.0;
-
-    if (column > 0.001)
-    {
-        /* Soft elliptical blue-white glow, fading at top and bottom. */
-        GskColorStop glow[] = {
-            { 0.00, { 0.86, 0.96, 1.00, 0.50 * column } },
-            { 0.35, { 0.47, 0.80, 1.00, 0.30 * column } },
-            { 0.70, { 0.25, 0.50, 1.00, 0.10 * column } },
-            { 1.00, { 0.20, 0.40, 1.00, 0.00 } },
-        };
-        /* Bright narrow core with a faint amber rim, soft on every edge. */
-        GskColorStop core[] = {
-            { 0.00, { 0.97, 0.99, 1.00, 0.55 * column } },
-            { 0.45, { 0.90, 0.97, 1.00, 0.30 * column } },
-            { 0.80, { 1.00, 0.86, 0.52, 0.08 * column } },
-            { 1.00, { 1.00, 0.85, 0.50, 0.00 } },
+        GskColorStop edge[] = {
+            { 0.0, { 0, 0, 0, 1 } },
+            { 1.0, { 0, 0, 0, 0 } },
         };
 
-        gtk_snapshot_append_radial_gradient (snapshot,
-                                             &GRAPHENE_RECT_INIT (cx - w / 2.0, top, w, h),
-                                             &GRAPHENE_POINT_INIT (cx, cy),
-                                             w / 2.0, h / 2.0, 0.0, 1.0,
-                                             glow, G_N_ELEMENTS (glow));
-        gtk_snapshot_append_radial_gradient (snapshot,
-                                             &GRAPHENE_RECT_INIT (cx - size * 0.16, top + h * 0.04, size * 0.32, h * 0.92),
-                                             &GRAPHENE_POINT_INIT (cx, cy),
-                                             size * 0.16, h * 0.46, 0.0, 1.0,
-                                             core, G_N_ELEMENTS (core));
+        gtk_snapshot_append_linear_gradient (snapshot, &icon_area,
+                                             &GRAPHENE_POINT_INIT (bx, sy - 7.0 * k),
+                                             &GRAPHENE_POINT_INIT (bx, sy),
+                                             edge, G_N_ELEMENTS (edge));
+    }
+    gtk_snapshot_pop (snapshot);
+    {
+        double band_top = sy - 14.0 * k;
+
+        if (band_top > by)
+        {
+            gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (bx - 4.0 * k, by, bw + 8.0 * k, MIN (band_top, icon_bottom) - by));
+            gtk_snapshot_append_node (snapshot, node);
+            gtk_snapshot_pop (snapshot);
+        }
+        for (double y = MAX (by, band_top); y < MIN (sy, icon_bottom); y += 2.0 * k)
+        {
+            double h = MIN (2.0 * k, MIN (sy, icon_bottom) - y);
+            double shift = round (3.5 * k * sin ((y + h / 2.0 - by) / k * 0.55 + p * 40.0) * (1.0 - p));
+
+            gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (bx - 4.0 * k, y, bw + 8.0 * k, h));
+            gtk_snapshot_save (snapshot);
+            gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (shift, 0));
+            gtk_snapshot_append_node (snapshot, node);
+            gtk_snapshot_restore (snapshot);
+            gtk_snapshot_pop (snapshot);
+        }
+    }
+    gtk_snapshot_pop (snapshot); /* mask */
+
+    /* 2. The caption fades in late. */
+    if (lab_vis > 0.001 && icon_bottom < by + bh)
+    {
+        gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (bx - 2.0, icon_bottom, bw + 4.0, by + bh - icon_bottom));
+        gtk_snapshot_push_opacity (snapshot, lab_vis);
+        gtk_snapshot_append_node (snapshot, node);
+        gtk_snapshot_pop (snapshot);
+        gtk_snapshot_pop (snapshot);
     }
 
-    if (sparkle <= 0.001)
+    gtk_snapshot_push_clip (snapshot, &cell);
+
+    /* 3. The translucent column over everything the band has passed. */
+    if (sy > by)
     {
-        return;
+        GskColorStop column[11];
+
+        for (guint i = 0; i < G_N_ELEMENTS (column); i++)
+        {
+            double o = i / (double) (G_N_ELEMENTS (column) - 1);
+
+            column[i] = (GskColorStop) { o, { 0.45, 1.0, 0.95, 0.16 * (1.0 - e) * beam_gauss ((o - 0.5) * bw, 26.0 * k) } };
+        }
+        gtk_snapshot_append_linear_gradient (snapshot,
+                                             &GRAPHENE_RECT_INIT (bx, by, bw, MIN (sy, by + bh) - by),
+                                             &GRAPHENE_POINT_INIT (bx, 0), &GRAPHENE_POINT_INIT (bx + bw, 0),
+                                             column, G_N_ELEMENTS (column));
     }
 
-    /* Shimmering particles: tiny cyan/white/gold streaks drifting up and down
-     * the column and twinkling, deterministic per icon. */
-    for (guint j = 0; j < BEAM_PARTICLES; j++)
+    /* 4. The glowing band: a full-width gaussian line (35 %) under a
+     * gaussian spot at the middle (65 %), cyan turning gold. */
     {
-        double r1 = beam_rand (seed, j, 1);
-        double r2 = beam_rand (seed, j, 2);
-        double r3 = beam_rand (seed, j, 3);
-        double r4 = beam_rand (seed, j, 4);
-        double r5 = beam_rand (seed, j, 5);
-        double spread = (r1 - 0.5) * (r1 - 0.5) * 4.0 * (r1 < 0.5 ? -1.0 : 1.0);
-        double px = cx + spread * w * 0.42;
-        double speed = (0.25 + 0.85 * r2) * size * (r3 < 0.5 ? -1.0 : 1.0);
-        double y = fmod (r4 * h + speed * t + 100.0 * h, h);
-        double twinkle = pow (0.5 + 0.5 * sin (2.0 * G_PI * (3.0 + 9.0 * r5) * t + 6.283 * r1), 3.0);
-        double falloff = pow (MAX (0.0, 1.0 - fabs (y - h / 2.0) / (h / 2.0)), 0.6);
-        double a = sparkle * twinkle * falloff;
-        double pw = 1.0 + 1.4 * r2;
-        double ph = pw * (1.5 + 3.0 * r3);
+        GskColorStop line[13], spot[9];
+        double half = 12.0 * k;
+
+        for (guint i = 0; i < G_N_ELEMENTS (line); i++)
+        {
+            double d = -half + i * 2.0 * half / (G_N_ELEMENTS (line) - 1);
+
+            line[i] = (GskColorStop) { i / (double) (G_N_ELEMENTS (line) - 1),
+                                       { col_t.red, col_t.green, col_t.blue, MIN (1.0, 0.35 * inten * beam_gauss (d, 4.0 * k)) } };
+        }
+        gtk_snapshot_append_linear_gradient (snapshot, &GRAPHENE_RECT_INIT (bx, sy - half, bw, 2.0 * half),
+                                             &GRAPHENE_POINT_INIT (bx, sy - half), &GRAPHENE_POINT_INIT (bx, sy + half),
+                                             line, G_N_ELEMENTS (line));
+        /* Elliptical radius r = 1 is 3 sigma (108 x 12 px): exactly the
+         * product of the horizontal and vertical gaussians. */
+        for (guint i = 0; i < G_N_ELEMENTS (spot); i++)
+        {
+            double r = i / (double) (G_N_ELEMENTS (spot) - 1);
+
+            spot[i] = (GskColorStop) { r, { col_t.red, col_t.green, col_t.blue, MIN (1.0, 0.65 * inten * beam_gauss (3.0 * r, 1.0)) } };
+        }
+        gtk_snapshot_append_radial_gradient (snapshot,
+                                             &GRAPHENE_RECT_INIT (cx - 108.0 * k, sy - 12.0 * k, 216.0 * k, 24.0 * k),
+                                             &GRAPHENE_POINT_INIT (cx, sy), 108.0 * k, 12.0 * k, 0.0, 1.0,
+                                             spot, G_N_ELEMENTS (spot));
+    }
+
+    /* 5. Rising sparkles, deterministic per icon. */
+    for (guint j = 0; j < BEAM_SPARKLES; j++)
+    {
+        double px = bx + (8.0 + beam_rand (rank + 1, j, 1) * MAX (0.0, bw / k - 16.0)) * k;
+        double py0 = by + (10.0 + beam_rand (rank + 1, j, 2) * MAX (0.0, bh / k - 20.0)) * k;
+        double ph = beam_rand (rank + 1, j, 3) * 0.6;
+        double vy = (10.0 + 24.0 * beam_rand (rank + 1, j, 4)) * k;
+        double life = CLAMP ((p - ph) / 0.5, 0.0, 1.0);
         GdkRGBA color;
 
-        if (a < 0.02)
+        if (life <= 0.0 || life >= 1.0)
         {
             continue;
         }
-        if (r5 > 0.86)
-        {
-            color = (GdkRGBA) { 1.00, 0.84, 0.47, a }; /* TNG gold */
-        }
-        else if (r5 > 0.45)
-        {
-            color = (GdkRGBA) { 0.95, 0.98, 1.00, a };
-        }
-        else
-        {
-            color = (GdkRGBA) { 0.55, 0.88, 1.00, a };
-        }
-        gtk_snapshot_append_color (snapshot, &color,
-                                   &GRAPHENE_RECT_INIT (px - pw / 2.0, top + y - ph / 2.0, pw, ph));
-        if (twinkle > 0.8 && r4 > 0.7)
-        {
-            /* The brightest ones flash a tiny cross. */
-            color.alpha = a * 0.7;
-            gtk_snapshot_append_color (snapshot, &color,
-                                       &GRAPHENE_RECT_INIT (px - ph / 2.0, top + y - 0.5, ph, 1.0));
-        }
+        color = (j % 3) ? (GdkRGBA) { 0.45, 1.0, 0.95, 1.0 } : (GdkRGBA) { 1.0, 0.85, 0.4, 1.0 };
+        beam_append_sparkle (snapshot, round (px), round (py0 - vy * life), k, color, pow (sin (G_PI * life), 1.5));
     }
+
+    /* 6. A brief white flash on the icon itself. */
+    if (flash > 0.001)
+    {
+        gtk_snapshot_push_mask (snapshot, GSK_MASK_MODE_ALPHA);
+        gtk_snapshot_append_node (snapshot, node);
+        gtk_snapshot_pop (snapshot);
+        gtk_snapshot_append_color (snapshot, &(GdkRGBA) { 1, 1, 1, flash }, &cell);
+        gtk_snapshot_pop (snapshot);
+    }
+
+    gtk_snapshot_pop (snapshot); /* cell clip */
 }
 
 static void
@@ -646,34 +816,34 @@ beam_snapshot (NautilusCanvasView *self,
          child = gtk_widget_get_next_sibling (child))
     {
         guint seed = GPOINTER_TO_UINT (g_object_get_qdata (G_OBJECT (child), beam_seed_quark ()));
-        double t, alpha;
+        guint rank_plus_one = GPOINTER_TO_UINT (g_object_get_qdata (G_OBJECT (child), beam_rank_quark ()));
+        graphene_rect_t bounds;
+        GskRenderNode *node;
+        GtkSnapshot *record;
+        double p;
 
-        if (seed == 0)
+        if (seed == 0 || rank_plus_one == 0)
         {
             gtk_widget_snapshot_child (widget, child, snapshot);
             continue;
         }
 
-        t = elapsed - BEAM_STAGGER * (seed % 1000) / 999.0;
-        alpha = beam_smooth ((t - 0.20) / 1.00);
-        if (t < 1.25)
-        {
-            /* Faint transporter flicker while materializing. */
-            alpha *= 1.0 - 0.18 * sin (G_PI * beam_smooth ((t - 0.15) / 1.1)) *
-                     (0.5 + 0.5 * sin (2.0 * G_PI * 17.0 * t + seed % 7));
-        }
-
-        if (alpha >= 0.999)
+        p = (elapsed - self->beam_gap * (rank_plus_one - 1)) / BEAM_ICON_TIME;
+        if (p >= 1.0)
         {
             gtk_widget_snapshot_child (widget, child, snapshot);
         }
-        else if (alpha > 0.001)
+        else if (p > 0.0 && gtk_widget_compute_bounds (child, widget, &bounds))
         {
-            gtk_snapshot_push_opacity (snapshot, alpha);
-            gtk_widget_snapshot_child (widget, child, snapshot);
-            gtk_snapshot_pop (snapshot);
+            record = gtk_snapshot_new ();
+            gtk_widget_snapshot_child (widget, child, record);
+            node = gtk_snapshot_free_to_node (record);
+            if (node != NULL)
+            {
+                beam_snapshot_icon (self, snapshot, node, &bounds, rank_plus_one - 1, p);
+                gsk_render_node_unref (node);
+            }
         }
-        beam_snapshot_column (self, snapshot, child, seed, t);
     }
 }
 

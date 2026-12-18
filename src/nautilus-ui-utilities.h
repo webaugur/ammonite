@@ -81,6 +81,12 @@ GtkWidget * nautilus_dialog_parent_widget (GtkWidget *widget);
 GtkWindow * nautilus_dialog_parent_window (GtkWindow *window);
 void        nautilus_dialog_present       (AdwDialog *dialog,
                                            GtkWidget *parent);
+gboolean    nautilus_dialogs_detached     (void);
+void        nautilus_popover_menu_set_pointer_anchor (GtkPopover *popover,
+                                                      int         x,
+                                                      int         y);
+void        nautilus_dialog_present_detachable (AdwDialog *dialog,
+                                                GtkWidget *parent);
 
 typedef void (* TimedWaitCancelCallback) (gpointer callback_data);
 

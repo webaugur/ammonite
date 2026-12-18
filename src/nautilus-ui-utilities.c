@@ -1053,3 +1053,59 @@ nautilus_dialog_present (AdwDialog *dialog,
 {
     adw_dialog_present (dialog, nautilus_dialog_parent_widget (parent));
 }
+
+/* org.gnome.mutter attach-modal-dialogs only affects GtkWindow dialogs.
+ * AdwDialog sheets are painted inside their parent window, so Mutter never
+ * sees them. Ammonite honors the key itself for the big dialogs (Properties,
+ * Preferences): false (the Ammonite default, see
+ * data/90_ammonite-mutter.gschema.override) opens them as real top-level
+ * windows, true keeps the in-window sheet. If the schema or key is missing
+ * (no Mutter) the stock sheet behavior stays. */
+/* Ammonite: anchor a right-click popover menu at the pointer, GNOME 2 style.
+ * The menu's top corner sits on the pointer. When it does not fit below the
+ * pointer it slides up along the screen edge instead of flipping above the
+ * pointer and being squeezed into a scrolled list. GtkPopover only slides on
+ * the axis it is not placed along: GTK_POS_BOTTOM flips vertically, so a tall
+ * menu near the bottom of a short window was shoved above the pointer and cut
+ * to a scrolling strip. GTK_POS_RIGHT/LEFT slides vertically and flips
+ * horizontally, so the menu only moves sideways if the screen edge is hit.
+ * x and y are in the coordinates of the popover's parent. */
+void
+nautilus_popover_menu_set_pointer_anchor (GtkPopover *popover,
+                                          int         x,
+                                          int         y)
+{
+    GtkWidget *widget = GTK_WIDGET (popover);
+    gboolean rtl = gtk_widget_get_direction (widget) == GTK_TEXT_DIR_RTL;
+
+    gtk_popover_set_position (popover, rtl ? GTK_POS_LEFT : GTK_POS_RIGHT);
+    gtk_widget_set_valign (widget, GTK_ALIGN_START);
+    gtk_popover_set_pointing_to (popover, &(GdkRectangle){ x, y, 0, 0 });
+}
+
+gboolean
+nautilus_dialogs_detached (void)
+{
+    GSettingsSchemaSource *source = g_settings_schema_source_get_default ();
+    g_autoptr (GSettingsSchema) schema = NULL;
+
+    if (source != NULL)
+    {
+        schema = g_settings_schema_source_lookup (source, "org.gnome.mutter", TRUE);
+    }
+    if (schema == NULL || !g_settings_schema_has_key (schema, "attach-modal-dialogs"))
+    {
+        return FALSE;
+    }
+
+    g_autoptr (GSettings) settings = g_settings_new_full (schema, NULL, NULL);
+
+    return !g_settings_get_boolean (settings, "attach-modal-dialogs");
+}
+
+void
+nautilus_dialog_present_detachable (AdwDialog *dialog,
+                                    GtkWidget *parent)
+{
+    adw_dialog_present (dialog, nautilus_dialogs_detached () ? NULL : nautilus_dialog_parent_widget (parent));
+}

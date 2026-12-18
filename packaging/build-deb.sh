@@ -6,7 +6,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-shell
-UPSTREAM=0.4.4
+UPSTREAM=0.4.11
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 ARCH="$(dpkg --print-architecture)"
 MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH)"
@@ -23,6 +23,17 @@ else
     -Dtests=none -Dextensions=false -Ddocs=false -Dpattern-pack=true >/dev/null
 fi
 nice -n19 ionice -c3 ninja -C "$BUILD" -j8
+
+# Guard against stale Blueprint UI (0.4.6 shipped a 12-11 properties UI without
+# versions_group and crashed in Properties): every compiled .ui must exist and be
+# at least as new as its .blp source.
+for blp in "$REPO"/src/resources/ui/*.blp; do
+  ui="$BUILD/src/resources/ui/$(basename "${blp%.blp}").ui"
+  if [ ! -f "$ui" ] || [ "$blp" -nt "$ui" ]; then
+    echo "ERROR: stale or missing compiled Blueprint: $ui (source $blp)" >&2; exit 1
+  fi
+done
+echo "Blueprint check OK: all compiled .ui files are up to date"
 
 rm -rf "$STAGE" "$ROOT"
 DESTDIR="$STAGE" nice -n19 ionice -c3 ninja -C "$BUILD" install

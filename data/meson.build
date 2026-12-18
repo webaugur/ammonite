@@ -120,6 +120,12 @@ install_data(
   install_dir: join_paths(datadir, 'glib-2.0', 'schemas')
 )
 
+# Ammonite defaults for org.gnome.mutter (attach-modal-dialogs=false).
+install_data(
+  '90_ammonite-mutter.gschema.override',
+  install_dir: join_paths(datadir, 'glib-2.0', 'schemas')
+)
+
 desktop_file_validate = find_program('desktop-file-validate', required: false)
 if desktop_file_validate.found()
   test(

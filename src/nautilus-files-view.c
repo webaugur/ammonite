@@ -8475,8 +8475,8 @@ nautilus_files_view_pop_up_selection_context_menu (NautilusFilesView *self,
     }
     else
     {
-        gtk_popover_set_pointing_to (GTK_POPOVER (self->selection_menu),
-                                     &(GdkRectangle){ point->x, point->y, 0, 0 });
+        nautilus_popover_menu_set_pointer_anchor (GTK_POPOVER (self->selection_menu),
+                                                  point->x, point->y);
     }
     gtk_popover_popup (GTK_POPOVER (self->selection_menu));
 }
@@ -8525,7 +8525,15 @@ nautilus_files_view_pop_up_background_context_menu (NautilusFilesView *self,
         rect.y = point->y;
     }
 
-    gtk_popover_set_pointing_to (GTK_POPOVER (self->background_menu), &rect);
+    if (point != NULL)
+    {
+        nautilus_popover_menu_set_pointer_anchor (GTK_POPOVER (self->background_menu),
+                                                  rect.x, rect.y);
+    }
+    else
+    {
+        gtk_popover_set_pointing_to (GTK_POPOVER (self->background_menu), &rect);
+    }
 
     gtk_popover_popup (GTK_POPOVER (self->background_menu));
 }

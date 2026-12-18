@@ -1,0 +1,39 @@
+# Ammonite defaults: Noto fonts, and US English, Canadian French, German and
+# Cherokee as input sources so the GNOME Shell top-panel input switcher shows.
+#
+# Ubuntu's 10_ubuntu-settings.gschema.override sets font-name="Ubuntu Sans 11"
+# and monospace-font-name="Ubuntu Sans Mono 11" in the ":ubuntu" sections, and
+# on an Ubuntu GNOME session only the vendor section takes effect, so all
+# three sections are written. Override files apply in file-name order, so 90_
+# wins over 10_. A user's own dconf value still wins over these defaults.
+
+[org.gnome.desktop.interface]
+font-name='Noto Sans 11'
+document-font-name='Noto Serif 11'
+monospace-font-name='Noto Sans Mono 10'
+
+[org.gnome.desktop.interface:ubuntu]
+font-name='Noto Sans 11'
+document-font-name='Noto Serif 11'
+monospace-font-name='Noto Sans Mono 10'
+
+[org.gnome.desktop.interface:GNOME]
+font-name='Noto Sans 11'
+document-font-name='Noto Serif 11'
+monospace-font-name='Noto Sans Mono 10'
+
+# Cherokee has no m17n input method in m17n-db 1.8.10 / ibus-m17n 1.4.38
+# (checked with ibus-engine-m17n --xml: 200 engines, none for chr), so the
+# Cherokee source is the XKB layout "us" variant "chr" (us+chr), which IBus
+# also exposes as xkb:us:chr:chr.
+[org.gnome.desktop.input-sources]
+sources=[('xkb', 'us'), ('xkb', 'ca'), ('xkb', 'de'), ('xkb', 'us+chr')]
+show-all-sources=true
+
+[org.gnome.desktop.input-sources:ubuntu]
+sources=[('xkb', 'us'), ('xkb', 'ca'), ('xkb', 'de'), ('xkb', 'us+chr')]
+show-all-sources=true
+
+[org.gnome.desktop.input-sources:GNOME]
+sources=[('xkb', 'us'), ('xkb', 'ca'), ('xkb', 'de'), ('xkb', 'us+chr')]
+show-all-sources=true

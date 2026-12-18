@@ -37,6 +37,12 @@ struct _NautilusGridView
 
     /* Ammonite: manual (freeform) layout */
     NautilusCanvasView *canvas;          /* owned (sunk) reference */
+    /* Our own GtkViewport around the canvas, with scroll-to-focus OFF. If
+     * GtkScrolledWindow wrapped the (non-scrollable) canvas itself, the
+     * automatic viewport's scroll-to-focus would scroll to the canvas'
+     * own bounds (0,0 .. whole canvas) whenever focus moves into it, i.e.
+     * jump to the top on the first click on an icon. */
+    GtkWidget *canvas_viewport;          /* owned (sunk) reference */
     gboolean manual_active;
     gboolean keep_aligned;
     NautilusFile *watched_directory;     /* owned */
@@ -452,6 +458,7 @@ dispose (GObject *object)
         nautilus_canvas_view_set_model (self->canvas, NULL);
         g_clear_object (&self->canvas);
     }
+    g_clear_object (&self->canvas_viewport);
     g_clear_object (&self->view_ui);
 
     G_OBJECT_CLASS (nautilus_grid_view_parent_class)->dispose (object);
@@ -606,7 +613,7 @@ update_layout_mode (NautilusGridView *self)
     if (want)
     {
         gtk_grid_view_set_model (self->view_ui, NULL);
-        gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scrolled_window), GTK_WIDGET (self->canvas));
+        gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scrolled_window), self->canvas_viewport);
         nautilus_canvas_view_set_model (self->canvas, model);
     }
     else
@@ -866,6 +873,9 @@ nautilus_grid_view_init (NautilusGridView *self)
     self->view_ui = g_object_ref_sink (create_view_ui (self));
     self->canvas = g_object_ref_sink (nautilus_canvas_view_new (NAUTILUS_LIST_BASE (self),
                                                                 self->caption_attributes));
+    self->canvas_viewport = g_object_ref_sink (gtk_viewport_new (NULL, NULL));
+    gtk_viewport_set_scroll_to_focus (GTK_VIEWPORT (self->canvas_viewport), FALSE);
+    gtk_viewport_set_child (GTK_VIEWPORT (self->canvas_viewport), GTK_WIDGET (self->canvas));
     nautilus_list_base_setup_gestures (NAUTILUS_LIST_BASE (self));
 
     g_signal_connect_swapped (self, "notify::model", G_CALLBACK (on_model_changed), self);

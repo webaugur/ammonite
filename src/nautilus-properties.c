@@ -30,6 +30,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/statfs.h>
+#include <sys/xattr.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sqlite3.h>
 
 #include "nautilus-application.h"
 #include "nautilus-dbus-launcher.h"
@@ -171,6 +176,24 @@ struct _NautilusPropertiesWidget
     GtkWidget *contents_count_button;
     gboolean zfs_defer_deep_count;
     char *zfs_size_text;
+    /* Folder counts shown from user.ammonite.* xattrs: the ZFS dataset size
+     * must not overwrite them. */
+    gboolean contents_from_metadata;
+
+    /* ammonite-shell-nanny: cached stats, volume annotations, snapshot versions (Ammonite) */
+    GtkWidget *nanny_stats_row;
+    AdwPreferencesGroup *nanny_stats_group;
+    GtkWidget *annotations_row;
+    AdwPreferencesGroup *annotation_group;
+    GtkTextView *annotation_note_view;
+    GtkWidget *annotation_tags_row;
+    GtkWidget *annotation_save_row;
+    GtkWidget *versions_row;
+    AdwPreferencesGroup *versions_group;
+    GCancellable *versions_cancellable;
+    char *meta_mount_root;
+    char *meta_relpath;
+    char *meta_item_path;
 
     GtkWidget *extension_models_group;
     GtkWidget *extension_models_list_box;
@@ -1107,7 +1130,7 @@ zfs_get_done_cb (GObject      *source,
         adw_action_row_set_subtitle (ADW_ACTION_ROW (self->zfs_navigation_row), summary);
     }
 
-    if (self->zfs_defer_deep_count)
+    if (self->zfs_defer_deep_count && !self->contents_from_metadata)
     {
         char **logical = g_hash_table_lookup (values, "logicalreferenced");
         char **referenced = g_hash_table_lookup (values, "referenced");
@@ -1156,10 +1179,11 @@ zfs_deferred_count_fallback (NautilusPropertiesWidget *self)
         return;
     }
 
-    /* Could not get the dataset size: behave like a normal folder. */
+    /* Could not get the dataset size and no folder metadata: show nothing. */
     self->zfs_defer_deep_count = FALSE;
     gtk_widget_set_visible (self->contents_count_button, FALSE);
-    setup_contents_field (self);
+    gtk_widget_set_visible (self->contents_box, FALSE);
+    stop_spinner (self);
 }
 
 static void
@@ -1171,9 +1195,9 @@ contents_count_button_clicked (NautilusPropertiesWidget *self,
         return;
     }
 
-    self->zfs_defer_deep_count = FALSE;
+    /* Count Items used to start the recursive deep count; Properties no longer
+     * scans folders, so the button stays hidden and does nothing. */
     gtk_widget_set_visible (self->contents_count_button, FALSE);
-    setup_contents_field (self);
 }
 
 /* TRUE when self shows a single local folder that is the mountpoint of a ZFS
@@ -1391,6 +1415,859 @@ zfs_snapshots_done_cb (GObject      *source,
     }
 
     g_ptr_array_unref (snaps);
+}
+
+/* ---- Ammonite shell nanny: cached folder stats, volume annotations, snapshot versions ----
+ * Tier 1: user.ammonite.* xattrs on the folder (written by ammonite-shell-nanny),
+ *         read with getxattr: zero scan cost.
+ * Tier 2: <mount>/.ammonite-meta.db (SQLite, WAL), notes + tags per relpath.
+ * Versions: <mount>/.zfs/snapshot/<snap>/<relpath>, lstat only, off the main thread. */
+
+#define NANNY_DB_NAME ".ammonite-meta.db"
+#define NANNY_ZFS_MAGIC 0x2fc12fc1
+
+static const char *NANNY_SCHEMA =
+    "PRAGMA journal_mode=WAL;"
+    "CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);"
+    "INSERT OR IGNORE INTO meta(key,value) VALUES('schema_version','1');"
+    "CREATE TABLE IF NOT EXISTS annotations(relpath TEXT PRIMARY KEY, note TEXT, tags TEXT,"
+    " updated_at INTEGER, updated_by TEXT);"
+    "CREATE TABLE IF NOT EXISTS props(relpath TEXT NOT NULL, key TEXT NOT NULL, value TEXT,"
+    " updated_at INTEGER, updated_by TEXT, PRIMARY KEY(relpath, key));";
+
+static gboolean
+nanny_get_u64 (const char *path,
+               const char *name,
+               guint64    *out)
+{
+    char buf[32];
+    ssize_t n = lgetxattr (path, name, buf, sizeof buf - 1);
+    char *end = NULL;
+
+    if (n <= 0)
+    {
+        return FALSE;
+    }
+    buf[n] = '\0';
+    *out = g_ascii_strtoull (buf, &end, 10);
+    return end != buf;
+}
+
+/* Mount root: statx mount-root attribute, else st_dev walk (matches ammonite-shell-nanny). */
+static char *
+nanny_mount_root (const char *real_path)
+{
+    g_autofree char *cur = g_strdup (real_path);
+    struct stat st;
+
+    if (stat (cur, &st) != 0)
+    {
+        return NULL;
+    }
+    if (!S_ISDIR (st.st_mode))
+    {
+        char *dir = g_path_get_dirname (cur);
+
+        g_free (cur);
+        cur = dir;
+        if (stat (cur, &st) != 0)
+        {
+            return NULL;
+        }
+    }
+    for (;;)
+    {
+        struct statx sx;
+        struct stat pst;
+        g_autofree char *parent = NULL;
+
+        if (strcmp (cur, "/") == 0)
+        {
+            break;
+        }
+        if (statx (AT_FDCWD, cur, AT_SYMLINK_NOFOLLOW, STATX_BASIC_STATS, &sx) == 0 &&
+            (sx.stx_attributes_mask & STATX_ATTR_MOUNT_ROOT) &&
+            (sx.stx_attributes & STATX_ATTR_MOUNT_ROOT))
+        {
+            break;
+        }
+        parent = g_path_get_dirname (cur);
+        if (stat (parent, &pst) != 0 || pst.st_dev != st.st_dev)
+        {
+            break;
+        }
+        g_free (cur);
+        cur = g_steal_pointer (&parent);
+    }
+    return g_steal_pointer (&cur);
+}
+
+static const char *
+nanny_relpath (const char *root,
+               const char *path)
+{
+    size_t n = strlen (root);
+
+    if (strcmp (root, path) == 0)
+    {
+        return ".";
+    }
+    if (strcmp (root, "/") == 0)
+    {
+        return path + 1;
+    }
+    if (strncmp (root, path, n) == 0 && path[n] == '/')
+    {
+        return path + n + 1;
+    }
+    return NULL;
+}
+
+static char *
+nanny_format_epoch (guint64 epoch)
+{
+    g_autoptr (GDateTime) dt = g_date_time_new_from_unix_local ((gint64) epoch);
+
+    return dt != NULL ? g_date_time_format (dt, "%x %X") : g_strdup ("?");
+}
+
+static GtkWidget *
+nanny_add_row (AdwPreferencesGroup *group,
+               const char          *title,
+               const char          *value)
+{
+    GtkWidget *row = adw_action_row_new ();
+
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), title);
+    adw_action_row_set_subtitle (ADW_ACTION_ROW (row), value);
+    adw_action_row_set_subtitle_selectable (ADW_ACTION_ROW (row), TRUE);
+    gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (row), FALSE);
+    gtk_widget_add_css_class (row, "property");
+    adw_preferences_group_add (group, row);
+    return row;
+}
+
+static void
+navigate_nanny_page (NautilusPropertiesWidget *self,
+                     GParamSpec               *params,
+                     GtkWidget                *widget)
+{
+    adw_navigation_view_push_by_tag (self->nav_view, "nanny-stats");
+}
+
+static void
+navigate_annotations_page (NautilusPropertiesWidget *self,
+                           GParamSpec               *params,
+                           GtkWidget                *widget)
+{
+    adw_navigation_view_push_by_tag (self->nav_view, "annotations");
+}
+
+static void
+navigate_versions_page (NautilusPropertiesWidget *self,
+                        GParamSpec               *params,
+                        GtkWidget                *widget)
+{
+    adw_navigation_view_push_by_tag (self->nav_view, "versions");
+}
+
+static void
+setup_nanny_stats (NautilusPropertiesWidget *self,
+                   const char               *path)
+{
+    guint64 items, files, dirs, bytes, snaps, updated, verified, dirty;
+    gboolean have = nanny_get_u64 (path, "user.ammonite.items", &items);
+    gboolean have_rec = nanny_get_u64 (path, "user.ammonite.files", &files) &&
+                        nanny_get_u64 (path, "user.ammonite.dirs", &dirs) &&
+                        nanny_get_u64 (path, "user.ammonite.bytes", &bytes);
+    gboolean have_snaps = nanny_get_u64 (path, "user.ammonite.snapshots", &snaps);
+    gboolean have_updated = nanny_get_u64 (path, "user.ammonite.updated", &updated);
+    gboolean have_verified = nanny_get_u64 (path, "user.ammonite.verified", &verified);
+    gboolean is_dirty = nanny_get_u64 (path, "user.ammonite.dirty", &dirty);
+    g_autofree char *summary = NULL;
+
+    /* No user.ammonite.* metadata: no Folder Statistics row and no counts. */
+    if (!have && !have_rec)
+    {
+        gtk_widget_set_visible (self->nanny_stats_row, FALSE);
+        return;
+    }
+    gtk_widget_set_visible (self->nanny_stats_row, TRUE);
+
+    /* Counts (items, files, folders, total size) are on the Contents line of the
+     * main page; this page only adds the details. */
+    (void) items;
+    if (have_rec)
+    {
+        g_autofree char *f = g_strdup_printf ("%'" G_GUINT64_FORMAT, files);
+        g_autofree char *d = g_strdup_printf ("%'" G_GUINT64_FORMAT, dirs);
+        g_autofree char *b = g_format_size (bytes);
+        g_autofree char *bl = g_strdup_printf (_("%s (%'" G_GUINT64_FORMAT " bytes)"), b, bytes);
+
+        nanny_add_row (self->nanny_stats_group, _("Files, All Levels"), f);
+        nanny_add_row (self->nanny_stats_group, _("Folders, All Levels"), d);
+        nanny_add_row (self->nanny_stats_group, _("Total Size, All Levels"), bl);
+    }
+    if (have_snaps)
+    {
+        g_autofree char *s = snaps > 0 ? g_strdup_printf (ngettext ("Backed up in %" G_GUINT64_FORMAT " snapshot",
+                                                                    "Backed up in %" G_GUINT64_FORMAT " snapshots", (gulong) snaps), snaps)
+                                       : g_strdup (_("Not in any snapshot yet"));
+        nanny_add_row (self->nanny_stats_group, _("ZFS Snapshots"), s);
+    }
+    if (have_updated)
+    {
+        g_autofree char *t = nanny_format_epoch (updated);
+        nanny_add_row (self->nanny_stats_group, _("Updated Live"), t);
+    }
+    if (have_verified)
+    {
+        g_autofree char *t = nanny_format_epoch (verified);
+        nanny_add_row (self->nanny_stats_group, _("Last Verified"), t);
+    }
+    {
+        g_autofree char *t = is_dirty ? nanny_format_epoch (dirty) : NULL;
+        g_autofree char *s = is_dirty ? g_strdup_printf (_("Approximate since %s — the weekly verify will recount"), t)
+                                      : g_strdup (_("Exact"));
+        GtkWidget *row = nanny_add_row (self->nanny_stats_group, _("Accuracy"), s);
+
+        if (is_dirty)
+        {
+            gtk_widget_add_css_class (row, "warning");
+        }
+    }
+
+    if (is_dirty)
+    {
+        summary = g_strdup (_("Approximate — the weekly verify will recount"));
+    }
+    else if (have_verified)
+    {
+        g_autofree char *t = nanny_format_epoch (verified);
+        summary = g_strdup_printf (_("Exact · verified %s"), t);
+    }
+    else
+    {
+        summary = g_strdup (_("From folder metadata"));
+    }
+    adw_action_row_set_subtitle (ADW_ACTION_ROW (self->nanny_stats_row), summary);
+    (void) files;
+    (void) bytes;
+}
+
+static sqlite3 *
+nanny_db_open (const char *root,
+               gboolean    create,
+               GError    **error)
+{
+    g_autofree char *p = g_build_filename (root, NANNY_DB_NAME, NULL);
+    sqlite3 *db = NULL;
+    int flags = create ? (SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE) : SQLITE_OPEN_READONLY;
+
+    if (!create && !g_file_test (p, G_FILE_TEST_EXISTS))
+    {
+        return NULL;
+    }
+    if (sqlite3_open_v2 (p, &db, flags, NULL) != SQLITE_OK)
+    {
+        g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED, "%s: %s", p,
+                     db != NULL ? sqlite3_errmsg (db) : "cannot open");
+        sqlite3_close (db);
+        return NULL;
+    }
+    sqlite3_busy_timeout (db, 2000);
+    if (create && sqlite3_exec (db, NANNY_SCHEMA, NULL, NULL, NULL) != SQLITE_OK)
+    {
+        g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED, "%s: %s", p, sqlite3_errmsg (db));
+        sqlite3_close (db);
+        return NULL;
+    }
+    return db;
+}
+
+static void
+setup_annotations (NautilusPropertiesWidget *self)
+{
+    g_autoptr (GError) error = NULL;
+    g_autofree char *db_path = g_build_filename (self->meta_mount_root, NANNY_DB_NAME, NULL);
+    gboolean db_exists = g_file_test (db_path, G_FILE_TEST_EXISTS);
+    gboolean writable = db_exists ? access (db_path, W_OK) == 0 && access (self->meta_mount_root, W_OK) == 0
+                                  : access (self->meta_mount_root, W_OK) == 0;
+    sqlite3 *db = nanny_db_open (self->meta_mount_root, FALSE, &error);
+    g_autofree char *desc = NULL;
+    g_autofree char *subtitle = NULL;
+
+    gtk_widget_set_visible (self->annotations_row, TRUE);
+    if (db != NULL)
+    {
+        sqlite3_stmt *stmt = NULL;
+
+        if (sqlite3_prepare_v2 (db, "SELECT note, tags FROM annotations WHERE relpath=?1", -1, &stmt, NULL) == SQLITE_OK)
+        {
+            sqlite3_bind_text (stmt, 1, self->meta_relpath, -1, SQLITE_STATIC);
+            if (sqlite3_step (stmt) == SQLITE_ROW)
+            {
+                const char *note = (const char *) sqlite3_column_text (stmt, 0);
+                const char *tags = (const char *) sqlite3_column_text (stmt, 1);
+
+                gtk_text_buffer_set_text (gtk_text_view_get_buffer (self->annotation_note_view), note ? note : "", -1);
+                gtk_editable_set_text (GTK_EDITABLE (self->annotation_tags_row), tags ? tags : "");
+                if (tags != NULL && *tags != '\0')
+                {
+                    subtitle = g_strdup (tags);
+                }
+                else if (note != NULL && *note != '\0')
+                {
+                    subtitle = g_strndup (note, 80);
+                }
+            }
+            sqlite3_finalize (stmt);
+        }
+        sqlite3_close (db);
+    }
+
+    if (writable)
+    {
+        desc = g_strdup_printf (_("Stored on this volume in %s, so notes and tags travel with the disk."), db_path);
+    }
+    else
+    {
+        desc = g_strdup_printf (_("Read-only: %s is not writable, so annotations can't be saved on this volume."),
+                                db_exists ? db_path : self->meta_mount_root);
+        gtk_widget_set_sensitive (GTK_WIDGET (self->annotation_note_view), FALSE);
+        gtk_widget_set_sensitive (GTK_WIDGET (self->annotation_tags_row), FALSE);
+        gtk_widget_set_sensitive (self->annotation_save_row, FALSE);
+    }
+    adw_preferences_group_set_description (self->annotation_group, desc);
+    adw_action_row_set_subtitle (ADW_ACTION_ROW (self->annotations_row),
+                                 subtitle != NULL ? subtitle : (writable ? _("None") : _("None (read-only volume)")));
+}
+
+static char *
+nanny_normalize_tags (const char *in)
+{
+    g_auto (GStrv) parts = g_strsplit (in, ",", -1);
+    g_autoptr (GPtrArray) out = g_ptr_array_new ();
+
+    for (guint i = 0; parts[i] != NULL; i++)
+    {
+        g_strstrip (parts[i]);
+        if (*parts[i] != '\0')
+        {
+            g_ptr_array_add (out, parts[i]);
+        }
+    }
+    g_ptr_array_add (out, NULL);
+    return g_strjoinv (", ", (char **) out->pdata);
+}
+
+static void
+save_annotation (NautilusPropertiesWidget *self)
+{
+    g_autoptr (GError) error = NULL;
+    GtkTextBuffer *buffer = gtk_text_view_get_buffer (self->annotation_note_view);
+    GtkTextIter start, end;
+    g_autofree char *note = NULL;
+    g_autofree char *tags = NULL;
+    sqlite3 *db;
+    sqlite3_stmt *stmt = NULL;
+    g_autoptr (AdwToast) toast = NULL;
+
+    if (self->meta_mount_root == NULL)
+    {
+        return;
+    }
+    gtk_text_buffer_get_bounds (buffer, &start, &end);
+    note = gtk_text_buffer_get_text (buffer, &start, &end, FALSE);
+    tags = nanny_normalize_tags (gtk_editable_get_text (GTK_EDITABLE (self->annotation_tags_row)));
+
+    db = nanny_db_open (self->meta_mount_root, TRUE, &error);
+    if (db != NULL &&
+        sqlite3_prepare_v2 (db,
+                            "INSERT INTO annotations(relpath, note, tags, updated_at, updated_by) VALUES(?1, ?2, ?3, ?4, ?5)"
+                            " ON CONFLICT(relpath) DO UPDATE SET note=excluded.note, tags=excluded.tags,"
+                            " updated_at=excluded.updated_at, updated_by=excluded.updated_by",
+                            -1, &stmt, NULL) == SQLITE_OK)
+    {
+        sqlite3_bind_text (stmt, 1, self->meta_relpath, -1, SQLITE_STATIC);
+        sqlite3_bind_text (stmt, 2, note, -1, SQLITE_STATIC);
+        sqlite3_bind_text (stmt, 3, tags, -1, SQLITE_STATIC);
+        sqlite3_bind_int64 (stmt, 4, (sqlite3_int64) (g_get_real_time () / G_USEC_PER_SEC));
+        sqlite3_bind_text (stmt, 5, g_get_user_name (), -1, SQLITE_STATIC);
+        if (sqlite3_step (stmt) != SQLITE_DONE)
+        {
+            g_set_error (&error, G_IO_ERROR, G_IO_ERROR_FAILED, "%s", sqlite3_errmsg (db));
+        }
+        sqlite3_finalize (stmt);
+    }
+    else if (db != NULL && error == NULL)
+    {
+        g_set_error (&error, G_IO_ERROR, G_IO_ERROR_FAILED, "%s", sqlite3_errmsg (db));
+    }
+    sqlite3_close (db);
+
+    if (error != NULL)
+    {
+        g_autofree char *msg = g_strdup_printf (_("Could not save annotation: %s"), error->message);
+        toast = adw_toast_new (msg);
+    }
+    else
+    {
+        gtk_editable_set_text (GTK_EDITABLE (self->annotation_tags_row), tags);
+        adw_action_row_set_subtitle (ADW_ACTION_ROW (self->annotations_row),
+                                     *tags != '\0' ? tags : (*note != '\0' ? note : _("None")));
+        toast = adw_toast_new (_("Annotation saved on this volume"));
+    }
+    adw_toast_overlay_add_toast (self->toast_overlay, g_steal_pointer (&toast));
+}
+
+/* ---- Versions from ZFS snapshots ---- */
+
+typedef struct
+{
+    char *snap;         /* newest snapshot of the group */
+    char *oldest_snap;
+    char *path;         /* item inside the newest snapshot */
+    gint64 creation;
+    gint64 mtime;
+    goffset size;
+    gboolean is_dir;
+    guint count;
+    gboolean same_as_current;
+} NannyVersion;
+
+static void
+nanny_version_free (gpointer data)
+{
+    NannyVersion *v = data;
+
+    g_free (v->snap);
+    g_free (v->oldest_snap);
+    g_free (v->path);
+    g_free (v);
+}
+
+typedef struct
+{
+    char *root;
+    char *relpath;
+    char *item_path;
+    char *dataset;
+} NannyVersionsJob;
+
+static void
+nanny_versions_job_free (gpointer data)
+{
+    NannyVersionsJob *j = data;
+
+    g_free (j->root);
+    g_free (j->relpath);
+    g_free (j->item_path);
+    g_free (j->dataset);
+    g_free (j);
+}
+
+typedef struct
+{
+    char *name;
+    gint64 creation;
+} NannySnap;
+
+static gint
+nanny_snap_cmp (gconstpointer a,
+                gconstpointer b)
+{
+    const NannySnap *x = *(NannySnap * const *) a, *y = *(NannySnap * const *) b;
+
+    if (x->creation != y->creation)
+    {
+        return x->creation < y->creation ? -1 : 1;
+    }
+    return g_strcmp0 (x->name, y->name);
+}
+
+static void
+nanny_snap_free (gpointer data)
+{
+    NannySnap *s = data;
+
+    g_free (s->name);
+    g_free (s);
+}
+
+static void
+nanny_versions_thread (GTask        *task,
+                       gpointer      source,
+                       gpointer      task_data,
+                       GCancellable *cancellable)
+{
+    NannyVersionsJob *j = task_data;
+    g_autofree char *snapdir = g_build_filename (j->root, ".zfs", "snapshot", NULL);
+    g_autoptr (GPtrArray) snaps = g_ptr_array_new_with_free_func (nanny_snap_free);
+    g_autoptr (GHashTable) creation = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
+    GPtrArray *versions = g_ptr_array_new_with_free_func (nanny_version_free);
+    g_autoptr (GDir) dir = NULL;
+    g_autofree char *zfs = g_find_program_in_path ("zfs");
+    struct stat cur;
+    gboolean have_cur = lstat (j->item_path, &cur) == 0;
+    const char *name;
+    NannyVersion *group = NULL;
+
+    /* Creation order from "zfs list -p" when available; else name order. */
+    if (zfs != NULL && j->dataset != NULL)
+    {
+        g_autofree char *out = NULL;
+        const char *argv[] = { zfs, "list", "-H", "-p", "-t", "snapshot", "-d", "1", "-o", "name,creation", j->dataset, NULL };
+
+        if (g_spawn_sync (NULL, (char **) argv, NULL, G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, &out, NULL, NULL, NULL) && out)
+        {
+            g_auto (GStrv) lines = g_strsplit (out, "\n", -1);
+
+            for (guint i = 0; lines[i] != NULL; i++)
+            {
+                g_auto (GStrv) cols = g_strsplit (lines[i], "\t", 2);
+                const char *at = cols[0] ? strchr (cols[0], '@') : NULL;
+
+                if (at != NULL && cols[1] != NULL)
+                {
+                    g_hash_table_replace (creation, g_strdup (at + 1), (gpointer) (gintptr) g_ascii_strtoll (cols[1], NULL, 10));
+                }
+            }
+        }
+    }
+
+    dir = g_dir_open (snapdir, 0, NULL);
+    while (dir != NULL && (name = g_dir_read_name (dir)) != NULL)
+    {
+        NannySnap *s = g_new0 (NannySnap, 1);
+
+        s->name = g_strdup (name);
+        s->creation = (gint64) (gintptr) g_hash_table_lookup (creation, name);
+        g_ptr_array_add (snaps, s);
+    }
+    g_ptr_array_sort (snaps, nanny_snap_cmp);
+
+    /* Oldest to newest; consecutive snapshots with the same mtime+size+type
+     * are one version. */
+    for (guint i = 0; i < snaps->len; i++)
+    {
+        NannySnap *s = g_ptr_array_index (snaps, i);
+        g_autofree char *p = strcmp (j->relpath, ".") == 0 ? g_build_filename (snapdir, s->name, NULL)
+                                                           : g_build_filename (snapdir, s->name, j->relpath, NULL);
+        struct stat st;
+
+        if (g_cancellable_is_cancelled (cancellable))
+        {
+            break;
+        }
+        if (lstat (p, &st) != 0)
+        {
+            group = NULL;
+            continue;
+        }
+        if (group != NULL && group->mtime == st.st_mtime && group->size == st.st_size &&
+            group->is_dir == S_ISDIR (st.st_mode))
+        {
+            g_free (group->snap);
+            g_free (group->path);
+            group->snap = g_strdup (s->name);
+            group->path = g_steal_pointer (&p);
+            group->creation = s->creation;
+            group->count++;
+            continue;
+        }
+        group = g_new0 (NannyVersion, 1);
+        group->snap = g_strdup (s->name);
+        group->oldest_snap = g_strdup (s->name);
+        group->path = g_steal_pointer (&p);
+        group->creation = s->creation;
+        group->mtime = st.st_mtime;
+        group->size = st.st_size;
+        group->is_dir = S_ISDIR (st.st_mode);
+        group->count = 1;
+        group->same_as_current = have_cur && cur.st_mtime == st.st_mtime &&
+                                 (S_ISDIR (st.st_mode) || cur.st_size == st.st_size);
+        g_ptr_array_add (versions, group);
+    }
+    g_task_return_pointer (task, versions, (GDestroyNotify) g_ptr_array_unref);
+}
+
+typedef struct
+{
+    NautilusPropertiesWidget *self;
+    char *src;
+    char *item_path;
+    char *snap;
+    gboolean is_dir;
+} NannyVersionAction;
+
+static void
+nanny_version_action_free (gpointer data)
+{
+    NannyVersionAction *a = data;
+
+    g_free (a->src);
+    g_free (a->item_path);
+    g_free (a->snap);
+    g_free (a);
+}
+
+static void
+nanny_version_open (GtkButton *button,
+                    gpointer   user_data)
+{
+    NannyVersionAction *a = g_object_get_data (G_OBJECT (button), "nanny-version");
+    g_autoptr (GFile) location = NULL;
+
+    if (a == NULL)
+    {
+        return;
+    }
+    location = g_file_new_for_path (a->src);
+    if (a->is_dir)
+    {
+        nautilus_application_open_location (NAUTILUS_APPLICATION (g_application_get_default ()),
+                                            location, NULL, NULL);
+    }
+    else
+    {
+        g_autofree char *uri = g_file_get_uri (location);
+
+        g_app_info_launch_default_for_uri_async (uri, NULL, NULL, NULL, NULL);
+    }
+}
+
+static void
+nanny_restore_done (GObject      *source,
+                    GAsyncResult *result,
+                    gpointer      user_data)
+{
+    g_autoptr (NautilusPropertiesWidget) self = user_data;
+    g_autoptr (GError) error = NULL;
+    g_autoptr (AdwToast) toast = NULL;
+    const char *dest = g_object_get_data (source, "nanny-dest");
+    g_autofree char *base = g_path_get_basename (dest);
+
+    if (!g_subprocess_wait_check_finish (G_SUBPROCESS (source), result, &error))
+    {
+        g_autofree char *msg = g_strdup_printf (_("Restore failed: %s"), error->message);
+        toast = adw_toast_new (msg);
+    }
+    else
+    {
+        g_autofree char *msg = g_strdup_printf (_("Restored a copy as “%s”"), base);
+        toast = adw_toast_new (msg);
+    }
+    adw_toast_overlay_add_toast (self->toast_overlay, g_steal_pointer (&toast));
+}
+
+static void
+nanny_version_restore (GtkButton *button,
+                       gpointer   user_data)
+{
+    NannyVersionAction *a = g_object_get_data (G_OBJECT (button), "nanny-version");
+    NautilusPropertiesWidget *self;
+    g_autofree char *parent = NULL;
+    g_autofree char *base = NULL;
+    g_autofree char *stem = NULL;
+    const char *ext = "";
+    char *dest = NULL;
+    GSubprocess *proc;
+    g_autoptr (GError) error = NULL;
+
+    if (a == NULL)
+    {
+        return;
+    }
+    self = NAUTILUS_PROPERTIES_WIDGET (gtk_widget_get_ancestor (GTK_WIDGET (button), NAUTILUS_TYPE_PROPERTIES_WIDGET));
+    parent = g_path_get_dirname (a->item_path);
+    base = g_path_get_basename (a->item_path);
+    if (!a->is_dir)
+    {
+        const char *dot = strrchr (base, '.');
+
+        if (dot != NULL && dot != base)
+        {
+            ext = dot;
+        }
+    }
+    stem = g_strndup (base, strlen (base) - strlen (ext));
+    for (guint n = 1; n < 1000; n++)
+    {
+        g_autofree char *candidate = n == 1 ? g_strdup_printf ("%s (from %s)%s", stem, a->snap, ext)
+                                            : g_strdup_printf ("%s (from %s %u)%s", stem, a->snap, n, ext);
+
+        dest = g_build_filename (parent, candidate, NULL);
+        if (!g_file_test (dest, G_FILE_TEST_EXISTS))
+        {
+            break;
+        }
+        g_clear_pointer (&dest, g_free);
+    }
+    if (dest == NULL || self == NULL)
+    {
+        g_free (dest);
+        return;
+    }
+    /* cp -a keeps times/modes/xattrs; reflink=auto uses ZFS block cloning when available. */
+    proc = g_subprocess_new (G_SUBPROCESS_FLAGS_STDERR_SILENCE, &error,
+                             "cp", "-a", "--reflink=auto", "--", a->src, dest, NULL);
+    if (proc == NULL)
+    {
+        g_autoptr (AdwToast) toast = adw_toast_new (error->message);
+
+        adw_toast_overlay_add_toast (self->toast_overlay, g_steal_pointer (&toast));
+        g_free (dest);
+        return;
+    }
+    g_object_set_data_full (G_OBJECT (proc), "nanny-dest", dest, g_free);
+    g_subprocess_wait_check_async (proc, NULL, nanny_restore_done, g_object_ref (self));
+    g_object_unref (proc);
+}
+
+static void
+nanny_versions_done (GObject      *source,
+                     GAsyncResult *result,
+                     gpointer      user_data)
+{
+    g_autoptr (NautilusPropertiesWidget) self = user_data;
+    g_autoptr (GPtrArray) versions = g_task_propagate_pointer (G_TASK (result), NULL);
+    NannyVersionsJob *j = g_task_get_task_data (G_TASK (result));
+    guint shown = 0;
+    g_autofree char *subtitle = NULL;
+
+    if (versions == NULL || g_cancellable_is_cancelled (self->versions_cancellable))
+    {
+        return;
+    }
+    if (versions->len == 0)
+    {
+        GtkWidget *row = adw_action_row_new ();
+
+        adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), _("No snapshot versions"));
+        adw_action_row_set_subtitle (ADW_ACTION_ROW (row), _("This item is not in any ZFS snapshot of its dataset yet."));
+        gtk_widget_add_css_class (row, "dim-label");
+        adw_preferences_group_add (self->versions_group, row);
+        adw_action_row_set_subtitle (ADW_ACTION_ROW (self->versions_row), _("Not in any snapshot"));
+        return;
+    }
+
+    for (gint i = (gint) versions->len - 1; i >= 0 && shown < 100; i--, shown++)
+    {
+        NannyVersion *v = g_ptr_array_index (versions, i);
+        GtkWidget *row = adw_action_row_new ();
+        GtkWidget *open_button, *restore_button;
+        g_autofree char *title = v->count > 1 ? g_strdup_printf ("%s … %s", v->oldest_snap, v->snap) : g_strdup (v->snap);
+        g_autofree char *when = nanny_format_epoch ((guint64) v->mtime);
+        g_autofree char *size = v->is_dir ? NULL : g_format_size (v->size);
+        g_autofree char *in = g_strdup_printf (ngettext ("in %u snapshot", "in %u snapshots", v->count), v->count);
+        g_autofree char *size_part = size ? g_strconcat (" · ", size, NULL) : g_strdup ("");
+        g_autofree char *sub = g_strdup_printf ("%s%s%s · %s%s", _("Modified "), when,
+                                                size_part, in,
+                                                v->same_as_current ? _(" · same as current") : "");
+        NannyVersionAction *a;
+
+        adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), title);
+        adw_action_row_set_subtitle (ADW_ACTION_ROW (row), sub);
+        adw_action_row_set_subtitle_lines (ADW_ACTION_ROW (row), 2);
+        gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (row), FALSE);
+
+        open_button = gtk_button_new_from_icon_name ("document-open-symbolic");
+        gtk_widget_set_tooltip_text (open_button, _("Open this version"));
+        gtk_widget_set_valign (open_button, GTK_ALIGN_CENTER);
+        gtk_widget_add_css_class (open_button, "flat");
+        restore_button = gtk_button_new_from_icon_name ("edit-undo-symbolic");
+        gtk_widget_set_tooltip_text (restore_button, _("Restore a copy next to the original"));
+        gtk_widget_set_valign (restore_button, GTK_ALIGN_CENTER);
+        gtk_widget_add_css_class (restore_button, "flat");
+
+        a = g_new0 (NannyVersionAction, 1);
+        a->src = g_strdup (v->path);
+        a->item_path = g_strdup (j->item_path);
+        a->snap = g_strdup (v->snap);
+        a->is_dir = v->is_dir;
+        g_object_set_data_full (G_OBJECT (open_button), "nanny-version", a, nanny_version_action_free);
+        a = g_new0 (NannyVersionAction, 1);
+        a->src = g_strdup (v->path);
+        a->item_path = g_strdup (j->item_path);
+        a->snap = g_strdup (v->snap);
+        a->is_dir = v->is_dir;
+        g_object_set_data_full (G_OBJECT (restore_button), "nanny-version", a, nanny_version_action_free);
+        g_signal_connect (open_button, "clicked", G_CALLBACK (nanny_version_open), NULL);
+        g_signal_connect (restore_button, "clicked", G_CALLBACK (nanny_version_restore), NULL);
+        adw_action_row_add_suffix (ADW_ACTION_ROW (row), open_button);
+        adw_action_row_add_suffix (ADW_ACTION_ROW (row), restore_button);
+        adw_preferences_group_add (self->versions_group, row);
+    }
+    subtitle = g_strdup_printf (ngettext ("%u version", "%u versions", versions->len), versions->len);
+    adw_action_row_set_subtitle (ADW_ACTION_ROW (self->versions_row), subtitle);
+    adw_preferences_group_set_description (self->versions_group,
+                                           _("Distinct versions found in ZFS snapshots, newest first. Snapshots where the item "
+                                             "did not change are grouped. Restore makes a copy beside the original."));
+}
+
+/* Single local item: cached stats (folders), annotations, ZFS snapshot versions. */
+static void
+setup_nanny_pages (NautilusPropertiesWidget *self)
+{
+    NautilusFile *file;
+    g_autoptr (GFile) location = NULL;
+    g_autofree char *path = NULL;
+    g_autofree char *real_path = NULL;
+    const char *rel;
+    struct statfs sf;
+    g_autofree char *snapdir = NULL;
+
+    if (self->files == NULL || self->files->next != NULL)
+    {
+        return;
+    }
+    file = NAUTILUS_FILE (self->files->data);
+    location = nautilus_file_get_location (file);
+    if (!g_file_is_native (location) || (path = g_file_get_path (location)) == NULL ||
+        nautilus_file_is_in_trash (file))
+    {
+        return;
+    }
+    real_path = realpath (path, NULL);
+    if (real_path == NULL)
+    {
+        return;
+    }
+    if (nautilus_file_is_directory (file))
+    {
+        setup_nanny_stats (self, real_path);
+    }
+
+    self->meta_mount_root = nanny_mount_root (real_path);
+    rel = self->meta_mount_root ? nanny_relpath (self->meta_mount_root, real_path) : NULL;
+    if (rel == NULL)
+    {
+        return;
+    }
+    self->meta_relpath = g_strdup (rel);
+    self->meta_item_path = g_strdup (real_path);
+    setup_annotations (self);
+
+    snapdir = g_build_filename (self->meta_mount_root, ".zfs", "snapshot", NULL);
+    if (statfs (self->meta_mount_root, &sf) == 0 && (unsigned long) sf.f_type == NANNY_ZFS_MAGIC &&
+        g_file_test (snapdir, G_FILE_TEST_IS_DIR))
+    {
+        g_autoptr (GTask) task = NULL;
+        g_autoptr (GUnixMountEntry) entry = g_unix_mount_entry_for (real_path, NULL);
+        NannyVersionsJob *j = g_new0 (NannyVersionsJob, 1);
+
+        j->root = g_strdup (self->meta_mount_root);
+        j->relpath = g_strdup (rel);
+        j->item_path = g_strdup (real_path);
+        j->dataset = entry ? g_strdup (g_unix_mount_entry_get_device_path (entry)) : NULL;
+        gtk_widget_set_visible (self->versions_row, TRUE);
+        adw_action_row_set_subtitle (ADW_ACTION_ROW (self->versions_row), _("Looking in snapshots…"));
+        self->versions_cancellable = g_cancellable_new ();
+        task = g_task_new (NULL, self->versions_cancellable, nanny_versions_done, g_object_ref (self));
+        g_task_set_task_data (task, j, nanny_versions_job_free);
+        g_task_run_in_thread (task, nanny_versions_thread);
+    }
 }
 
 /* Shows the ZFS row and starts an async "zfs get" only for a single local item
@@ -2033,7 +2910,7 @@ remove_from_dialog (NautilusPropertiesWidget *self,
     g_object_unref (file);
 }
 
-static gboolean
+static G_GNUC_UNUSED gboolean
 start_spinner_callback (NautilusPropertiesWidget *self)
 {
     gtk_widget_set_visible (self->contents_spinner, TRUE);
@@ -2042,7 +2919,7 @@ start_spinner_callback (NautilusPropertiesWidget *self)
     return FALSE;
 }
 
-static void
+static G_GNUC_UNUSED void
 schedule_start_spinner (NautilusPropertiesWidget *self)
 {
     if (self->deep_count_spinner_timeout_id == 0)
@@ -2075,7 +2952,7 @@ stop_deep_count_for_file (NautilusPropertiesWidget *self,
     }
 }
 
-static void
+static G_GNUC_UNUSED void
 start_deep_count_for_file (NautilusFile             *file,
                            NautilusPropertiesWidget *self)
 {
@@ -3022,7 +3899,7 @@ file_has_prefix (NautilusFile *file,
     return FALSE;
 }
 
-static void
+static G_GNUC_UNUSED void
 directory_contents_value_field_update (NautilusPropertiesWidget *self)
 {
     NautilusRequestStatus file_status;
@@ -3169,7 +4046,7 @@ directory_contents_value_field_update (NautilusPropertiesWidget *self)
     }
 }
 
-static gboolean
+static G_GNUC_UNUSED gboolean
 update_directory_contents_callback (gpointer data)
 {
     NautilusPropertiesWidget *self;
@@ -3182,7 +4059,7 @@ update_directory_contents_callback (gpointer data)
     return FALSE;
 }
 
-static void
+static G_GNUC_UNUSED void
 schedule_directory_contents_update (NautilusPropertiesWidget *self)
 {
     g_assert (NAUTILUS_IS_PROPERTIES_WIDGET (self));
@@ -3196,23 +4073,166 @@ schedule_directory_contents_update (NautilusPropertiesWidget *self)
     }
 }
 
+/* Folder counts from the folder's own user.ammonite.* xattrs (written by
+ * ammonite-shell-nanny). Returns TRUE if any count was found. Never scans. */
+static gboolean
+nanny_folder_counts_text (NautilusFile  *file,
+                          guint64       *count_out,
+                          guint64       *bytes_out,
+                          gboolean      *bytes_known)
+{
+    g_autoptr (GFile) location = nautilus_file_get_location (file);
+    g_autofree char *path = g_file_get_path (location);
+    guint64 items, files, dirs, bytes;
+    gboolean have_items, have_rec;
+
+    if (path == NULL)
+    {
+        return FALSE;
+    }
+
+    have_items = nanny_get_u64 (path, "user.ammonite.items", &items);
+    have_rec = nanny_get_u64 (path, "user.ammonite.files", &files) &&
+               nanny_get_u64 (path, "user.ammonite.dirs", &dirs);
+
+    if (have_rec)
+    {
+        *count_out = files + dirs;
+        *bytes_known = nanny_get_u64 (path, "user.ammonite.bytes", &bytes);
+        *bytes_out = *bytes_known ? bytes : 0;
+        return TRUE;
+    }
+    if (have_items)
+    {
+        *count_out = items;
+        *bytes_out = 0;
+        *bytes_known = FALSE;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static char *
+contents_format (guint64  count,
+                 guint64  bytes,
+                 gboolean bytes_known)
+{
+    if (count == 0 && bytes_known)
+    {
+        return g_strdup (_("Empty folder"));
+    }
+    if (bytes_known)
+    {
+        g_autofree char *size_str = g_format_size (bytes);
+
+        return g_strdup_printf (ngettext ("%'d item, with size %s",
+                                          "%'d items, totalling %s",
+                                          (gulong) count),
+                                (int) MIN (count, G_MAXINT), size_str);
+    }
+    return g_strdup_printf (ngettext ("%'" G_GUINT64_FORMAT " item",
+                                      "%'" G_GUINT64_FORMAT " items",
+                                      (gulong) count),
+                            count);
+}
+
+/* Properties never walks folders. Folder counts come only from
+ * user.ammonite.* xattrs; folders without them show no Contents line.
+ * Selections of plain files keep the normal summed size. */
 static void
 setup_contents_field (NautilusPropertiesWidget *self)
 {
-    if (self->zfs_defer_deep_count)
+    g_autoptr (GHashTable) prefix_hashes = g_hash_table_new_full (g_str_hash, g_str_equal,
+                                                                  NULL, g_free);
+    guint64 total_count = 0;
+    guint64 total_bytes = 0;
+    gboolean bytes_known = TRUE;
+    gboolean any_directory = FALSE;
+    g_autofree char *text = NULL;
+    g_autofree char *tooltip = NULL;
+    GList *l;
+
+    gtk_widget_set_visible (self->contents_count_button, FALSE);
+    stop_spinner (self);
+    self->contents_from_metadata = FALSE;
+
+    for (l = self->files; l; l = l->next)
     {
-        gtk_label_set_text (GTK_LABEL (self->contents_value_label),
-                            self->zfs_size_text != NULL ? self->zfs_size_text : "…");
-        stop_spinner (self);
-        return;
+        if (nautilus_file_is_directory (NAUTILUS_FILE (l->data)))
+        {
+            any_directory = TRUE;
+        }
+        else
+        {
+            g_autoptr (GFile) location = nautilus_file_get_location (NAUTILUS_FILE (l->data));
+            GFileType type = nautilus_file_get_file_type (NAUTILUS_FILE (l->data));
+
+            if (type & ~(G_FILE_TYPE_REGULAR | G_FILE_TYPE_SPECIAL | G_FILE_TYPE_SHORTCUT))
+            {
+                g_hash_table_add (prefix_hashes, g_file_get_uri (location));
+            }
+        }
     }
 
-    g_list_foreach (self->files,
-                    (GFunc) start_deep_count_for_file,
-                    self);
+    for (l = self->files; l; l = l->next)
+    {
+        NautilusFile *file = NAUTILUS_FILE (l->data);
 
-    /* Fill in the initial value. */
-    directory_contents_value_field_update (self);
+        if (nautilus_file_is_directory (file))
+        {
+            guint64 count, bytes;
+            gboolean known;
+
+            if (!nanny_folder_counts_text (file, &count, &bytes, &known))
+            {
+                /* A folder without metadata: no counts at all. A ZFS dataset
+                 * mountpoint may still show its instant dataset size later. */
+                if (!(self->zfs_defer_deep_count && self->zfs_size_text != NULL))
+                {
+                    gtk_widget_set_visible (self->contents_box, self->zfs_defer_deep_count);
+                    gtk_label_set_text (GTK_LABEL (self->contents_value_label), "");
+                    if (self->zfs_defer_deep_count)
+                    {
+                        gtk_widget_set_visible (self->contents_box, FALSE);
+                    }
+                }
+                return;
+            }
+            total_count += count;
+            total_bytes += bytes;
+            bytes_known = bytes_known && known;
+        }
+        else
+        {
+            if (file_has_prefix (file, prefix_hashes))
+            {
+                continue;
+            }
+            total_count += 1;
+            total_bytes += nautilus_file_get_size (file);
+        }
+    }
+
+    if (any_directory)
+    {
+        self->contents_from_metadata = TRUE;
+    }
+
+    text = contents_format (total_count, total_bytes, bytes_known);
+    if (bytes_known)
+    {
+        g_autofree char *bytes_str = g_strdup_printf ("%'" G_GUINT64_FORMAT, total_bytes);
+        tooltip = g_strdup_printf (ngettext ("%s byte", "%s bytes", total_bytes), bytes_str);
+    }
+
+    gtk_widget_set_visible (self->contents_box, TRUE);
+    gtk_label_set_text (GTK_LABEL (self->contents_value_label), text);
+    gtk_widget_set_tooltip_text (GTK_WIDGET (self->contents_value_label), tooltip);
+    if (any_directory)
+    {
+        gtk_widget_set_tooltip_text (GTK_WIDGET (self->contents_value_label),
+                                     tooltip != NULL ? tooltip : _("From the folder's metadata (user.ammonite.*)"));
+    }
 }
 
 static gboolean
@@ -4677,10 +5697,8 @@ setup_properties_widget (NautilusPropertiesWidget *self)
         file = NAUTILUS_FILE (l->data);
 
         attributes = NAUTILUS_FILE_ATTRIBUTES_FOR_ICON;
-        if (nautilus_file_is_directory (file) && !self->zfs_defer_deep_count)
-        {
-            attributes |= NAUTILUS_FILE_ATTRIBUTE_DEEP_COUNTS;
-        }
+        /* No NAUTILUS_FILE_ATTRIBUTE_DEEP_COUNTS: Properties never walks folders;
+         * folder counts come from user.ammonite.* xattrs only. */
 
         nautilus_file_monitor_add (file, &self->files, attributes);
         g_signal_connect_object (NAUTILUS_FILE (l->data),
@@ -4707,6 +5725,7 @@ setup_properties_widget (NautilusPropertiesWidget *self)
     gtk_widget_set_visible (self->background_row, should_show_folder_background (self));
 
     setup_zfs_page (self);
+    setup_nanny_pages (self);
 
     if (should_show_exectution_switch (self))
     {
@@ -4832,11 +5851,20 @@ nautilus_properties_present_dialog (NautilusFileList *files,
     g_return_if_fail (files != NULL);
     g_return_if_fail (GTK_IS_WIDGET (parent_widget));
 
-    if (nautilus_dialog_parent_widget (parent_widget) == NULL)
+    if (nautilus_dialog_parent_widget (parent_widget) == NULL || nautilus_dialogs_detached ())
     {
-        /* From the desktop window: a standalone, draggable window at normal
-         * stacking order, not a dialog inside the bottom-pinned desktop. */
-        nautilus_properties_present_window (files, NULL);
+        /* From the desktop window, or when org.gnome.mutter attach-modal-dialogs
+         * is false (Ammonite default): a standalone, draggable window at normal
+         * stacking order instead of a sheet inside the parent window. The
+         * pop-out button stays hidden: it is already a window. */
+        GtkWindow *window = nautilus_properties_present_window (files, NULL);
+
+        /* Keep the app alive while this window is open, even if the main
+         * window it was opened from is closed (same as the pop-out path). */
+        g_application_hold (g_application_get_default ());
+        g_signal_connect_swapped (window, "destroy",
+                                  G_CALLBACK (g_application_release),
+                                  g_application_get_default ());
         return;
     }
 
@@ -4976,6 +6004,12 @@ real_dispose (GObject *object)
     g_clear_object (&self->zfs_snap_process);
     g_clear_object (&self->zfs_snap_cancellable);
 
+    if (self->versions_cancellable != NULL)
+    {
+        g_cancellable_cancel (self->versions_cancellable);
+    }
+    g_clear_object (&self->versions_cancellable);
+
     gtk_widget_dispose_template (GTK_WIDGET (self), NAUTILUS_TYPE_PROPERTIES_WIDGET);
 }
 
@@ -4991,6 +6025,9 @@ real_finalize (GObject *object)
     g_free (self->zfs_mount_path);
     g_free (self->zfs_item_path);
     g_free (self->zfs_size_text);
+    g_free (self->meta_mount_root);
+    g_free (self->meta_relpath);
+    g_free (self->meta_item_path);
     g_clear_object (&self->extensions_list);
 
     G_OBJECT_CLASS (nautilus_properties_widget_parent_class)->finalize (object);
@@ -5194,6 +6231,19 @@ nautilus_properties_widget_class_init (NautilusPropertiesWidgetClass *klass)
     gtk_widget_class_bind_template_callback (widget_class, navigate_emblems_page);
     gtk_widget_class_bind_template_callback (widget_class, open_folder_background);
     gtk_widget_class_bind_template_callback (widget_class, navigate_zfs_page);
+    gtk_widget_class_bind_template_callback (widget_class, navigate_nanny_page);
+    gtk_widget_class_bind_template_callback (widget_class, navigate_annotations_page);
+    gtk_widget_class_bind_template_callback (widget_class, navigate_versions_page);
+    gtk_widget_class_bind_template_callback (widget_class, save_annotation);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, nanny_stats_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, nanny_stats_group);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, annotations_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, annotation_group);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, annotation_note_view);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, annotation_tags_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, annotation_save_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, versions_row);
+    gtk_widget_class_bind_template_child (widget_class, NautilusPropertiesWidget, versions_group);
     gtk_widget_class_bind_template_callback (widget_class, contents_count_button_clicked);
     gtk_widget_class_bind_template_callback (widget_class, clear_emblems);
     gtk_widget_class_bind_template_callback (widget_class, reset_icon);

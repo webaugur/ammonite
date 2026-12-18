@@ -535,6 +535,45 @@ template $NautilusPropertiesWidget: Adw.Bin {
                 }
               }
 
+              Adw.ActionRow nanny_stats_row {
+                visible: false;
+                activatable: true;
+                selectable: false;
+                title: _("Folder _Statistics");
+                use-underline: true;
+                activated => $navigate_nanny_page(template);
+
+                Image {
+                  icon-name: "go-next-symbolic";
+                }
+              }
+
+              Adw.ActionRow annotations_row {
+                visible: false;
+                activatable: true;
+                selectable: false;
+                title: _("_Notes &amp; Tags");
+                use-underline: true;
+                activated => $navigate_annotations_page(template);
+
+                Image {
+                  icon-name: "go-next-symbolic";
+                }
+              }
+
+              Adw.ActionRow versions_row {
+                visible: false;
+                activatable: true;
+                selectable: false;
+                title: _("_Versions");
+                use-underline: true;
+                activated => $navigate_versions_page(template);
+
+                Image {
+                  icon-name: "go-next-symbolic";
+                }
+              }
+
               Adw.ActionRow permissions_navigation_row {
                 activatable: true;
                 selectable: false;
@@ -782,6 +821,87 @@ template $NautilusPropertiesWidget: Adw.Bin {
 
             Adw.PreferencesGroup zfs_snapshots_group {
               title: _("Snapshots");
+            }
+          };
+        };
+      }
+
+      Adw.NavigationPage {
+        tag: "nanny-stats";
+        title: _("Folder Statistics");
+
+        child: Adw.ToolbarView {
+          [top]
+          Adw.HeaderBar {}
+
+          content: Adw.PreferencesPage {
+            Adw.PreferencesGroup nanny_stats_group {
+              title: _("Cached by ammonite-shell-nanny");
+              description: _("Read from the folder's own metadata (user.ammonite.* extended attributes): no disk scan needed.");
+            }
+          };
+        };
+      }
+
+      Adw.NavigationPage {
+        tag: "annotations";
+        title: _("Notes &amp; Tags");
+
+        child: Adw.ToolbarView {
+          [top]
+          Adw.HeaderBar {}
+
+          content: Adw.PreferencesPage {
+            Adw.PreferencesGroup annotation_group {
+              title: _("Note");
+
+              Frame {
+                TextView annotation_note_view {
+                  wrap-mode: word_char;
+                  top-margin: 8;
+                  bottom-margin: 8;
+                  left-margin: 8;
+                  right-margin: 8;
+                  height-request: 140;
+                }
+              }
+            }
+
+            Adw.PreferencesGroup {
+              title: _("Tags");
+              description: _("Separate tags with commas.");
+
+              Adw.EntryRow annotation_tags_row {
+                title: _("Tags");
+              }
+            }
+
+            Adw.PreferencesGroup {
+              Adw.ButtonRow annotation_save_row {
+                title: _("_Save on This Volume");
+                use-underline: true;
+                activated => $save_annotation(template);
+
+                styles [
+                  "suggested-action",
+                ]
+              }
+            }
+          };
+        };
+      }
+
+      Adw.NavigationPage {
+        tag: "versions";
+        title: _("Versions");
+
+        child: Adw.ToolbarView {
+          [top]
+          Adw.HeaderBar {}
+
+          content: Adw.PreferencesPage {
+            Adw.PreferencesGroup versions_group {
+              title: _("Snapshot Versions");
             }
           };
         };

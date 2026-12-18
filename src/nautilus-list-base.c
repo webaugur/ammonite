@@ -1295,6 +1295,13 @@ nautilus_list_base_grab_focus (GtkWidget *widget)
     NautilusListBasePrivate *priv = nautilus_list_base_get_instance_private (self);
     GtkWidget *child = gtk_scrolled_window_get_child (GTK_SCROLLED_WINDOW (priv->scrolled_window));
 
+    /* A GtkViewport (the free-grid canvas wrapper) is not focusable itself;
+     * focus the widget it scrolls instead. */
+    if (GTK_IS_VIEWPORT (child) && gtk_viewport_get_child (GTK_VIEWPORT (child)) != NULL)
+    {
+        child = gtk_viewport_get_child (GTK_VIEWPORT (child));
+    }
+
     if (child != NULL)
     {
         return gtk_widget_grab_focus (child);

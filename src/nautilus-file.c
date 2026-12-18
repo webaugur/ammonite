@@ -40,6 +40,7 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <sys/time.h>
+#include <sys/xattr.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -4723,6 +4724,35 @@ nautilus_file_get_keywords (NautilusFile *file)
     return sort_keyword_list_and_remove_duplicates (keywords);
 }
 
+/* Ammonite: folders that ammonite-shell-nanny found in one or more ZFS snapshots
+ * (user.ammonite.snapshots > 0) get a versions emblem. One local getxattr on the
+ * folder's own inode: no scan, no /home database. */
+static gboolean
+ammonite_folder_in_snapshots (NautilusFile *file)
+{
+    g_autoptr (GFile) location = NULL;
+    g_autofree char *path = NULL;
+    char buf[24];
+    ssize_t n;
+
+    if (!nautilus_file_is_directory (file))
+    {
+        return FALSE;
+    }
+    location = nautilus_file_get_location (file);
+    if (!g_file_is_native (location) || (path = g_file_get_path (location)) == NULL)
+    {
+        return FALSE;
+    }
+    n = lgetxattr (path, "user.ammonite.snapshots", buf, sizeof buf - 1);
+    if (n <= 0)
+    {
+        return FALSE;
+    }
+    buf[n] = '\0';
+    return g_ascii_strtoull (buf, NULL, 10) > 0;
+}
+
 /**
  * nautilus_file_get_emblem_icons
  *
@@ -4763,6 +4793,14 @@ nautilus_file_get_emblem_icons (NautilusFile *file)
         g_free (icon_names[0]);
 
         icons = g_list_prepend (icons, icon);
+    }
+
+    if (ammonite_folder_in_snapshots (file))
+    {
+        const char *version_names[] = { "emblem-ammonite-versions", "emblem-synchronizing",
+                                        "document-open-recent-symbolic", "document-open-recent", NULL };
+
+        icons = g_list_append (icons, g_themed_icon_new_from_names ((char **) version_names, -1));
     }
 
     icon = get_mount_icon (file, TRUE);

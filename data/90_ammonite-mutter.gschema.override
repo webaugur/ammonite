@@ -1,0 +1,23 @@
+# Ammonite defaults for Mutter (the GNOME window manager / compositor).
+#
+# Ubuntu's 10_ubuntu-settings.gschema.override sets
+# [org.gnome.mutter:ubuntu] attach-modal-dialogs=true. On this Ubuntu GNOME
+# session only the ":ubuntu" vendor section takes effect (verified with a
+# scratch glib-compile-schemas), so all three sections are written for
+# portability. Override files are applied in file-name order, so 90_ wins
+# over 10_. A user's own dconf value still wins over this default.
+#
+# attach-modal-dialogs=false: modal dialogs are separate windows with their
+# own titlebars instead of being attached to the parent window (David,
+# 2026-12-12). Note: GTK4/libadwaita AdwDialog sheets are drawn inside the
+# parent window and are not affected by this key.
+# All other org.gnome.mutter keys keep their current system defaults.
+
+[org.gnome.mutter]
+attach-modal-dialogs=false
+
+[org.gnome.mutter:ubuntu]
+attach-modal-dialogs=false
+
+[org.gnome.mutter:GNOME]
+attach-modal-dialogs=false
