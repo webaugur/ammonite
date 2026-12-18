@@ -74,6 +74,28 @@ Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
  windows. DING is not disabled automatically; switch with gnome-extensions.
 
 Package: ammonite-desktop
+Version: 0.4.11-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 80
+Depends: ammonite-shell (>= 0.4.11-1), gnome-shell (>= 50), zfsutils-linux, zfs-zed, sanoid, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Enhances: ammonite-shell
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.11-1_all.deb
+Size: 25316
+MD5sum: f7ea9553cce418829c3b763a97d51a3e
+SHA1: 0623cb5b42c067877d475dd36b4b31df1063cc78
+SHA256: b5c45bb0297f41335b178063c6b654dbfbc9d784f37e9271249c6eba55414891
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-desktop
 Version: 0.4.7-1
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
