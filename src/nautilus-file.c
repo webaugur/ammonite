@@ -273,6 +273,7 @@ nautilus_file_set_display_name (NautilusFile *file,
         changed = TRUE;
 
         g_clear_pointer (&file->details->display_name, g_ref_string_release);
+    g_clear_pointer (&file->details->desktop_label, g_free);
 
         if (g_strcmp0 (file->details->name, display_name) == 0)
         {
@@ -313,6 +314,7 @@ static void
 nautilus_file_clear_display_name (NautilusFile *file)
 {
     g_clear_pointer (&file->details->display_name, g_ref_string_release);
+    g_clear_pointer (&file->details->desktop_label, g_free);
     g_free (file->details->display_name_collation_key);
     file->details->display_name_collation_key = NULL;
     g_clear_pointer (&file->details->edit_name, g_ref_string_release);
@@ -905,6 +907,7 @@ finalize (GObject *object)
     nautilus_directory_unref (directory);
     g_clear_pointer (&file->details->name, g_ref_string_release);
     g_clear_pointer (&file->details->display_name, g_ref_string_release);
+    g_clear_pointer (&file->details->desktop_label, g_free);
     g_free (file->details->display_name_collation_key);
     g_free (file->details->directory_name_collation_key);
     g_clear_pointer (&file->details->edit_name, g_ref_string_release);
@@ -4293,6 +4296,22 @@ nautilus_file_peek_display_name (NautilusFile *file)
                                             FALSE);
             g_free (escaped_name);
         }
+    }
+
+    /* Ammonite: desktop launchers (*.desktop) are shown by name without the
+     * literal ".desktop" suffix, like classic desktop icons. The real file
+     * name and the edit/rename name are unchanged. */
+    if (file->details->display_name != NULL &&
+        !nautilus_file_is_directory (file) &&
+        g_str_has_suffix (file->details->display_name, ".desktop") &&
+        strlen (file->details->display_name) > strlen (".desktop"))
+    {
+        if (file->details->desktop_label == NULL)
+        {
+            file->details->desktop_label = g_strndup (file->details->display_name,
+                                                      strlen (file->details->display_name) - strlen (".desktop"));
+        }
+        return file->details->desktop_label;
     }
 
     return file->details->display_name ?

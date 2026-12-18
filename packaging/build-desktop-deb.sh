@@ -8,12 +8,12 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-desktop
-UPSTREAM=0.4.11
+UPSTREAM=0.4.12
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 # --desktop / --close-desktop were added in ammonite-shell 0.4.0-1; the
 # transporter beam-in this package turns on at login was ported from the boot
 # preview in ammonite-shell 0.4.11-1.
-MINSHELL="${AMMONITE_MIN_SHELL:-0.4.11-1}"
+MINSHELL="${AMMONITE_MIN_SHELL:-0.4.14-1}"
 UUID=ammonite-desktop@webaugur.com
 SRC="$REPO/extensions/$UUID"
 ROOT="${TMPDIR:-/tmp}/ammonite-desktop-root"
@@ -109,6 +109,27 @@ MaxRetentionSec=14day
 Compress=yes
 EOF
 
+# 2026-12-18: signed Ammonite APT repository config shipped by the package, so every
+# install (including the Live ISO and systems installed from it) can apt update/upgrade
+# Ammonite packages. Same file and key as Tower5810's /etc/apt/sources.list.d/ammonite.list.
+mkdir -p "$ROOT/etc/apt/sources.list.d" "$ROOT/etc/apt/keyrings"
+echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/ammonite-archive-keyring.gpg] https://webaugur.github.io/ammonite stable main" \
+  > "$ROOT/etc/apt/sources.list.d/ammonite.list"
+install -m 644 "$REPO/packaging/desktop/ammonite-archive-keyring.gpg" "$ROOT/etc/apt/keyrings/ammonite-archive-keyring.gpg"
+
+# 2026-12-18: shutdown/reboot hang. logind gives login session scopes TimeoutStopUSec=90s;
+# when gnome-session-init-worker does not exit on SIGTERM/SIGHUP at reboot, the session
+# scope waits the full 90 s before SIGKILL, and ammonite-splash-shutdown.service (ordered
+# After=user.slice) cannot start the CRT power-off until then. systemd reads drop-ins from
+# the dash-truncated prefix directory session-.scope.d for every session-N.scope.
+mkdir -p "$ROOT/etc/systemd/system/session-.scope.d"
+cat > "$ROOT/etc/systemd/system/session-.scope.d/10-ammonite-stop-timeout.conf" <<'EOF'
+# ammonite-desktop: do not let a login session that ignores SIGTERM hold shutdown/reboot
+# for logind's default 90 s before the CRT power-off animation can start.
+[Scope]
+TimeoutStopSec=5s
+EOF
+
 cat > "$ROOT/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
@@ -170,6 +191,22 @@ sh -n "$ROOT/DEBIAN/postinst"
 
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
+$PKG (0.4.12-1) stable; urgency=medium
+
+  * Ships the signed Ammonite APT source /etc/apt/sources.list.d/ammonite.list and
+    /etc/apt/keyrings/ammonite-archive-keyring.gpg (key A59DA460B1958BF6).
+  * Depends on the current Ammonite suite: ammonite-shell >= 0.4.14-1 (desktop
+    launchers shown without the literal .desktop suffix), ammonite-top-menubar
+    >= 2.2-3, ammonite-splash >= 0.1.10-1, ammonite-coredump,
+    ammonite-initramfs (Recommends: it needs dracut, which the Live ISO does not use),
+    ammonite-sound-nanny, ammonite-chrome, chrome-polish, ammonite-help,
+    ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr (ammonite-gdm-theme is left out: it depends on gdm3, which the Live ISO does not use).
+  * Shutdown/reboot: ships /etc/systemd/system/session-.scope.d/10-ammonite-stop-timeout.conf
+    (TimeoutStopSec=5s) so a login session that does not exit cannot hold the
+    shutdown for logind's 90 s default before the CRT power-off runs.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
 $PKG ($DEBVER) stable; urgency=medium
 
   * On-demand Docker and libvirt: ships
@@ -294,8 +331,9 @@ Version: $DEBVER
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), zfsutils-linux, zfs-zed, sanoid, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Depends: ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-3), ammonite-splash (>= 0.1.10-1), ammonite-coredump, ammonite-sound-nanny, ammonite-chrome, chrome-polish, ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, zfsutils-linux, zfs-zed, sanoid, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
 Enhances: ammonite-shell
+Recommends: ammonite-initramfs
 Section: utils
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite
