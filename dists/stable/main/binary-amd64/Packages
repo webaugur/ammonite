@@ -1,3 +1,23 @@
+Package: ammonite-beadm
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 80
+Depends: zfsutils-linux
+Filename: pool/main/a/ammonite-beadm/ammonite-beadm_0.1.0-1_all.deb
+Size: 21280
+MD5sum: db39e0c64a127ec6c90c4e754ce1f666
+SHA1: da2c7e1074aa3dc4b978535ab420ff0774707fb4
+SHA256: ca654c5109304042bb24ec7156af39bd2bddba9a472a1495e66112fcf10e9ff6
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: ZFS boot environment manager (beadm) and dracut pivot module
+ OpenSolaris-inspired boot environment management for ZFS root systems on
+ Ammonite OS. Ships /usr/sbin/beadm, the 90indiana-be dracut boot-pivot
+ module, and an apt pre-invoke snapshot hook that no-ops safely when / is
+ not on ZFS.
+
 Package: ammonite-chrome
 Version: 0.2.5-1
 Architecture: amd64
@@ -119,6 +139,29 @@ Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
  windows. DING is not disabled automatically; switch with gnome-extensions.
 
 Package: ammonite-desktop
+Version: 0.4.13-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 80
+Depends: ammonite-shell (>= 0.4.15-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-3), ammonite-splash (>= 0.1.13-1), ammonite-coredump, ammonite-sound-nanny, ammonite-chrome, chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, sanoid, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Recommends: ammonite-initramfs
+Enhances: ammonite-shell
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.13-1_all.deb
+Size: 27380
+MD5sum: 18f356e3ae5fb5f2b9e09fc98e173a28
+SHA1: 5828fdbdf8ccb5cc63d1652ada5fb27c49b75128
+SHA256: 1a1f80b744274e1077e71d5066061dd079e8d3343d2f75ee41d647504ade7773
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-desktop
 Version: 0.4.7-1
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
@@ -183,6 +226,26 @@ Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
  transparent ~/Desktop window to the desktop layer, so the desktop gets the
  same freeform icon canvas, Clean Up commands and menus as Ammonite folder
  windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-dtrace-kit
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 72
+Depends: bpftrace, bpfcc-tools, strace
+Recommends: bpftool
+Filename: pool/main/a/ammonite-dtrace-kit/ammonite-dtrace-kit_0.1.0-1_all.deb
+Size: 15204
+MD5sum: f0d6bfe3982615d7a164cc1eedcf6d46
+SHA1: 08ce2cb297c6e0450b5eaa4c9b42b8ef6005d951
+SHA256: 6a6955a82b9ac1f352025657c8fabdda8bd499504b5eaea6ecadb52e50735938
+Section: devel
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: DTrace-style eBPF/bpftrace toolkit for Ammonite OS
+ Wraps Linux bpftrace, bpfcc-tools, and strace behind Solaris/DTrace-style
+ subcommands and ships 7 custom ZFS/I/O/syscall bpftrace scripts under
+ /usr/share/indiana-dtrace/.
 
 Package: ammonite-fonts-noto
 Version: 0.1.0-1
@@ -301,6 +364,25 @@ Description: early initramfs display and audio driver preload for Ammonite
  .
  Allowlist only: PERC/RAID/HBA/storage/ZFS drivers (mpt3sas, mpt2sas,
  megaraid_sas, ahci, nvme, zfs, spl, md_*, dm_*, scsi_*) are never preloaded.
+
+Package: ammonite-installer
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 440
+Depends: zfsutils-linux, dosfstools, gdisk, efibootmgr, systemd-ukify, systemd-boot-efi, rsync, debootstrap
+Filename: pool/main/a/ammonite-installer/ammonite-installer_0.1.0-1_all.deb
+Size: 372468
+MD5sum: 3b48006ab241485d5548427e44646a18
+SHA1: 91595f40dc2c05e300bbf304b9ab337ee4b637c9
+SHA256: d98045669aeeff3ea3621cef94a09fd88f281071ab8ae7aa56ed5e2bc038c6ab
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite OS Live ISO ZFS-root installer
+ Whole-disk ZFS-root installer for Ammonite OS Live media, setting up ZFS
+ pools, boot environments, Time Slider, zram, and direct-EFI UKI boot.
+ Intended for Live ISO images rather than installed systems.
 
 Package: ammonite-lang-chr
 Version: 0.1.0-1
@@ -739,6 +821,26 @@ Description: lean zero-flicker boot splash (Plymouth replacement) for Ammonite
  Installed side by side with Plymouth: nothing is enabled until you run
  systemctl enable (see /usr/share/doc/ammonite-splash/README.md).
 
+Package: ammonite-time-slider
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 68
+Depends: sanoid, python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1
+Filename: pool/main/a/ammonite-time-slider/ammonite-time-slider_0.1.0-1_all.deb
+Size: 18196
+MD5sum: c5ca38e30841712f462b1f90079b1bb2
+SHA1: 2101ea883c243913ef9c0d58f5001942ebbb6948
+SHA256: 510d660418a874764ae96d88e0485d224b2e960dd456f5f86e854febd33351b9
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: ZFS snapshot Time Slider browser for Ammonite OS
+ OpenSolaris-inspired Time Slider GUI for browsing, comparing, and restoring
+ earlier versions of files and folders from ZFS snapshots (.zfs/snapshot).
+ Ships the desktop launcher, Files right-click Scripts entry, and template
+ /etc/sanoid/sanoid.conf configuration.
+
 Package: ammonite-top-menubar
 Version: 2.0-1
 Architecture: all
@@ -921,6 +1023,31 @@ Description: Lean system-wide policy for Google Chrome
  spellcheck, and Chrome's generative-AI features (GenAI, AI Mode, Gemini).
  Google Sync, Widevine DRM, hardware acceleration, omnibox search
  suggestions and built-in Translate are left alone.
+
+Package: chrome-polish
+Version: 1.1.0
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Enhances: google-chrome-stable, chromium
+Filename: pool/main/a/chrome-polish/chrome-polish_1.1.0_all.deb
+Size: 1590
+MD5sum: 7ba1c2d33e8ee5150c21ee89d01bb54e
+SHA1: 182f0c82707d0646d90b5b91fd2c011e33bc05ae
+SHA256: 378e90d71c1fe31e114504c338f9a181a80089cf505320c5b490410c4b23fb90
+Section: web
+Priority: optional
+Description: Lean system-wide policy for Google Chrome and Chromium
+ Installs managed enterprise policy files under
+ /etc/opt/chrome/policies/managed/ (chrome-polish.json,
+ hardware-acceleration.json, indianadell-no-ai.json) and mirrors them into
+ /etc/chromium/policies/managed/ via symlinks.
+ Turns on Memory Saver and hardware acceleration, disables network
+ prediction/prerendering and background mode, caps the disk cache at 256 MiB,
+ and turns off metrics and crash reporting, URL-keyed data collection,
+ promotions, feedback surveys, Privacy Sandbox ad features, shopping lists,
+ the Lens overlay, cloud spellcheck, and Chrome's generative-AI features
+ (GenAI, AI Mode, Gemini). Google Sync, Widevine DRM, omnibox search
+ suggestions, and built-in Translate are left alone.
 
 Package: gnome-shell-extension-top-menubar
 Version: 1.0-1
