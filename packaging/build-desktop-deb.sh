@@ -8,7 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-desktop
-UPSTREAM=0.4.13
+UPSTREAM=0.4.14
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 # --desktop / --close-desktop were added in ammonite-shell 0.4.0-1; the
 # transporter beam-in this package turns on at login was ported from the boot
@@ -146,6 +146,11 @@ enabled-extensions=['ammonite-desktop@webaugur.com', 'apps-menu@gnome-shell-exte
 disable-user-extensions=false
 welcome-dialog-last-shown-version='999'
 
+[org/gnome/desktop/interface]
+icon-theme='Ammonite-Cherokee-WildPotato'
+accent-color='green'
+color-scheme='prefer-dark'
+
 [org/gnome/desktop/background]
 picture-uri='file:///usr/share/ammonite-chrome/clans/wallpapers/wildpotato-light.jpg'
 picture-uri-dark='file:///usr/share/ammonite-chrome/clans/wallpapers/wildpotato-dark.jpg'
@@ -161,6 +166,14 @@ cat > "$ROOT/etc/dconf/db/local.d/02-ammonite-polish" <<'EOF'
 start-in-overview=false
 favorite-apps=['org.gnome.Nautilus.desktop', 'com.webaugur.AmmoniteChrome.desktop', 'org.gnome.Ptyxis.desktop', 'com.webaugur.Ammonite.TimeSlider.desktop', 'org.gnome.Settings.desktop']
 EOF
+
+# 2026-12-18 (webaugur/ammonite#42, #43): expose ammonite-chrome's Cherokee Seven Clans
+# icon themes under /usr/share/icons/ via symlinks (zero file duplication, no hicolor overwrite)
+# so icon-theme='Ammonite-Cherokee-WildPotato' works out of the box for every user.
+mkdir -p "$ROOT/usr/share/icons"
+for theme in Ammonite-Cherokee Ammonite-Cherokee-Bird Ammonite-Cherokee-Blue              Ammonite-Cherokee-Deer Ammonite-Cherokee-LongHair Ammonite-Cherokee-Paint              Ammonite-Cherokee-WildPotato Ammonite-Cherokee-Wolf; do
+  ln -s "/usr/share/ammonite-chrome/clans/icons/$theme" "$ROOT/usr/share/icons/$theme"
+done
 
 cat > "$ROOT/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
@@ -227,6 +240,18 @@ sh -n "$ROOT/DEBIAN/postinst"
 
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
+$PKG (0.4.14-1) stable; urgency=medium
+
+  * Default desktop theme to Wild Potato Clan in /etc/dconf/db/local.d/00-ammonite:
+    icon-theme='Ammonite-Cherokee-WildPotato', accent-color='green',
+    color-scheme='prefer-dark', paired with wildpotato-light.jpg and
+    wildpotato-dark.jpg wallpapers (webaugur/ammonite#42, #43).
+  * Symlink the 8 Ammonite-Cherokee* icon themes from
+    /usr/share/ammonite-chrome/clans/icons/ into /usr/share/icons/ without
+    touching hicolor or duplicating files.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
 $PKG (0.4.13-1) stable; urgency=medium
 
   * Ship /etc/dconf/profile/user, /etc/dconf/db/local.d/00-ammonite (with

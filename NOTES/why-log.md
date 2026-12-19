@@ -271,3 +271,7 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
 - Added packaging/dtrace-kit + build-ammonite-dtrace-kit.sh (ammonite-dtrace-kit 0.1.0-1).
 - Added packaging/installer + build-ammonite-installer.sh (ammonite-installer 0.1.0-1, kept separate from ammonite-desktop for Live ISO only).
 - Updated packaging/build-desktop-deb.sh to ammonite-desktop 0.4.13-1: ships /etc/dconf/profile/user, /etc/dconf/db/local.d/00-ammonite (paired wildpotato-light.jpg / wildpotato-dark.jpg), /etc/dconf/db/local.d/02-ammonite-polish, runs dconf update in postinst, and depends on ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, chrome-polish (>= 1.1.0), ammonite-splash (>= 0.1.13-1), ammonite-shell (>= 0.4.15-1).
+
+### 2026-12-18 — ammonite-desktop 0.4.14-1: Wild Potato Clan as default theme (#42, #43)
+- Set Wild Potato Clan defaults in /etc/dconf/db/local.d/00-ammonite: icon-theme='Ammonite-Cherokee-WildPotato', accent-color='green', color-scheme='prefer-dark', paired with wildpotato-light.jpg and wildpotato-dark.jpg.
+- Exposed the 8 Ammonite-Cherokee* icon themes under /usr/share/icons/ via symlinks to /usr/share/ammonite-chrome/clans/icons/ (zero duplication, no hicolor overwrite).
