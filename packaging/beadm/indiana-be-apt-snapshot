@@ -1,0 +1,7 @@
+#!/bin/sh
+# Ammonite: apt pre-invoke helper (setup-boot-environments.sh hook). Snapshot the booted BE only
+# when / is ZFS; on a non-ZFS live session do nothing and stay silent.
+[ -x /usr/sbin/beadm ] || exit 0
+[ "$(findmnt -n -o FSTYPE / 2>/dev/null)" = zfs ] || exit 0
+/usr/sbin/beadm apt-snapshot || true
+exit 0

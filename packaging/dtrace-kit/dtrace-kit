@@ -1,0 +1,49 @@
+#!/bin/bash
+# dtrace-kit — DTrace-style tracing on IndianaDell / Ammonite with bpftrace + BCC (eBPF).
+# Solaris names map to their Linux twins; custom bpftrace scripts live in /usr/share/indiana-dtrace/.
+#
+#   dtrace-kit list                 what is available
+#   sudo dtrace-kit TOOL [ARGS...]  run one, e.g.:
+#     sudo dtrace-kit opensnoop -n chrome     files opened (BCC opensnoop)
+#     sudo dtrace-kit execsnoop               every new process
+#     sudo dtrace-kit iosnoop                 block I/O with latency (biosnoop)
+#     sudo dtrace-kit zfsslower 10            ZFS reads/writes/opens/fsyncs slower than 10 ms
+#     sudo dtrace-kit zfs-latency             histograms of zfs_read/zfs_write/zfs_fsync latency (Ctrl-C to print)
+#     sudo dtrace-kit truss -p PID            syscalls of a process (strace -f, Solaris truss)
+#   sudo dtrace-kit -e 'PROGRAM'      raw bpftrace one-liner (dtrace -n), e.g.
+#     sudo dtrace-kit -e 'tracepoint:syscalls:sys_enter_openat { printf("%s %s\n", comm, str(args.filename)); }'
+set -euo pipefail
+BT_DIR=${DTRACE_KIT_DIR:-/usr/share/indiana-dtrace}
+usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
+# Solaris/DTrace-toolkit name -> BCC tool (Ubuntu suffix -bpfcc)
+bcc_for() {
+  case $1 in
+    opensnoop|execsnoop|biosnoop|biolatency|biotop|zfsslower|zfsdist|syscount|profile|offcputime|runqlat|tcpconnect|tcpaccept|tcplife|tcpretrans|cachestat|funccount|funclatency|trace|stackcount|filetop|fileslower|killsnoop|statsnoop|mountsnoop|oomkill|capable|vfsstat|hardirqs|softirqs|wakeuptime) echo "$1-bpfcc" ;;
+    iosnoop) echo biosnoop-bpfcc ;;
+    iotop) echo biotop-bpfcc ;;
+    dapptrace|dtruss) echo "" ;;
+    *) echo "" ;;
+  esac
+}
+case ${1:-list} in
+  -h|--help) usage ;;
+  list)
+    echo "bpftrace scripts ($BT_DIR):"
+    for f in "$BT_DIR"/*.bt; do [ -e "$f" ] && printf '  %-18s %s\n' "$(basename "$f" .bt)" "$(sed -n 's/^\/\/ *//p' "$f" | head -n1)"; done
+    echo "BCC tools (Solaris/DTraceToolkit names):"
+    for t in opensnoop execsnoop iosnoop biolatency iotop zfsslower zfsdist syscount profile offcputime runqlat tcpconnect tcplife cachestat funccount trace stackcount filetop killsnoop oomkill capable; do
+      b=$(bcc_for "$t"); command -v "$b" >/dev/null 2>&1 && printf '  %-18s -> %s\n' "$t" "$b"
+    done
+    echo "  truss / dtruss     -> strace -f"
+    printf 'bpftrace: %s   BTF: %s\n' "$(bpftrace --version 2>/dev/null || echo missing)" "$( [ -r /sys/kernel/btf/vmlinux ] && echo yes || echo NO)"
+    ;;
+  -e) shift; exec bpftrace -e "$@" ;;
+  truss|dtruss) shift; command -v strace >/dev/null 2>&1 || { echo "strace missing: sudo apt install strace" >&2; exit 1; }; exec strace -f -tt "$@" ;;
+  *)
+    t=$1; shift
+    if [ -f "$BT_DIR/$t.bt" ]; then exec bpftrace "$BT_DIR/$t.bt" "$@"; fi
+    b=$(bcc_for "$t")
+    if [ -n "$b" ] && command -v "$b" >/dev/null 2>&1; then exec "$b" "$@"; fi
+    if command -v "$t-bpfcc" >/dev/null 2>&1; then exec "$t-bpfcc" "$@"; fi
+    echo "dtrace-kit: unknown tool '$t' (dtrace-kit list)" >&2; exit 2 ;;
+esac

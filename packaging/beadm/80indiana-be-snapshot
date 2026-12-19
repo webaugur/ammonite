@@ -1,0 +1,5 @@
+// Ammonite / IndianaDell: snapshot the booted boot environment (root tree + /boot) before dpkg runs.
+// Throttled to one per APT_THROTTLE_MIN minutes; a failure never blocks apt.
+// Make one bootable: sudo beadm create -e BE@SNAP NAME
+// indiana-be-apt-snapshot does nothing unless / is ZFS, so apt on a live session stays silent.
+DPkg::Pre-Invoke { "if [ -x /usr/sbin/indiana-be-apt-snapshot ]; then /usr/sbin/indiana-be-apt-snapshot; fi"; };

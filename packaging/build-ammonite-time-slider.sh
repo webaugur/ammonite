@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Build ammonite-time-slider (Architecture: all): ZFS Time Slider GUI,
+# launcher, Files Scripts menu entry, and sanoid template configuration.
+# See webaugur/ammonite#46.
+# Usage: packaging/build-ammonite-time-slider.sh [outdir]
+set -euo pipefail
+
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+SRC="$REPO/packaging/time-slider"
+OUT="${1:-$REPO/packaging/out}"
+PKG=ammonite-time-slider
+DEBVER="${AMMONITE_DEBVER:-0.1.0-1}"
+ROOT="${TMPDIR:-/tmp}/$PKG-root"
+
+python3 -m py_compile "$SRC/ammonite-time-slider"
+sh -n "$SRC/nautilus-script-time-slider"
+
+rm -rf "$ROOT"
+mkdir -p "$ROOT/DEBIAN"   "$ROOT/usr/bin"   "$ROOT/usr/share/applications"   "$ROOT/usr/share/doc/$PKG"   "$ROOT/etc/skel/.local/share/nautilus/scripts"   "$ROOT/etc/sanoid"
+chmod 755 "$ROOT" "$ROOT/DEBIAN"
+
+install -m 755 "$SRC/ammonite-time-slider" "$ROOT/usr/bin/ammonite-time-slider"
+install -m 644 "$SRC/com.webaugur.Ammonite.TimeSlider.desktop"   "$ROOT/usr/share/applications/com.webaugur.Ammonite.TimeSlider.desktop"
+install -m 755 "$SRC/nautilus-script-time-slider"   "$ROOT/etc/skel/.local/share/nautilus/scripts/Time Slider"
+install -m 644 "$SRC/sanoid.conf" "$ROOT/etc/sanoid/sanoid.conf"
+
+cat > "$ROOT/DEBIAN/conffiles" <<'EOC'
+/etc/sanoid/sanoid.conf
+EOC
+
+cat > "$ROOT/DEBIAN/postinst" <<'EOS'
+#!/bin/sh
+set -e
+if [ "$1" = "configure" ]; then
+  if command -v systemctl >/dev/null 2>&1; then
+    for d in /etc/systemd/system /usr/lib/systemd/system /lib/systemd/system; do
+      if [ -e "$d/sanoid.timer" ]; then
+        systemctl enable sanoid.timer >/dev/null 2>&1 || true
+        break
+      fi
+    done
+  fi
+fi
+exit 0
+EOS
+chmod 755 "$ROOT/DEBIAN/postinst"
+sh -n "$ROOT/DEBIAN/postinst"
+
+cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
+cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
+$PKG ($DEBVER) stable; urgency=medium
+
+  * Initial Debian package: ships /usr/bin/ammonite-time-slider, desktop
+    launcher, Files Scripts menu entry, and /etc/sanoid/sanoid.conf
+    templates (webaugur/ammonite#46).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+EOC
+gzip -9n -f "$ROOT/usr/share/doc/$PKG/changelog.Debian"
+
+( cd "$ROOT" && find usr etc -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum > DEBIAN/md5sums )
+SIZE="$(du -ks "$ROOT/usr" "$ROOT/etc" | awk '{s+=$1} END{print s}')"
+
+cat > "$ROOT/DEBIAN/control" <<EOC
+Package: $PKG
+Version: $DEBVER
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: $SIZE
+Depends: sanoid, python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: ZFS snapshot Time Slider browser for Ammonite OS
+ OpenSolaris-inspired Time Slider GUI for browsing, comparing, and restoring
+ earlier versions of files and folders from ZFS snapshots (.zfs/snapshot).
+ Ships the desktop launcher, Files right-click Scripts entry, and template
+ /etc/sanoid/sanoid.conf configuration.
+EOC
+
+mkdir -p "$OUT"
+DEB="$OUT/${PKG}_${DEBVER}_all.deb"
+SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "$REPO" log -1 --format=%ct)}"   dpkg-deb --root-owner-group -Zxz --build "$ROOT" "$DEB" >/dev/null
+echo "Built: $DEB"

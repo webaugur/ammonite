@@ -1,0 +1,3 @@
+#!/usr/bin/env bpftrace
+// Syscall counts by process name (dtrace -n 'syscall:::entry { @[execname] = count(); }'). Ctrl-C to print.
+tracepoint:raw_syscalls:sys_enter { @[comm] = count(); }

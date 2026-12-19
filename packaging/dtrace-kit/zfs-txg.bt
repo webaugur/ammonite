@@ -1,0 +1,9 @@
+#!/usr/bin/env bpftrace
+// ZFS transaction group sync times: one line per spa_sync (txg number, ms), histogram on Ctrl-C.
+kprobe:spa_sync { @s[tid] = nsecs; @txg[tid] = arg1; }
+kretprobe:spa_sync /@s[tid]/ {
+  $ms = (nsecs - @s[tid]) / 1000000;
+  time("%H:%M:%S "); printf("txg %d synced in %d ms\n", @txg[tid], $ms);
+  @sync_ms = hist($ms); delete(@s, tid); delete(@txg, tid);
+}
+END { clear(@s); clear(@txg); }

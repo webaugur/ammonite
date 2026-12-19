@@ -1,0 +1,362 @@
+#!/usr/bin/env python3
+"""ammonite-time-slider — OpenSolaris Time Slider for Ammonite / IndianaDell.
+
+Scrub through the ZFS snapshots of any file or folder (the read-only copies under <dataset>/.zfs/snapshot),
+see what changed against now, open an old version, compare text files, or restore a copy next to the
+original (never overwrites anything). Snapshots come from sanoid (autosnap_*), beadm, or anything else.
+
+  ammonite-time-slider [PATH|file:///URI]        (no argument: current directory)
+  ammonite-time-slider --list PATH               print the versions as text (no GUI)
+"""
+import datetime as _dt
+import difflib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.parse
+
+APP_ID = "com.webaugur.Ammonite.TimeSlider"
+_NAME_PATTERNS = [
+    (re.compile(r"(\d{4})-(\d{2})-(\d{2})_(\d{2}):(\d{2}):(\d{2})"), True),   # sanoid autosnap_2026-12-12_23:15:00_hourly
+    (re.compile(r"(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})"), True),        # beadm-apt-20261212-231500
+    (re.compile(r"(\d{4})-(\d{2})-(\d{2})"), False),                           # nanny-weekly-2026-12-12
+]
+
+
+def to_path(arg):
+    if arg.startswith("file://"):
+        return urllib.parse.unquote(urllib.parse.urlparse(arg).path)
+    return arg
+
+
+def find_snapshot_root(path):
+    """Walk up from path to the dataset root that has .zfs/snapshot. Returns (root, relpath) or (None, None)."""
+    p = os.path.abspath(path)
+    d = p if os.path.isdir(p) else os.path.dirname(p)
+    while not os.path.isdir(d):          # a deleted file/folder: start from the nearest existing parent
+        d = os.path.dirname(d)
+    dev = os.stat(d).st_dev
+    while True:
+        if os.path.isdir(os.path.join(d, ".zfs", "snapshot")):
+            return d, os.path.relpath(p, d)
+        parent = os.path.dirname(d)
+        if parent == d or os.stat(parent).st_dev != dev:   # never leave this filesystem (mount boundary)
+            return None, None
+        d = parent
+
+
+def dataset_for(root):
+    try:
+        src = subprocess.run(["findmnt", "-n", "-o", "SOURCE", "-T", root], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return re.sub(r"\[.*\]$", "", src) or None
+
+
+def snapshot_times(dataset):
+    """{snapname: epoch} from zfs list (works without root); {} if zfs is not usable."""
+    if not dataset:
+        return {}
+    try:
+        out = subprocess.run(["zfs", "list", "-H", "-p", "-t", "snapshot", "-o", "name,creation", "-d", "1", dataset],
+                             capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    times = {}
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 2 and "@" in parts[0] and parts[1].isdigit():
+            times[parts[0].split("@", 1)[1]] = int(parts[1])
+    return times
+
+
+def time_from_name(name):
+    for rx, has_time in _NAME_PATTERNS:
+        m = rx.search(name)
+        if m:
+            g = [int(x) for x in m.groups()]
+            try:
+                return _dt.datetime(*g).timestamp() if has_time else _dt.datetime(g[0], g[1], g[2]).timestamp()
+            except ValueError:
+                continue
+    return None
+
+
+def signature(path):
+    """What 'changed' means: file -> (size, mtime); folder -> sorted (name, size, mtime) of entries."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return None
+    if os.path.isdir(path) and not os.path.islink(path):
+        try:
+            names = sorted(os.listdir(path))
+        except OSError:
+            return ("dir-unreadable",)
+        sig = []
+        for n in names:
+            try:
+                s = os.lstat(os.path.join(path, n))
+                sig.append((n, s.st_size, int(s.st_mtime)))
+            except OSError:
+                sig.append((n, -1, -1))
+        return ("dir", tuple(sig))
+    return ("file", st.st_size, int(st.st_mtime))
+
+
+class Version:
+    def __init__(self, label, path, when, snap=None):
+        self.label, self.path, self.when, self.snap = label, path, when, snap
+
+    def __repr__(self):
+        return "Version(%r, %r)" % (self.label, self.path)
+
+
+def list_versions(path, only_changes=True, times=None):
+    """Newest first. First entry is 'Now' (if the path still exists). only_changes drops versions identical to the newer one."""
+    path = os.path.abspath(path)
+    root, rel = find_snapshot_root(path)
+    out = []
+    if os.path.lexists(path):
+        out.append(Version("Now", path, _dt.datetime.now().timestamp()))
+    if root is None:
+        return out
+    snapdir = os.path.join(root, ".zfs", "snapshot")
+    if times is None:
+        times = snapshot_times(dataset_for(root))
+    try:
+        snaps = os.listdir(snapdir)
+    except OSError:
+        snaps = []
+    found = []
+    for s in snaps:
+        cand = os.path.normpath(os.path.join(snapdir, s, rel))
+        if os.path.lexists(cand):
+            when = times.get(s) or time_from_name(s)
+            if when is None:
+                try:
+                    when = os.lstat(cand).st_mtime
+                except OSError:
+                    when = 0
+            found.append(Version(s, cand, when, s))
+    found.sort(key=lambda v: v.when, reverse=True)
+    out.extend(found)
+    if not only_changes:
+        return out
+    kept, last = [], object()
+    for v in out:
+        sig = signature(v.path)
+        if sig != last:
+            kept.append(v)
+        last = sig
+    return kept
+
+
+def dir_changes(old_dir, new_dir):
+    """[(status, name)] with status in added/removed/changed/same, comparing an old version against now."""
+    def entries(d):
+        try:
+            return {n: os.lstat(os.path.join(d, n)) for n in os.listdir(d)}
+        except OSError:
+            return {}
+    old, new = entries(old_dir), entries(new_dir)
+    res = []
+    for n in sorted(set(old) | set(new), key=str.lower):
+        if n not in new:
+            res.append(("removed since", n))
+        elif n not in old:
+            res.append(("added since", n))
+        elif (old[n].st_size, int(old[n].st_mtime)) != (new[n].st_size, int(new[n].st_mtime)):
+            res.append(("changed since", n))
+        else:
+            res.append(("same", n))
+    return res
+
+
+def restore_name(original, when):
+    base = os.path.basename(original.rstrip("/"))
+    stem, ext = os.path.splitext(base) if not os.path.isdir(original) else (base, "")
+    stamp = _dt.datetime.fromtimestamp(when).strftime("%Y-%m-%d %H.%M")
+    d = os.path.dirname(original.rstrip("/"))
+    cand = os.path.join(d, "%s (restored %s)%s" % (stem, stamp, ext))
+    i = 2
+    while os.path.lexists(cand):
+        cand = os.path.join(d, "%s (restored %s %d)%s" % (stem, stamp, i, ext))
+        i += 1
+    return cand
+
+
+def restore_copy(version_path, original, when):
+    """Copy an old version next to the original under a new name. Returns the new path. Never overwrites."""
+    dest = restore_name(original, when)
+    if os.path.isdir(version_path) and not os.path.islink(version_path):
+        shutil.copytree(version_path, dest, symlinks=True)
+    else:
+        shutil.copy2(version_path, dest, follow_symlinks=False)
+    return dest
+
+
+def text_diff(old, new, limit=400000):
+    try:
+        with open(old, "rb") as f:
+            a = f.read(limit)
+        with open(new, "rb") as f:
+            b = f.read(limit)
+    except OSError as e:
+        return "cannot read: %s" % e
+    if b"\0" in a[:8192] or b"\0" in b[:8192]:
+        return "binary file: %d bytes then, %d bytes now; %s" % (len(a), len(b), "identical" if a == b else "different")
+    d = difflib.unified_diff(a.decode("utf-8", "replace").splitlines(), b.decode("utf-8", "replace").splitlines(),
+                             "then", "now", lineterm="", n=3)
+    return "\n".join(d) or "(no differences)"
+
+
+def fmt_when(ts):
+    return _dt.datetime.fromtimestamp(ts).strftime("%a %Y-%m-%d %H:%M")
+
+
+def run_gui(path):
+    import gi
+    gi.require_version("Gtk", "4.0")
+    from gi.repository import Gio, GLib, Gtk
+
+    class Win(Gtk.ApplicationWindow):
+        def __init__(self, app, target):
+            super().__init__(application=app, title="Time Slider")
+            self.set_default_size(820, 600)
+            self.target = os.path.abspath(target)
+            self.versions = []
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            for m in ("top", "bottom", "start", "end"):
+                getattr(box, "set_margin_" + m)(12)
+            self.set_child(box)
+            self.title = Gtk.Label(xalign=0)
+            self.title.set_markup("<b>%s</b>" % GLib.markup_escape_text(self.target))
+            self.title.set_ellipsize(3)
+            box.append(self.title)
+            row = Gtk.Box(spacing=8)
+            self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 1, 1)
+            self.scale.set_hexpand(True)
+            self.scale.set_draw_value(False)
+            self.scale.set_inverted(True)  # right = now, like Time Slider
+            self.scale.connect("value-changed", lambda *_: self.show_version())
+            row.append(self.scale)
+            self.only = Gtk.CheckButton(label="Only changes")
+            self.only.set_active(True)
+            self.only.connect("toggled", lambda *_: self.reload())
+            row.append(self.only)
+            box.append(row)
+            self.when = Gtk.Label(xalign=0)
+            box.append(self.when)
+            sw = Gtk.ScrolledWindow(vexpand=True)
+            self.view = Gtk.TextView(editable=False, monospace=True, cursor_visible=False)
+            sw.set_child(self.view)
+            box.append(sw)
+            btns = Gtk.Box(spacing=8)
+            for label, cb in (("Open this version", self.open_version), ("Show in Files", self.show_in_files),
+                              ("Compare with now", self.compare), ("Restore a copy", self.restore)):
+                b = Gtk.Button(label=label)
+                b.connect("clicked", lambda _b, f=cb: f())
+                btns.append(b)
+            box.append(btns)
+            self.reload()
+
+        def cur(self):
+            if not self.versions:
+                return None
+            return self.versions[int(round(self.scale.get_value()))]
+
+        def reload(self):
+            self.versions = list_versions(self.target, only_changes=self.only.get_active())
+            n = max(len(self.versions) - 1, 0)
+            self.scale.set_range(0, max(n, 1))
+            self.scale.clear_marks()
+            for i, v in enumerate(self.versions):
+                self.scale.add_mark(i, Gtk.PositionType.BOTTOM, None)
+            self.scale.set_sensitive(n > 0)
+            self.scale.set_value(0)
+            self.show_version()
+
+        def say(self, text):
+            self.view.get_buffer().set_text(text)
+
+        def show_version(self):
+            v = self.cur()
+            if v is None:
+                self.when.set_text("No snapshots of this path (is it on ZFS, and is Time Slider / sanoid running?)")
+                self.say("")
+                return
+            i = self.versions.index(v)
+            self.when.set_markup("<b>%s</b>   %s   (%d of %d versions)" % (
+                GLib.markup_escape_text(v.label), fmt_when(v.when), i + 1, len(self.versions)))
+            if os.path.isdir(v.path):
+                if v.snap is None:
+                    lines = sorted(os.listdir(v.path), key=str.lower)
+                    self.say("\n".join(lines))
+                else:
+                    ch = dir_changes(v.path, self.target)
+                    marks = {"added since": "+ ", "removed since": "- ", "changed since": "~ ", "same": "  "}
+                    self.say("+ added since then   - gone now (restorable)   ~ changed since then\n\n" +
+                             "\n".join(marks[s] + n for s, n in ch))
+            else:
+                try:
+                    st = os.lstat(v.path)
+                    head = "%d bytes, modified %s\n\n" % (st.st_size, fmt_when(st.st_mtime))
+                    with open(v.path, "rb") as f:
+                        data = f.read(65536)
+                    body = "(binary file)" if b"\0" in data else data.decode("utf-8", "replace")
+                    self.say(head + body)
+                except OSError as e:
+                    self.say(str(e))
+
+        def open_version(self):
+            v = self.cur()
+            if v:
+                Gio.AppInfo.launch_default_for_uri(Gio.File.new_for_path(v.path).get_uri(), None)
+
+        def show_in_files(self):
+            v = self.cur()
+            if v:
+                d = v.path if os.path.isdir(v.path) else os.path.dirname(v.path)
+                Gio.AppInfo.launch_default_for_uri(Gio.File.new_for_path(d).get_uri(), None)
+
+        def compare(self):
+            v = self.cur()
+            if v and v.snap and os.path.isfile(v.path) and os.path.isfile(self.target):
+                self.say(text_diff(v.path, self.target))
+            elif v and v.snap and os.path.isdir(v.path):
+                self.show_version()
+
+        def restore(self):
+            v = self.cur()
+            if not v or not v.snap:
+                return
+            try:
+                dest = restore_copy(v.path, self.target, v.when)
+                self.when.set_text("Restored a copy: %s" % dest)
+            except OSError as e:
+                self.when.set_text("Restore failed: %s" % e)
+
+    app = Gtk.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app.connect("activate", lambda a: Win(a, path).present())
+    return app.run([sys.argv[0]])
+
+
+def main(argv):
+    args = [a for a in argv[1:] if a]
+    if args and args[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    if args and args[0] == "--list":
+        path = to_path(args[1]) if len(args) > 1 else os.getcwd()
+        for v in list_versions(path):
+            print("%s\t%s\t%s" % (fmt_when(v.when), v.label, v.path))
+        return 0
+    path = to_path(args[0]) if args else os.getcwd()
+    return run_gui(path)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

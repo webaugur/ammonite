@@ -8,12 +8,12 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-desktop
-UPSTREAM=0.4.12
+UPSTREAM=0.4.13
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 # --desktop / --close-desktop were added in ammonite-shell 0.4.0-1; the
 # transporter beam-in this package turns on at login was ported from the boot
 # preview in ammonite-shell 0.4.11-1.
-MINSHELL="${AMMONITE_MIN_SHELL:-0.4.14-1}"
+MINSHELL="${AMMONITE_MIN_SHELL:-0.4.15-1}"
 UUID=ammonite-desktop@webaugur.com
 SRC="$REPO/extensions/$UUID"
 ROOT="${TMPDIR:-/tmp}/ammonite-desktop-root"
@@ -130,6 +130,38 @@ cat > "$ROOT/etc/systemd/system/session-.scope.d/10-ammonite-stop-timeout.conf" 
 TimeoutStopSec=5s
 EOF
 
+# 2026-12-18 (webaugur/ammonite#43): package desktop dconf defaults and
+# paired Wild Potato light/dark wallpapers from ammonite-chrome so Display Mode
+# Light/Dark switches wallpapers out of the box without Live ISO script injection.
+mkdir -p "$ROOT/etc/dconf/profile" "$ROOT/etc/dconf/db/local.d"
+cat > "$ROOT/etc/dconf/profile/user" <<'EOF'
+user-db:user
+system-db:local
+EOF
+
+cat > "$ROOT/etc/dconf/db/local.d/00-ammonite" <<'EOF'
+# Ammonite desktop defaults
+[org/gnome/shell]
+enabled-extensions=['ammonite-desktop@webaugur.com', 'apps-menu@gnome-shell-extensions.gcampax.github.com', 'places-menu@gnome-shell-extensions.gcampax.github.com', 'top-menubar@webaugur.com']
+disable-user-extensions=false
+welcome-dialog-last-shown-version='999'
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/ammonite-chrome/clans/wallpapers/wildpotato-light.jpg'
+picture-uri-dark='file:///usr/share/ammonite-chrome/clans/wallpapers/wildpotato-dark.jpg'
+picture-options='zoom'
+
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/ammonite-chrome/clans/wallpapers/wildpotato-dark.jpg'
+EOF
+
+cat > "$ROOT/etc/dconf/db/local.d/02-ammonite-polish" <<'EOF'
+# Ammonite desktop polish: land on the desktop, default dock favorites
+[org/gnome/shell]
+start-in-overview=false
+favorite-apps=['org.gnome.Nautilus.desktop', 'com.webaugur.AmmoniteChrome.desktop', 'org.gnome.Ptyxis.desktop', 'com.webaugur.Ammonite.TimeSlider.desktop', 'org.gnome.Settings.desktop']
+EOF
+
 cat > "$ROOT/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
@@ -183,6 +215,10 @@ if [ "$1" = configure ]; then
   if command -v journalctl >/dev/null 2>&1; then
     journalctl --vacuum-size=256M --vacuum-time=14d >/dev/null 2>&1 || true
   fi
+  # Compile /etc/dconf/db/local.d/* into /etc/dconf/db/local.
+  if command -v dconf >/dev/null 2>&1; then
+    dconf update >/dev/null 2>&1 || true
+  fi
 fi
 exit 0
 EOF
@@ -191,6 +227,18 @@ sh -n "$ROOT/DEBIAN/postinst"
 
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
+$PKG (0.4.13-1) stable; urgency=medium
+
+  * Ship /etc/dconf/profile/user, /etc/dconf/db/local.d/00-ammonite (with
+    paired wildpotato-light.jpg and wildpotato-dark.jpg from ammonite-chrome
+    so Display Mode Light/Dark swaps wallpapers out of the box), and
+    /etc/dconf/db/local.d/02-ammonite-polish, running dconf update in postinst
+    (webaugur/ammonite#43).
+  * Depend on ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, and
+    chrome-polish (>= 1.1.0) (webaugur/ammonite#45, #46).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
 $PKG (0.4.12-1) stable; urgency=medium
 
   * Ships the signed Ammonite APT source /etc/apt/sources.list.d/ammonite.list and
@@ -322,7 +370,7 @@ gzip -9n -f "$ROOT/usr/share/doc/$PKG/changelog.Debian"
 
 find "$ROOT/usr" -type d -exec chmod 755 {} +
 find "$ROOT/usr" -type f -exec chmod 644 {} +
-( cd "$ROOT" && find usr -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum > DEBIAN/md5sums )
+( cd "$ROOT" && find usr etc -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum > DEBIAN/md5sums )
 
 SIZE="$(du -ks "$ROOT/usr" | cut -f1)"
 cat > "$ROOT/DEBIAN/control" <<EOF
@@ -331,7 +379,7 @@ Version: $DEBVER
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-3), ammonite-splash (>= 0.1.10-1), ammonite-coredump, ammonite-sound-nanny, ammonite-chrome, chrome-polish, ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, zfsutils-linux, zfs-zed, sanoid, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Depends: ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-3), ammonite-splash (>= 0.1.13-1), ammonite-coredump, ammonite-sound-nanny, ammonite-chrome, chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, sanoid, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
 Enhances: ammonite-shell
 Recommends: ammonite-initramfs
 Section: utils

@@ -1,0 +1,5 @@
+#!/usr/bin/env bpftrace
+// Who forces ZFS intent-log commits (fsync/O_SYNC) and how long they wait, per process (us).
+kprobe:zil_commit { @s[tid] = nsecs; }
+kretprobe:zil_commit /@s[tid]/ { @us[comm] = hist((nsecs - @s[tid]) / 1000); @count[comm] = count(); delete(@s, tid); }
+END { clear(@s); }

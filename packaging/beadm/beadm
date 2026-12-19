@@ -1,0 +1,358 @@
+#!/bin/bash
+# beadm — Project Indiana / OpenSolaris style ZFS Boot Environments for IndianaDell / Ammonite (Tower5810).
+#
+# Layout it expects (Ubuntu ZFS installer layout, what Tower5810 has):
+#   rpool/ROOT/ubuntu_<be>   mountpoint=/   (+ children srv, usr/local, var/lib, var/lib/dpkg, var/log ...)
+#   bpool/BOOT/ubuntu_<be>   mountpoint=/boot (kernels + initrds; GRUB-compatible pool)
+#   /boot/efi                FAT ESP; the machine boots Unified Kernel Images (UKIs) straight from UEFI:
+#                            EFI/Linux/ammonite-current.efi (+ -previous) for the ORIGINAL BE (setup-efi-uki.sh),
+#                            EFI/Linux/ammonite-be-<be>.efi + UEFI entry "Ammonite BE: <be>" for every other BE.
+# A BE = recursive clone of the root dataset tree + a clone of its /boot dataset + its own UKI.
+# /home (rpool/USERDATA), /Documents and /Library are shared by every BE, like Solaris.
+# Inactive BEs keep canmount=noauto; the dracut pre-pivot hook (90indiana-be) flips canmount at every boot so
+# only the booted BE's datasets auto-mount, and hands systemd a fresh zfs-list.cache.
+#
+# Usage: beadm [--dry-run] COMMAND ...
+#   list [-s] [-H]                 BEs (Active: N = booted now, R = boots next), -s also snapshots
+#   create [-e BE|BE@snap] [-d "description"] [-F] [--no-uki] NAME
+#                                  new BE cloned from the booted BE (or BE / a snapshot, e.g. an apt snapshot)
+#   activate [-t] NAME             boot NAME on every boot (first in UEFI BootOrder); -t = next boot only (BootNext)
+#   destroy [-F] NAME              remove a BE (not the booted one, not the original), its UKI and UEFI entry
+#   mount NAME DIR | unmount NAME  mount a BE tree (with /boot) somewhere to look at or chroot into it
+#   snapshot [NAME] [SNAP]         recursive snapshot of a BE (root tree + /boot)
+#   apt-snapshot                   what the apt hook calls: throttled snapshot of the booted BE + pruning
+#   uki-refresh [--quiet] [NAME]   rebuild a BE's UKI (kernel hooks inside a non-original BE call this)
+# Config: /etc/default/indiana-be (ORIGINAL_BE, APT_KEEP, APT_THROTTLE_MIN, BOOT_MIN_FREE_MB, UKI_RESERVE_MB, BOOT_CONTAINER, DS_PREFIX)
+# Run as root (sudo). --dry-run prints the changes and needs no root.
+set -euo pipefail
+
+CONF=${BEADM_CONF:-/etc/default/indiana-be}
+ORIGINAL_BE=""
+APT_KEEP=6
+BOOT_MIN_FREE_MB=600
+APT_THROTTLE_MIN=10
+UKI_RESERVE_MB=350
+BOOT_CONTAINER=bpool/BOOT
+DS_PREFIX=ubuntu_
+ROOT_CONTAINER=""
+# shellcheck disable=SC1090
+[ -r "$CONF" ] && . "$CONF"
+ESP=${BEADM_ESP:-/boot/efi}
+UKI_DIR=$ESP/EFI/Linux
+STUB=${UKI_STUB:-/usr/lib/systemd/boot/efi/linuxx64.efi.stub}
+PROC_CMDLINE=${BEADM_PROC_CMDLINE:-/proc/cmdline}
+RUNDIR=/run/beadm
+PROP=org.webaugur.be
+DRY=0; QUIET=0
+
+log()  { [ "$QUIET" -eq 1 ] || echo "$*"; }
+warn() { echo "beadm: WARN: $*" >&2; }
+die()  { echo "beadm: ERROR: $*" >&2; exit 1; }
+act()  { if [ "$DRY" -eq 1 ]; then echo "  [dry-run] $*" >&2; else "$@"; fi; }
+usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
+need_root() { [ "$DRY" -eq 1 ] || [ "$(id -u)" -eq 0 ] || die "run with sudo (or add --dry-run)"; }
+valid_name() { printf '%s' "$1" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$' || die "bad BE name '$1' (letters, digits, . _ -; max 40)"; }
+
+booted_ds() {
+  local t toks=()
+  read -r -a toks < "$PROC_CMDLINE" || true
+  for t in "${toks[@]}"; do
+    case $t in root=ZFS=*) echo "${t#root=ZFS=}"; return 0 ;; root=zfs:*) echo "${t#root=zfs:}"; return 0 ;; esac
+  done
+  return 1
+}
+BOOTED_DS=$(booted_ds || true)
+[ -n "$ROOT_CONTAINER" ] || ROOT_CONTAINER=${BOOTED_DS%/*}
+[ -n "$ROOT_CONTAINER" ] || die "cannot tell the root container: no root=ZFS=... on the kernel command line and ROOT_CONTAINER unset"
+BOOTED_BE=${BOOTED_DS##*/}; BOOTED_BE=${BOOTED_BE#"$DS_PREFIX"}
+[ -n "$ORIGINAL_BE" ] || ORIGINAL_BE=$BOOTED_BE
+
+be_ds()   { echo "$ROOT_CONTAINER/$DS_PREFIX$1"; }
+boot_ds() { echo "$BOOT_CONTAINER/$DS_PREFIX$1"; }
+ds_exists() { zfs list -H -o name "$1" >/dev/null 2>&1; }
+be_exists() { ds_exists "$(be_ds "$1")"; }
+be_names() { zfs list -H -o name -d 1 -t filesystem "$ROOT_CONTAINER" 2>/dev/null | sed 1d | sed "s|^$ROOT_CONTAINER/||; s|^$DS_PREFIX||"; }
+uki_file()  { if [ "$1" = "$ORIGINAL_BE" ]; then echo "$UKI_DIR/ammonite-current.efi"; else echo "$UKI_DIR/ammonite-be-$1.efi"; fi; }
+uki_label() { if [ "$1" = "$ORIGINAL_BE" ]; then echo "Ammonite Direct EFI"; else echo "Ammonite BE: $1"; fi; }
+uki_loader(){ if [ "$1" = "$ORIGINAL_BE" ]; then printf '%s\n' '\EFI\Linux\ammonite-current.efi'; else printf '\\EFI\\Linux\\ammonite-be-%s.efi\n' "$1"; fi; }
+bootnum_for() {
+  efibootmgr 2>/dev/null | awk -F'\t' -v want="$1" '
+    match($1, /^Boot[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][* ] /) { n=substr($1,5,4); l=substr($1,RLENGTH+1); if (l==want) { print n; exit } }'
+}
+# canmount a dataset should have when its BE is booted (saved by create / the pivot hook)
+saved_canmount() {
+  local s; s=$(zfs get -H -o value "$PROP:canmount" "$1" 2>/dev/null || echo -)
+  case $s in on|off|noauto) echo "$s" ;; *) zfs get -H -o value canmount "$1" ;; esac
+}
+
+newest_kernel() { # DIR -> version with both vmlinuz and initrd.img
+  local v
+  find "$1" -maxdepth 1 -name 'vmlinuz-*' -printf '%f\n' 2>/dev/null | sed 's/^vmlinuz-//' | sort -V -r | while read -r v; do
+    if [ -e "$1/initrd.img-$v" ]; then echo "$v"; break; fi
+  done || true
+}
+# grep -c, not grep -q: with pipefail, grep -q's early exit makes lsinitrd die of SIGPIPE and the pipeline fail.
+initrd_has_hook() { [ "$(lsinitrd "$1" 2>/dev/null | grep -c 'indiana-be-pivot' || true)" -gt 0 ]; }
+
+# ---------- UKI ----------
+build_uki() { # NAME BOOTDIR CMDLINE
+  local name=$1 bootdir=$2 cmdline=$3 kv out est free cf
+  [ "$name" != "$ORIGINAL_BE" ] || die "the original BE '$ORIGINAL_BE' uses ammonite-current.efi; rebuild it with: sudo /usr/local/sbin/ammonite-uki --build-only"
+  command -v ukify >/dev/null 2>&1 || die "ukify missing: sudo apt install systemd-ukify systemd-boot-efi"
+  kv=$(newest_kernel "$bootdir"); [ -n "$kv" ] || die "no vmlinuz-*/initrd.img-* pair in $bootdir"
+  out=$(uki_file "$name")
+  est=$(( $(stat -c %s "$bootdir/vmlinuz-$kv") + $(stat -c %s "$bootdir/initrd.img-$kv") + 1048576 ))
+  free=$(df -Pk "$ESP" | awk 'NR==2{print $4*1024}')
+  if [ -e "$out" ]; then free=$(( free + $(stat -c %s "$out") )); fi
+  if [ $(( free - est )) -lt $(( UKI_RESERVE_MB * 1048576 )) ]; then
+    die "ESP $ESP: $((free/1048576)) MiB free, UKI ~$((est/1048576)) MiB, must keep $UKI_RESERVE_MB MiB for ammonite-uki rebuilds. Destroy an old BE first (beadm destroy NAME)."
+  fi
+  log "UKI for BE $name: kernel $kv, root=ZFS=$(be_ds "$name") -> $out (~$((est/1048576)) MiB)"
+  if [ "$DRY" -eq 1 ]; then echo "  [dry-run] ukify build --linux $bootdir/vmlinuz-$kv --initrd $bootdir/initrd.img-$kv --cmdline '$cmdline' --output $out"; return 0; fi
+  initrd_has_hook "$bootdir/initrd.img-$kv" || warn "initrd.img-$kv in BE $name has no indiana-be pre-pivot hook; that BE may mount another BE's /var datasets"
+  mkdir -p "$UKI_DIR"; cf=$(mktemp); printf '%s' "$cmdline" > "$cf"
+  if ! ukify build --linux "$bootdir/vmlinuz-$kv" --initrd "$bootdir/initrd.img-$kv" --cmdline "@$cf" --uname "$kv" \
+      --stub "$STUB" --output "$out.tmp" >/dev/null; then rm -f "$cf" "$out.tmp"; die "ukify failed"; fi
+  rm -f "$cf"; sync; mv -f "$out.tmp" "$out"; sync
+}
+ensure_entry() { # NAME -> prints bootnum
+  local name=$1 label loader n dev disk part order
+  label=$(uki_label "$name"); loader=$(uki_loader "$name")
+  n=$(bootnum_for "$label" || true)
+  if [ -n "$n" ]; then echo "$n"; return 0; fi
+  dev=$(findmnt -n -o SOURCE --target "$ESP"); disk="/dev/$(lsblk -ndo PKNAME "$dev" | head -n1)"; part=$(lsblk -ndo PARTN "$dev" | head -n1 | tr -d ' ')
+  if [ "$DRY" -eq 1 ]; then echo "  [dry-run] efibootmgr -c -d $disk -p $part -L \"$label\" -l '$loader' (added at the END of BootOrder)" >&2; echo NEW; return 0; fi
+  order=$(efibootmgr | sed -n 's/^BootOrder: *//p')
+  efibootmgr -c -d "$disk" -p "$part" -L "$label" -l "$loader" >/dev/null
+  n=$(bootnum_for "$label"); [ -n "$n" ] || die "efibootmgr did not create \"$label\""
+  # efibootmgr -c puts the new entry first; keep the old order with the new one last (activate decides the order)
+  if [ -n "$order" ]; then efibootmgr -o "$order,$n" >/dev/null; fi
+  echo "$n"
+}
+cmdline_for() { # NAME [ETC_KERNEL_CMDLINE_FILE]
+  local f=${2:-/etc/kernel/cmdline} c
+  if [ -s "$f" ]; then c=$(tr '\n' ' ' < "$f"); else c=$(tr ' ' '\n' < "$PROC_CMDLINE" | grep -Ev '^(BOOT_IMAGE|initrd)=' | tr '\n' ' '); fi
+  printf '%s' "$c" | sed -E "s#root=(ZFS=|zfs:)[^ ]*#root=ZFS=$(be_ds "$1")#; s/ +/ /g; s/^ //; s/ \$//"
+}
+
+# ---------- mount helpers ----------
+mount_tree() { # NAME DIR
+  local name=$1 dir=$2 root d mp
+  root=$(be_ds "$name")
+  act mkdir -p "$dir"
+  act mount -t zfs -o zfsutil "$root" "$dir"
+  zfs list -H -o name -r -t filesystem "$root" | sed 1d | while read -r d; do
+    [ "$(saved_canmount "$d")" != off ] || continue
+    mp=$(zfs get -H -o value mountpoint "$d"); case $mp in /*) ;; *) continue ;; esac
+    act mkdir -p "$dir$mp"; act mount -t zfs -o zfsutil "$d" "$dir$mp"
+  done
+  if ds_exists "$(boot_ds "$name")"; then act mkdir -p "$dir/boot"; act mount -t zfs -o zfsutil "$(boot_ds "$name")" "$dir/boot"; fi
+}
+
+# ---------- commands ----------
+cmd_list() {
+  local snaps=0 H=0 next first n flags bn ds used cr mp desc
+  while [ $# -gt 0 ]; do case $1 in -s) snaps=1 ;; -H) H=1 ;; *) die "list: unknown option $1" ;; esac; shift; done
+  next=$(efibootmgr 2>/dev/null | sed -n 's/^BootNext: *//p'); first=$(efibootmgr 2>/dev/null | sed -n 's/^BootOrder: *//p' | cut -d, -f1)
+  [ "$H" -eq 1 ] || printf '%-16s %-6s %-11s %-8s %-17s %s\n' BE Active Mountpoint Space Created Description
+  for n in $(be_names); do
+    flags=""; [ "$n" = "$BOOTED_BE" ] && flags=N
+    bn=$(bootnum_for "$(uki_label "$n")" || true)
+    if [ -n "$bn" ] && { [ "$bn" = "$next" ] || { [ -z "$next" ] && [ "$bn" = "$first" ]; }; }; then flags="${flags}R"; fi
+    [ -e "$(uki_file "$n")" ] || flags="${flags}!"
+    ds=$(be_ds "$n"); used=$(zfs list -H -o used "$ds"); cr=$(date -d "@$(zfs get -H -p -o value creation "$ds")" '+%Y-%m-%d %H:%M')
+    mp=-; [ "$n" = "$BOOTED_BE" ] && mp=/
+    desc=$(zfs get -H -o value "$PROP:desc" "$ds"); [ "$desc" != - ] || desc=""
+    if [ "$H" -eq 1 ]; then printf '%s;%s;%s;%s;%s;%s\n' "$n" "${flags:--}" "$mp" "$used" "$cr" "$desc"
+    else printf '%-16s %-6s %-11s %-8s %-17s %s\n' "$n" "${flags:--}" "$mp" "$used" "$cr" "$desc"; fi
+    if [ "$snaps" -eq 1 ]; then zfs list -H -t snapshot -o name,used,creation -d 1 "$ds" | sed "s|^$ds@|    @|"; fi
+  done
+  [ "$H" -eq 1 ] || echo "(N = booted now, R = boots next, ! = no UKI yet: beadm activate builds it)"
+}
+
+cmd_create() {
+  local src="" desc="" force=0 uki=1 name srcbe snap made_snap=0 sroot nroot d rel cm mp mnt bmnt h bm kv
+  local -a opts
+  while [ $# -gt 0 ]; do
+    case $1 in -e) shift; src=${1:-} ;; -d) shift; desc=${1:-} ;; -F) force=1 ;; --no-uki) uki=0 ;; -*) die "create: unknown option $1" ;; *) break ;; esac; shift
+  done
+  [ $# -eq 1 ] || die "usage: beadm create [-e BE|BE@snap] [-d desc] NAME"
+  name=$1; valid_name "$name"; need_root
+  if be_exists "$name"; then die "BE $name already exists"; fi
+  if ds_exists "$(boot_ds "$name")"; then die "$(boot_ds "$name") already exists"; fi
+  srcbe=${src%@*}; [ -n "$srcbe" ] || srcbe=$BOOTED_BE
+  snap=""; case $src in *@*) snap=${src#*@} ;; esac
+  be_exists "$srcbe" || die "source BE $srcbe not found"
+  sroot=$(be_ds "$srcbe"); nroot=$(be_ds "$name")
+  if [ -z "$snap" ]; then
+    snap="beadm-$name-$(date +%Y%m%d-%H%M%S)"; made_snap=1
+    log "Snapshot $sroot@$snap (recursive) and $(boot_ds "$srcbe")@$snap"
+    act zfs snapshot -r "$sroot@$snap"
+    if ds_exists "$(boot_ds "$srcbe")"; then act zfs snapshot "$(boot_ds "$srcbe")@$snap"; fi
+  else
+    ds_exists "$sroot@$snap" || die "snapshot $sroot@$snap not found (see: beadm list -s)"
+    ds_exists "$(boot_ds "$srcbe")@$snap" || die "$(boot_ds "$srcbe")@$snap not found: this snapshot has no matching /boot snapshot, so there is no kernel to boot it with"
+  fi
+  if [ "$DRY" -eq 0 ] && [ "$force" -eq 0 ]; then
+    bm=$(mktemp -d); mount -t zfs "$(boot_ds "$srcbe")@$snap" "$bm"
+    kv=$(newest_kernel "$bm")
+    if ! initrd_has_hook "$bm/initrd.img-$kv"; then
+      umount "$bm"; rmdir "$bm"
+      if [ "$made_snap" -eq 1 ]; then zfs destroy -r "$sroot@$snap"; zfs destroy "$(boot_ds "$srcbe")@$snap" 2>/dev/null || true; fi
+      die "initrd.img-$kv in that snapshot lacks the indiana-be pre-pivot hook (older than setup-boot-environments.sh). Booting it could mount another BE's /var. Use a newer snapshot, or -F."
+    fi
+    umount "$bm"; rmdir "$bm"
+  fi
+  log "Clone $sroot@$snap -> $nroot (recursive, canmount=noauto until booted)"
+  if [ "$DRY" -eq 1 ]; then
+    zfs list -H -o name -r -t filesystem "$sroot" | while read -r d; do rel=${d#"$sroot"}; echo "  [dry-run] zfs clone -o $PROP:canmount=$(saved_canmount "$d") -o canmount=noauto|off $d@$snap $nroot$rel"; done
+  else
+    zfs list -H -o name -r -t filesystem "$sroot" | while read -r d; do
+      rel=${d#"$sroot"}; cm=$(saved_canmount "$d")
+      if [ "$cm" = off ]; then opts=(-o "$PROP:canmount=off" -o canmount=off); else opts=(-o "$PROP:canmount=$cm" -o canmount=noauto); fi
+      mp=$(zfs get -H -s local -o value mountpoint "$d" 2>/dev/null || true); [ -z "$mp" ] || opts+=(-o "mountpoint=$mp")
+      zfs clone "${opts[@]}" "$d@$snap" "$nroot$rel"
+    done
+    zfs set "$PROP:origin-be=$srcbe@$snap" "$nroot"
+    [ -z "$desc" ] || zfs set "$PROP:desc=$desc" "$nroot"
+  fi
+  if [ "$DRY" -eq 1 ] || ds_exists "$(boot_ds "$srcbe")@$snap"; then
+    act zfs clone -o canmount=noauto -o mountpoint=/boot -o "$PROP:canmount=on" "$(boot_ds "$srcbe")@$snap" "$(boot_ds "$name")"
+  fi
+  # make the clone boot as itself: root= in its /etc/kernel/cmdline; its kernel hooks -> beadm uki-refresh
+  mnt=$RUNDIR/mnt-$name
+  log "Point the new BE's /etc/kernel/cmdline and kernel hooks at itself"
+  if [ "$DRY" -eq 1 ]; then echo "  [dry-run] mount $nroot on $mnt; etc/kernel/cmdline root=ZFS=$nroot; zz-ammonite-uki hooks -> beadm uki-refresh"; else
+    mkdir -p "$mnt"; mount -t zfs -o zfsutil "$nroot" "$mnt"
+    if [ -d "$mnt/etc/kernel" ]; then cmdline_for "$name" "$mnt/etc/kernel/cmdline" > "$mnt/etc/kernel/cmdline.tmp"; echo >> "$mnt/etc/kernel/cmdline.tmp"; mv -f "$mnt/etc/kernel/cmdline.tmp" "$mnt/etc/kernel/cmdline"; fi
+    for h in "$mnt/etc/kernel/postinst.d/zz-ammonite-uki" "$mnt/etc/initramfs/post-update.d/zz-ammonite-uki"; do
+      [ -e "$h" ] || continue
+      printf '%s\n' '#!/bin/sh' "# Installed by beadm create: this BE ($name) rebuilds its own UKI, not ammonite-current.efi." \
+        '[ -x /usr/sbin/beadm ] || exit 0' '/usr/sbin/beadm uki-refresh --quiet || echo "beadm: UKI rebuild failed; run: sudo beadm uki-refresh" >&2' 'exit 0' > "$h"
+      chmod 0755 "$h"
+    done
+    umount "$mnt"; rmdir "$mnt"
+  fi
+  if [ "$uki" -eq 1 ]; then
+    bmnt=$RUNDIR/boot-$name
+    if [ "$DRY" -eq 1 ]; then build_uki "$name" /boot "$(cmdline_for "$name")"; else
+      mkdir -p "$bmnt"; mount -t zfs -o zfsutil "$(boot_ds "$name")" "$bmnt"
+      if ! ( build_uki "$name" "$bmnt" "$(cmdline_for "$name")" ); then umount "$bmnt"; die "BE $name created but its UKI was not built (fix, then: sudo beadm uki-refresh $name)"; fi
+      umount "$bmnt"; rmdir "$bmnt"
+    fi
+    ensure_entry "$name" >/dev/null
+  fi
+  log "Created BE $name. Boot it once: sudo beadm activate -t $name && sudo systemctl reboot   (or pick \"$(uki_label "$name")\" in the F12 menu)"
+}
+
+cmd_uki_refresh() {
+  local name=$BOOTED_BE bmnt
+  while [ $# -gt 0 ]; do case $1 in --quiet) QUIET=1 ;; *) name=$1 ;; esac; shift; done
+  need_root; be_exists "$name" || die "no BE $name"
+  if [ "$name" = "$ORIGINAL_BE" ]; then act /usr/local/sbin/ammonite-uki --build-only --quiet; return 0; fi
+  if [ "$name" = "$BOOTED_BE" ]; then build_uki "$name" /boot "$(cmdline_for "$name")"; else
+    bmnt=$RUNDIR/boot-$name; act mkdir -p "$bmnt"; act mount -t zfs -o zfsutil "$(boot_ds "$name")" "$bmnt"
+    build_uki "$name" "$bmnt" "$(cmdline_for "$name")"; act umount "$bmnt"
+  fi
+  ensure_entry "$name" >/dev/null
+}
+
+cmd_activate() {
+  local temp=0 name n order
+  if [ "${1:-}" = -t ]; then temp=1; shift; fi
+  [ $# -eq 1 ] || die "usage: beadm activate [-t] NAME"
+  name=$1; need_root; be_exists "$name" || die "no BE $name"
+  [ -e "$(uki_file "$name")" ] || cmd_uki_refresh "$name"
+  n=$(ensure_entry "$name")
+  if [ "$temp" -eq 1 ]; then log "Next boot only: $(uki_label "$name") (Boot$n)"; act efibootmgr -n "$n" >/dev/null
+  else
+    order=$(efibootmgr | sed -n 's/^BootOrder: *//p' | tr ',' '\n' | grep -vx "$n" | paste -sd, -)
+    log "Every boot: $(uki_label "$name") (Boot$n) first in BootOrder"; act efibootmgr -o "$n${order:+,$order}" >/dev/null
+    if [ "$(efibootmgr 2>/dev/null | grep -c '^BootNext' || true)" -gt 0 ]; then act efibootmgr -N >/dev/null; fi
+  fi
+  [ "$name" = "$BOOTED_BE" ] || log "Reboot to use it: sudo systemctl reboot"
+}
+
+cmd_destroy() {
+  local force=0 name origin bo n a
+  if [ "${1:-}" = -F ]; then force=1; shift; fi
+  [ $# -eq 1 ] || die "usage: beadm destroy [-F] NAME"
+  name=$1; need_root; be_exists "$name" || die "no BE $name"
+  [ "$name" != "$BOOTED_BE" ] || die "cannot destroy the booted BE"
+  [ "$name" != "$ORIGINAL_BE" ] || die "the original BE $ORIGINAL_BE owns ammonite-current.efi; not destroying it"
+  if [ "$force" -eq 0 ] && [ "$DRY" -eq 0 ] && [ -t 0 ]; then printf 'Destroy BE %s (%s, %s)? [y/N] ' "$name" "$(be_ds "$name")" "$(boot_ds "$name")"; read -r a; case $a in y|Y) ;; *) exit 1 ;; esac; fi
+  origin=$(zfs get -H -o value origin "$(be_ds "$name")")
+  bo=$(zfs get -H -o value origin "$(boot_ds "$name")" 2>/dev/null || echo -)
+  n=$(bootnum_for "$(uki_label "$name")" || true)
+  if [ -n "$n" ]; then act efibootmgr -B -b "$n" >/dev/null; fi
+  act rm -f "$(uki_file "$name")"
+  act zfs destroy -r "$(be_ds "$name")"
+  if ds_exists "$(boot_ds "$name")"; then act zfs destroy -r "$(boot_ds "$name")"; fi
+  # drop the origin snapshots beadm made for this BE (apt and other snapshots are kept)
+  case ${origin#*@} in "beadm-$name-"*) act zfs destroy -r "$origin" || warn "kept $origin (still in use)" ;; esac
+  case ${bo#*@} in "beadm-$name-"*) act zfs destroy "$bo" || warn "kept $bo" ;; esac
+  log "Destroyed BE $name"
+}
+
+cmd_mount() {
+  [ $# -eq 2 ] || die "usage: beadm mount NAME DIR"
+  need_root; be_exists "$1" || die "no BE $1"; [ "$1" != "$BOOTED_BE" ] || die "$1 is booted (it is /)"
+  mount_tree "$1" "$2"; act mkdir -p "$RUNDIR"
+  if [ "$DRY" -eq 0 ]; then echo "$2" > "$RUNDIR/mounted-$1"; fi
+  log "BE $1 mounted on $2 (look around, or: sudo chroot $2)"
+}
+cmd_unmount() {
+  local d
+  [ $# -eq 1 ] || die "usage: beadm unmount NAME"
+  need_root; d=$(cat "$RUNDIR/mounted-$1" 2>/dev/null) || die "BE $1 is not mounted by beadm"
+  act umount -R "$d"; act rm -f "$RUNDIR/mounted-$1"
+}
+
+cmd_snapshot() {
+  local name=${1:-$BOOTED_BE} snap=${2:-beadm-$(date +%Y%m%d-%H%M%S)}
+  need_root; be_exists "$name" || die "no BE $name"
+  act zfs snapshot -r "$(be_ds "$name")@$snap"
+  if ds_exists "$(boot_ds "$name")"; then act zfs snapshot "$(boot_ds "$name")@$snap"; fi
+  log "Snapshot $name@$snap   (bootable copy: sudo beadm create -e $name@$snap NEWNAME)"
+}
+
+cmd_apt_snapshot() {
+  local ds now last snap old cl
+  need_root
+  be_exists "$BOOTED_BE" || return 0
+  ds=$(be_ds "$BOOTED_BE"); now=$(date +%s)
+  last=$(zfs list -H -p -t snapshot -o name,creation -s creation -d 1 "$ds" | awk -F'\t' '$1 ~ /@beadm-apt-/ {c=$2} END {print c+0}')
+  if [ $(( now - last )) -lt $(( APT_THROTTLE_MIN * 60 )) ]; then return 0; fi
+  snap=beadm-apt-$(date +%Y%m%d-%H%M%S)
+  cmd_snapshot "$BOOTED_BE" "$snap" | sed 's/^/beadm: /'
+  # prune the oldest apt snapshots: beyond APT_KEEP, or while the boot pool has less than BOOT_MIN_FREE_MB free
+  # (every initrd rebuild leaves an ~90 MB old initrd held by the newest snapshot, and bpool is small)
+  local total i=0 bpool avail
+  total=$(zfs list -H -t snapshot -o name -d 1 "$ds" | grep -c '@beadm-apt-' || true)
+  bpool=${BOOT_CONTAINER%%/*}
+  zfs list -H -t snapshot -o name -s creation -d 1 "$ds" | grep '@beadm-apt-' | while read -r old; do
+    i=$((i + 1)); [ "$i" -lt "$total" ] || break   # never drop the snapshot just taken
+    avail=$(zfs list -H -p -o avail "$bpool" 2>/dev/null || echo 0)
+    if [ $((total - i + 1)) -le "$APT_KEEP" ] && [ "$avail" -ge $((BOOT_MIN_FREE_MB * 1048576)) ]; then break; fi
+    old=${old#*@}
+    cl=$(zfs get -H -o value clones "$ds@$old"); case $cl in ""|-) ;; *) continue ;; esac
+    act zfs destroy -r "$ds@$old" 2>/dev/null || true
+    if ds_exists "$(boot_ds "$BOOTED_BE")@$old"; then act zfs destroy "$(boot_ds "$BOOTED_BE")@$old" 2>/dev/null || true; fi
+  done
+}
+
+if [ "${1:-}" = --dry-run ]; then DRY=1; shift; fi
+cmd=${1:-list}; [ $# -eq 0 ] || shift
+case $cmd in
+  list) cmd_list "$@" ;;
+  create) cmd_create "$@" ;;
+  activate) cmd_activate "$@" ;;
+  destroy) cmd_destroy "$@" ;;
+  mount) cmd_mount "$@" ;;
+  unmount|umount) cmd_unmount "$@" ;;
+  snapshot) cmd_snapshot "$@" ;;
+  apt-snapshot) cmd_apt_snapshot "$@" ;;
+  uki-refresh) cmd_uki_refresh "$@" ;;
+  -h|--help|help) usage ;;
+  *) die "unknown command $cmd (try --help)" ;;
+esac

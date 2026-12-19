@@ -1,0 +1,6 @@
+#!/bin/sh
+# Files: right-click > Scripts > Time Slider (IndianaDell setup-time-slider.sh)
+first=$(printf '%s
+' "$NAUTILUS_SCRIPT_SELECTED_FILE_PATHS" | sed -n 1p)
+[ -n "$first" ] || first=$NAUTILUS_SCRIPT_CURRENT_URI
+exec /usr/bin/ammonite-time-slider "$first"

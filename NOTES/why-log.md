@@ -264,3 +264,10 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
 - Cause: ammonite-shell 0.4.14-1 was built from the clean worktree Ammonite-ind73 (ind73-apt-iso, 6ecb83258, based on 8159b8a5c), so the 20 uncommitted files in ~/Documents/Grok_Automation/Ammonite (+1,774/-245) and their untracked dependencies were not in the package: transporter beam sound reverted to the old 43,823-byte file, Properties nanny/versions pages, versions emblem, pointer-anchored menus, no-jump-scroll canvas fix, Mutter defaults/page and Blueprint stamp gone.
 - Fix: committed the 20 files plus their untracked dependencies (90_ammonite-mutter.gschema.override, nautilus-mutter-settings-page.[ch], compile-blueprints.sh) and the untracked packaging scripts (shell-all, shell-greeter, fonts-noto) on ammonite-main as e2d024d62; merged ind73-apt-iso (6ecb83258, .desktop label fix + ammonite-desktop 0.4.12-1) cleanly as 4e2551035; removed the Ammonite-ind73 worktree (its only extra files were build outputs identical to published debs; branch ind73-apt-iso kept).
 - packaging/build-deb.sh UPSTREAM 0.4.11 -> 0.4.15.
+
+### 2026-12-18 — Package Time Slider, beadm, dtrace-kit, installer, and desktop dconf defaults (#43, #45, #46)
+- Added packaging/time-slider + build-ammonite-time-slider.sh (ammonite-time-slider 0.1.0-1).
+- Added packaging/beadm + build-ammonite-beadm.sh (ammonite-beadm 0.1.0-1).
+- Added packaging/dtrace-kit + build-ammonite-dtrace-kit.sh (ammonite-dtrace-kit 0.1.0-1).
+- Added packaging/installer + build-ammonite-installer.sh (ammonite-installer 0.1.0-1, kept separate from ammonite-desktop for Live ISO only).
+- Updated packaging/build-desktop-deb.sh to ammonite-desktop 0.4.13-1: ships /etc/dconf/profile/user, /etc/dconf/db/local.d/00-ammonite (paired wildpotato-light.jpg / wildpotato-dark.jpg), /etc/dconf/db/local.d/02-ammonite-polish, runs dconf update in postinst, and depends on ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, chrome-polish (>= 1.1.0), ammonite-splash (>= 0.1.13-1), ammonite-shell (>= 0.4.15-1).

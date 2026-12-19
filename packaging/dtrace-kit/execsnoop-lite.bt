@@ -1,0 +1,3 @@
+#!/usr/bin/env bpftrace
+// New processes with their arguments (classic execsnoop in bpftrace).
+tracepoint:syscalls:sys_enter_execve { time("%H:%M:%S "); printf("%-7d %-7d ", pid, curtask->real_parent->tgid); join(args.argv); }

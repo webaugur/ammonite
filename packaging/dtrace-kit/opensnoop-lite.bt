@@ -1,0 +1,7 @@
+#!/usr/bin/env bpftrace
+// Files opened, with process, pid and result (classic opensnoop in bpftrace).
+tracepoint:syscalls:sys_enter_openat { @fname[tid] = args.filename; }
+tracepoint:syscalls:sys_exit_openat /@fname[tid]/ {
+  printf("%-16s %-7d %4d %s\n", comm, pid, args.ret, str(@fname[tid])); delete(@fname, tid);
+}
+END { clear(@fname); }

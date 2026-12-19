@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Time Slider
+GenericName=Previous Versions
+Comment=Browse and restore earlier versions of files and folders from ZFS snapshots
+Exec=/usr/bin/ammonite-time-slider %u
+Icon=document-open-recent
+Terminal=false
+Categories=Utility;System;FileTools;
+MimeType=inode/directory;
+Keywords=snapshot;zfs;restore;backup;history;previous;version;

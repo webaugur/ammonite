@@ -1,0 +1,635 @@
+#!/bin/bash
+# ammonite-install - install Ammonite OS from the running Live ISO onto a whole disk with a ZFS root,
+# Project Indiana boot environments (beadm), Time Slider snapshots (sanoid), dynamic zram swap,
+# direct-EFI Unified Kernel Image boot (no GRUB) and ammonite-splash on boot and shutdown.
+#
+# Layout (the one beadm, 90indiana-be and setup-boot-environments.sh expect; DS_PREFIX is empty):
+#   p1  1 GiB  EF00  FAT32 "AMMONITE-EFI"  -> /boot/efi   EFI/Linux/ammonite-current.efi (+ -previous)
+#                                                        EFI/BOOT/BOOTX64.EFI (firmware fallback copy)
+#   p2  2 GiB  BE00  bpool (ashift=12, compatibility=grub2, lz4)
+#                      bpool/BOOT            none  canmount=off
+#                      bpool/BOOT/ammonite   /boot                 (kernels + dracut initrds)
+#   p3  rest   BF00  rpool (ashift=12, zstd, atime=off, xattr=sa, posixacl, dnodesize=auto, formD)
+#                      rpool/ROOT            none  canmount=off
+#                      rpool/ROOT/ammonite   /     canmount=noauto  (bootfs; the original boot environment)
+#                      rpool/USERDATA        none  canmount=off
+#                      rpool/USERDATA/home   /home                  (Time Slider: sanoid "timeslider" template)
+#                      rpool/USERDATA/root   /root
+# The root tree is copied offline from the Live ISO's read-only squashfs (no network needed). In the new
+# system casper and initramfs-tools are replaced by dracut + zfs-dracut (the .debs ship on the ISO in
+# /usr/share/ammonite-install/debs), exactly like Tower5810, so beadm create/activate and the 90indiana-be
+# pre-pivot hook work out of the box. Kernel arguments: /etc/kernel/cmdline (root=ZFS=rpool/ROOT/ammonite).
+# Swap is zram only (zram-swap.service + ammonite-zram-setup: 75% of RAM, 2..32 GiB, zstd, priority 100).
+# After the copy, rpool/ROOT/ammonite@install and bpool/BOOT/ammonite@install are taken (a pristine,
+# bootable BE source: sudo beadm create -e ammonite@install fresh), then both pools are exported cleanly.
+#
+# Usage:
+#   sudo ammonite-install                          guided (asks for disk, hostname, user, password, timezone)
+#   sudo ammonite-install --disk /dev/vda --hostname ammonite --user demo --password-stdin \
+#        --timezone America/Indiana/Indianapolis --yes     unattended (password = first line of stdin)
+#   ammonite-install --dry-run --disk /dev/sdX ... validate everything and print the exact plan (no root needed)
+# Options:
+#   --disk DEV             whole target disk (ALL DATA ON IT IS DESTROYED)
+#   --hostname NAME        default: ammonite
+#   --user NAME            login name of the first user (member of sudo, adm, plugdev, netdev, audio, video, render)
+#   --fullname "Real Name" GECOS name (default: the login name)
+#   --password-stdin       read the user's password from the first line of stdin
+#   --timezone ZONE        e.g. America/Indiana/Indianapolis (default: the live session's zone, else UTC)
+#   --rpool NAME / --bpool NAME   pool names (default rpool / bpool; change them if another disk already has those)
+#   --no-autologin         text login on tty1 instead of starting GNOME for the user automatically
+#   --no-nvram             do not add the "Ammonite Direct EFI" UEFI boot entry (the BOOTX64.EFI fallback still boots)
+#   --source PATH          root tree or squashfs image to copy (default: the Live ISO's squashfs)
+#   --yes                  do not ask for confirmation (unattended mode)
+#   --dry-run              change nothing; print the plan (a disk that is in use is reported, not refused)
+#   --hold                 wait for Enter before exiting (used by the desktop launcher)
+#   --log FILE             default /var/log/ammonite-install.log (copied to the new system's /var/log)
+#   -h, --help | --version
+# 2026-12-13 Grok Bot: first version (David: "write the zfs installer. also make sure we have zram setup").
+set -euo pipefail
+VERSION=0.1.0
+export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+SHARE=${AMMONITE_INSTALL_SHARE:-/usr/share/ammonite-install}
+TARGET=${AMMONITE_INSTALL_TARGET:-/mnt/ammonite-target}
+RUN=/run/ammonite-install
+ESP_MIB=1024; BPOOL_MIB=2048; MIN_DISK_GIB=16
+BE=ammonite
+RPOOL=rpool; BPOOL=bpool
+DISK=""; HOST=""; UNAME=""; FULLNAME=""; PASS=""; TZONE=""; SOURCE=""
+PW_STDIN=0; YES=0; DRY=0; HOLD=0; AUTOLOGIN=1; NVRAM=1
+LOG=/var/log/ammonite-install.log
+BLOCKERS=()
+ZFS_CACHE_PROPS="name,mountpoint,canmount,atime,relatime,devices,exec,readonly,setuid,nbmand,encroot,keylocation,org.openzfs.systemd:requires,org.openzfs.systemd:requires-mounts-for,org.openzfs.systemd:before,org.openzfs.systemd:after,org.openzfs.systemd:wanted-by,org.openzfs.systemd:required-by,org.openzfs.systemd:nofail,org.openzfs.systemd:ignore"
+USER_GROUPS="sudo adm plugdev netdev audio video render lpadmin dialout"
+
+say()  { printf '%s\n' "$*"; }
+step() { printf '\n==> [%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
+warn() { printf 'WARN: %s\n' "$*" >&2; }
+die()  { printf 'ERROR: %s\n' "$*" >&2; hold_exit 1; }
+usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
+hold_exit() {
+  if [ "$HOLD" -eq 1 ] && [ -r /dev/tty ]; then printf '\nPress Enter to close this window. ' > /dev/tty; read -r _ < /dev/tty || true; fi
+  exit "$1"
+}
+blocker() { if [ "$DRY" -eq 1 ]; then BLOCKERS+=("$*"); say "BLOCKER (a real run stops here): $*"; else die "$*"; fi; }
+ask() { # ask VAR "prompt" [default]
+  local _v _p=$2; [ -z "${3:-}" ] || _p="$2 [$3]"
+  printf '%s: ' "$_p" > /dev/tty; IFS= read -r _v < /dev/tty || true
+  [ -n "$_v" ] || _v=${3:-}; printf -v "$1" '%s' "$_v"
+}
+
+while [ $# -gt 0 ]; do
+  case $1 in
+    --disk) DISK=${2:?--disk needs a value}; shift 2 ;;
+    --hostname) HOST=${2:?--hostname needs a value}; shift 2 ;;
+    --user) UNAME=${2:?--user needs a value}; shift 2 ;;
+    --fullname) FULLNAME=${2:?--fullname needs a value}; shift 2 ;;
+    --password-stdin) PW_STDIN=1; shift ;;
+    --timezone) TZONE=${2:?--timezone needs a value}; shift 2 ;;
+    --rpool) RPOOL=${2:?--rpool needs a value}; shift 2 ;;
+    --bpool) BPOOL=${2:?--bpool needs a value}; shift 2 ;;
+    --source) SOURCE=${2:?--source needs a value}; shift 2 ;;
+    --no-autologin) AUTOLOGIN=0; shift ;;
+    --no-nvram) NVRAM=0; shift ;;
+    --yes|-y) YES=1; shift ;;
+    --dry-run|-n) DRY=1; shift ;;
+    --hold) HOLD=1; shift ;;
+    --log) LOG=${2:?--log needs a value}; shift 2 ;;
+    --version) echo "ammonite-install $VERSION"; exit 0 ;;
+    -h|--help) usage; exit 0 ;;
+    *) printf 'ERROR: unknown option %s (try --help)\n' "$1" >&2; exit 2 ;;
+  esac
+done
+[ "$DRY" -eq 1 ] || [ "$(id -u)" -eq 0 ] || die "run as root: sudo ammonite-install   (or add --dry-run to only see the plan)"
+
+# ---------- disks ----------
+# Devices that hold the running live system (ISO medium, Ventoy stick, whatever backs the squashfs loop).
+live_disks() {
+  local m s d
+  for m in /cdrom /run/live/medium /isodevice /run/initramfs/live /run/initramfs/isoscan; do
+    s=$(findmnt -n -o SOURCE "$m" 2>/dev/null || true); [ -n "$s" ] && echo "$s"
+  done
+  if [ -e /dev/mapper/ammonite-rootfs ]; then lsblk -s -n -r -p -o NAME /dev/mapper/ammonite-rootfs 2>/dev/null || true; fi
+  for d in /sys/block/loop*; do
+    [ -r "$d/loop/backing_file" ] || continue
+    s=$(findmnt -n -o SOURCE --target "$(cat "$d/loop/backing_file")" 2>/dev/null || true)
+    case $s in /dev/*) echo "$s" ;; esac
+  done
+  return 0
+}
+live_disk_names() {
+  local s pk
+  live_disks | sort -u | while read -r s; do
+    [ -b "$s" ] || continue
+    pk=$(lsblk -n -d -o PKNAME "$s" 2>/dev/null | head -n1)
+    if [ -n "$pk" ]; then echo "$pk"; else basename "$s"; fi
+  done | sort -u
+}
+candidate_disks() {
+  local live n t
+  live=" $(live_disk_names | tr '\n' ' ') "
+  lsblk -d -n -r -o NAME,TYPE | while read -r n t; do
+    [ "$t" = disk ] || continue
+    case $n in zram*|ram*|loop*|sr*|fd*) continue ;; esac
+    case $live in *" $n "*) continue ;; esac
+    echo "$n"
+  done
+}
+disk_in_use() { # prints one reason per line, if any
+  local dev=$1 p mp imported=""
+  if command -v zpool >/dev/null 2>&1; then
+    imported=$(zpool status -P 2>/dev/null | awk '$1 ~ /^\/dev\// {print $1}' | while read -r v; do readlink -f "$v"; done)
+  fi
+  while read -r p mp; do [ -z "$mp" ] || echo "$p is mounted on $mp"; done < <(lsblk -n -r -p -o NAME,MOUNTPOINT "$dev" 2>/dev/null)
+  while read -r p; do
+    if grep -q "^$p " /proc/swaps 2>/dev/null; then echo "$p is active swap"; fi
+    case $(lsblk -n -d -o FSTYPE "$p" 2>/dev/null) in zfs_member) echo "$p has a ZFS pool label (it is wiped)";; esac
+    if [ -n "$imported" ] && printf '%s\n' "$imported" | grep -qx "$(readlink -f "$p")"; then echo "$p belongs to an IMPORTED ZFS pool"; fi
+  done < <(lsblk -n -r -p -o NAME "$dev" 2>/dev/null)
+  return 0
+}
+part_dev() { case $1 in *[0-9]) echo "${1}p$2" ;; *) echo "$1$2" ;; esac; }
+
+# ---------- guided questions ----------
+if [ -z "$DISK" ]; then
+  [ "$DRY" -eq 0 ] || die "--dry-run needs --disk"
+  [ "$YES" -eq 0 ] || die "--yes needs --disk"
+  [ -r /dev/tty ] || die "no terminal: use --disk ... --yes for an unattended install"
+  say "Ammonite OS installer $VERSION - installs onto a whole disk with a ZFS root and boot environments."
+  say ""; say "Disks you can install to (the live USB/DVD is not listed):"
+  mapfile -t cands < <(candidate_disks)
+  [ ${#cands[@]} -gt 0 ] || die "no installable disk found"
+  i=0; for n in "${cands[@]}"; do i=$((i + 1)); printf '  %d) %s\n' "$i" "$(lsblk -d -n -o NAME,SIZE,MODEL,TRAN "/dev/$n" | sed 's/  */ /g')"; done
+  pick=""
+  ask pick "Install to which disk (number or name)"
+  case $pick in
+    ''|*[!0-9]*) DISK=/dev/${pick#/dev/} ;;
+    *) { [ "$pick" -ge 1 ] && [ "$pick" -le ${#cands[@]} ]; } || die "no disk $pick"; DISK=/dev/${cands[$((pick - 1))]} ;;
+  esac
+fi
+INTERACTIVE=0; [ "$YES" -eq 0 ] && [ "$DRY" -eq 0 ] && INTERACTIVE=1
+if [ -z "$HOST" ]; then if [ "$INTERACTIVE" -eq 1 ]; then ask HOST "Computer name (hostname)" ammonite; else HOST=ammonite; fi; fi
+if [ -z "$UNAME" ]; then
+  [ "$INTERACTIVE" -eq 1 ] || die "--user is required with --yes / --dry-run"
+  ask FULLNAME "Your full name" ""
+  ask UNAME "Login name" "$(printf '%s' "${FULLNAME%% *}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')"
+fi
+[ -n "$FULLNAME" ] || FULLNAME=$UNAME
+if [ -z "$TZONE" ]; then
+  det=$(timedatectl show -p Timezone --value 2>/dev/null || true); [ -n "$det" ] || det=$(cat /etc/timezone 2>/dev/null || true); [ -n "$det" ] || det=UTC
+  if [ "$INTERACTIVE" -eq 1 ]; then ask TZONE "Time zone" "$det"; else TZONE=$det; fi
+fi
+if [ "$PW_STDIN" -eq 1 ]; then
+  IFS= read -r PASS || true
+  [ -n "$PASS" ] || die "--password-stdin: empty password on stdin"
+elif [ "$DRY" -eq 0 ]; then
+  [ -r /dev/tty ] || die "no terminal for the password: use --password-stdin"
+  while :; do
+    printf 'Password for %s: ' "$UNAME" > /dev/tty; IFS= read -rs PASS < /dev/tty; echo > /dev/tty
+    printf 'Repeat password: ' > /dev/tty; IFS= read -rs p2 < /dev/tty; echo > /dev/tty
+    if [ -z "$PASS" ]; then say "Empty password, try again."; elif [ "$PASS" != "$p2" ]; then say "Passwords differ, try again."; else break; fi
+  done
+  unset p2
+fi
+
+# ---------- validation ----------
+step "checks"
+DISK=$(readlink -f "$DISK")
+[ -b "$DISK" ] || die "$DISK is not a block device"
+DTYPE=$(lsblk -d -n -o TYPE "$DISK")
+case $DTYPE in disk|loop) ;; *) die "$DISK is a $DTYPE, not a whole disk (give the disk, not a partition)" ;; esac
+case " $(live_disk_names | tr '\n' ' ') " in *" $(basename "$DISK") "*) die "$DISK holds the running live system; pick another disk" ;; esac
+SIZE_B=$(lsblk -b -d -n -o SIZE "$DISK"); SIZE_GIB=$((SIZE_B / 1073741824))
+[ "$SIZE_GIB" -ge "$MIN_DISK_GIB" ] || blocker "$DISK is ${SIZE_GIB} GiB; at least ${MIN_DISK_GIB} GiB is needed"
+while read -r r; do
+  case $r in "") ;; *"(it is wiped)") say "note: $r" ;; *) blocker "$DISK is in use: $r" ;; esac
+done < <(disk_in_use "$DISK")
+printf '%s' "$HOST" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$' || die "bad hostname '$HOST' (letters, digits, -; max 63)"
+printf '%s' "$UNAME" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' || die "bad login name '$UNAME' (lowercase letters, digits, _ -; max 32)"
+case $UNAME in root|daemon|bin|sys|sync|games|man|lp|mail|news|uucp|proxy|www-data|backup|list|irc|nobody|systemd-*|messagebus|polkitd|syslog) die "login name '$UNAME' is reserved" ;; esac
+case $FULLNAME in *:*) die "full name must not contain ':'" ;; esac
+[ -f "/usr/share/zoneinfo/$TZONE" ] || die "unknown time zone '$TZONE' (see /usr/share/zoneinfo)"
+for p in "$RPOOL" "$BPOOL"; do printf '%s' "$p" | grep -Eq '^[A-Za-z][A-Za-z0-9_.-]{0,30}$' || die "bad pool name '$p'"; done
+[ "$RPOOL" != "$BPOOL" ] || die "--rpool and --bpool must differ"
+UEFI=0; [ -d /sys/firmware/efi ] && UEFI=1
+if [ "$UEFI" -eq 0 ] && [ "$NVRAM" -eq 1 ]; then warn "this live session was not booted in UEFI mode: no UEFI boot entry is written; the disk boots through EFI/BOOT/BOOTX64.EFI on a UEFI machine (legacy BIOS boot is not supported)"; NVRAM=0; fi
+missing=()
+for t in sgdisk mkfs.fat wipefs zpool zfs zgenhostid rsync chroot efibootmgr partx udevadm blkid findmnt; do command -v "$t" >/dev/null 2>&1 || missing+=("$t"); done
+[ -f "$SHARE/setup-efi-uki.sh" ] || missing+=("$SHARE/setup-efi-uki.sh")
+compgen -G "$SHARE/debs/dracut_*.deb" >/dev/null || missing+=("$SHARE/debs/dracut_*.deb")
+compgen -G "$SHARE/debs/zfs-dracut_*.deb" >/dev/null || missing+=("$SHARE/debs/zfs-dracut_*.deb")
+[ ${#missing[@]} -eq 0 ] || blocker "missing on this live system: ${missing[*]}"
+
+# Source tree: the squashfs behind casper (dm-verity checked), mounted read-only a second time.
+SRC=""; SRC_KIND="(none)"
+if [ -n "$SOURCE" ]; then
+  if [ -d "$SOURCE" ]; then SRC=$SOURCE; SRC_KIND="directory $SOURCE"
+  elif [ -f "$SOURCE" ] || [ -b "$SOURCE" ]; then SRC=$SOURCE; SRC_KIND="squashfs $SOURCE"
+  else die "--source $SOURCE not found"; fi
+elif [ -b /dev/mapper/ammonite-rootfs ]; then SRC=/dev/mapper/ammonite-rootfs; SRC_KIND="dm-verity squashfs /dev/mapper/ammonite-rootfs"
+else
+  while read -r d m; do
+    if [ "$m" != / ] && [ -x "$m/usr/bin/dpkg" ]; then SRC=$m; SRC_KIND="mounted squashfs $m ($d)"; break; fi
+  done < <(awk '$3 == "squashfs" {print $1, $2}' /proc/mounts)
+  if [ -z "$SRC" ]; then
+    for m in /cdrom/casper/filesystem.squashfs /run/live/medium/casper/filesystem.squashfs; do
+      if [ -f "$m" ]; then SRC=$m; SRC_KIND="squashfs image $m (not dm-verity checked)"; break; fi
+    done
+  fi
+fi
+[ -n "$SRC" ] || blocker "cannot find the live squashfs (not booted from the Ammonite Live ISO?); use --source"
+
+P1=$(part_dev "$DISK" 1); P2=$(part_dev "$DISK" 2); P3=$(part_dev "$DISK" 3)
+RP_GIB=$(( (SIZE_B / 1048576 - ESP_MIB - BPOOL_MIB - 2) / 1024 ))
+DRM=""
+for d in /sys/class/drm/card[0-9]*/device/driver; do [ -e "$d" ] && DRM="$DRM $(basename "$(readlink -f "$d")")"; done
+# shellcheck disable=SC2086  # word-split the driver list on purpose
+DRM=$(printf '%s\n' $DRM | grep -vx simpledrm | sort -u | tr '\n' ' ' | sed 's/ *$//' || true)
+CMDLINE="root=ZFS=$RPOOL/ROOT/$BE ro quiet splash"
+if [ "$AUTOLOGIN" -eq 1 ]; then SESSION="GNOME starts for $UNAME on tty1 (ammonite-autologin.service, no display manager)"; else SESSION="text login on tty1 (--no-autologin)"; fi
+if [ "$NVRAM" -eq 1 ]; then NVTXT="yes, first in BootOrder"; else NVTXT="no (--no-nvram or not booted in UEFI mode)"; fi
+if [ "$DRY" -eq 1 ]; then MODE="DRY RUN - nothing is changed"; else MODE="REAL RUN"; fi
+
+cat <<EOF
+
+Ammonite OS install plan ($MODE)
+  Disk:      $DISK  $(lsblk -d -n -o SIZE,MODEL,TRAN "$DISK" 2>/dev/null | sed 's/  */ /g')  - EVERYTHING ON IT IS ERASED
+  GPT:       $P1  ${ESP_MIB} MiB  EF00  FAT32 "AMMONITE-EFI" -> /boot/efi
+             $P2  ${BPOOL_MIB} MiB  BE00  ZFS pool $BPOOL (ashift=12, compatibility=grub2, lz4)
+             $P3  ~${RP_GIB} GiB  BF00  ZFS pool $RPOOL (ashift=12, zstd, atime=off, xattr=sa, posixacl, dnodesize=auto)
+  Datasets:  $RPOOL/ROOT/$BE -> / (canmount=noauto, bootfs)   $BPOOL/BOOT/$BE -> /boot
+             $RPOOL/USERDATA/home -> /home   $RPOOL/USERDATA/root -> /root   ($RPOOL/ROOT, $BPOOL/BOOT, $RPOOL/USERDATA: canmount=off)
+  Copy from: $SRC_KIND
+  System:    hostname $HOST, user $UNAME ("$FULLNAME"; groups: $USER_GROUPS), time zone $TZONE
+             $SESSION
+  initramfs: dracut + zfs-dracut (casper, initramfs-tools, zfs-initramfs removed), hostonly; modules:
+             zfs, 90indiana-be (beadm pre-pivot), 90ammonite-splash (DRM: ${DRM:-simpledrm only}), plymouth omitted
+  Boot:      /etc/kernel/cmdline = "$CMDLINE"
+             UKI /boot/efi/EFI/Linux/ammonite-current.efi via ammonite-uki (setup-efi-uki.sh; kernel/initramfs hooks rebuild it)
+             fallback copy /boot/efi/EFI/BOOT/BOOTX64.EFI; UEFI entry "Ammonite Direct EFI": $NVTXT
+  Swap:      zram only (zram-swap.service: 75% of RAM, 2..32 GiB, zstd, priority 100; vm.swappiness=100)
+  Snapshots: sanoid.timer on $RPOOL/USERDATA/home, Time Slider template (15 min x4, hourly x24, daily x14, weekly x4, monthly x6)
+             beadm: ORIGINAL_BE=$BE, apt pre-invoke BE snapshots; $RPOOL/ROOT/$BE@install + $BPOOL/BOOT/$BE@install
+  Finally:   zpool export $BPOOL; zpool export $RPOOL (clean first boot)
+EOF
+
+if [ "$DRY" -eq 1 ]; then
+  cat <<EOF
+
+Commands a real run executes, in order:
+  wipefs -a $DISK (and its partitions, zpool labelclear); sgdisk --zap-all $DISK
+  sgdisk -a 2048 -n1:1M:+${ESP_MIB}M -t1:EF00 -c1:AMMONITE-EFI -n2:0:+${BPOOL_MIB}M -t2:BE00 -c2:$BPOOL -n3:0:0 -t3:BF00 -c3:$RPOOL $DISK
+  mkfs.fat -F 32 -n AMMONITEESP $P1
+  zpool create -f -o ashift=12 -o autotrim=on -o compatibility=grub2 -o cachefile=/etc/zfs/zpool.cache -O devices=off -O acltype=posixacl
+      -O xattr=sa -O compression=lz4 -O normalization=formD -O relatime=on -O canmount=off -O mountpoint=/boot -R $TARGET $BPOOL /dev/disk/by-partuuid/<$P2>
+  zpool create -f -o ashift=12 -o autotrim=on -o cachefile=/etc/zfs/zpool.cache -O acltype=posixacl -O xattr=sa -O dnodesize=auto
+      -O compression=zstd -O normalization=formD -O atime=off -O canmount=off -O mountpoint=/ -R $TARGET $RPOOL /dev/disk/by-partuuid/<$P3>
+  zfs create -o canmount=off -o mountpoint=none $RPOOL/ROOT; zfs create -o canmount=noauto -o mountpoint=/ $RPOOL/ROOT/$BE; zfs mount $RPOOL/ROOT/$BE
+  zfs create -o canmount=off -o mountpoint=none $BPOOL/BOOT; zfs create -o mountpoint=/boot $BPOOL/BOOT/$BE
+  zfs create -o canmount=off -o mountpoint=none $RPOOL/USERDATA; zfs create -o mountpoint=/home $RPOOL/USERDATA/home; zfs create -o mountpoint=/root $RPOOL/USERDATA/root
+  zpool set bootfs=$RPOOL/ROOT/$BE $RPOOL; mount $P1 $TARGET/boot/efi
+  rsync -aHAX --numeric-ids --info=progress2 <source>/ $TARGET/   (skips proc sys dev run tmp mnt media cdrom rofs boot/efi)
+  chroot $TARGET: zgenhostid -f; hostname, hosts, timezone, fstab (ESP by UUID, no disk swap)
+                  apt-get purge casper initramfs-tools zfs-initramfs; dpkg -i $SHARE/debs/*.deb
+                  useradd -m -s /bin/bash -G <groups> $UNAME; chpasswd; ammonite-autologin User=$UNAME; zram-swap.service enabled
+                  /etc/sanoid/sanoid.conf [$RPOOL/USERDATA/home]; /etc/default/indiana-be; zfs-import-cache/-mount/-zed + zfs-import-bpool
+                  /etc/dracut.conf.d/{10-ammonite-install,90-ammonite-splash,91-indiana-be}.conf; dracut --force (every kernel); lsinitrd checks
+                  /etc/kernel/cmdline; ammonite-uki --build-only -> EFI/Linux/ammonite-current.efi; cp -> EFI/BOOT/BOOTX64.EFI
+  efibootmgr -c -d $DISK -p 1 -L "Ammonite Direct EFI" -l '\EFI\Linux\ammonite-current.efi'   (only when booted in UEFI mode)
+  /etc/zfs/zpool.cache + /etc/zfs/zfs-list.cache/{$BPOOL,$RPOOL} into the new system
+  zfs snapshot -r $RPOOL/ROOT/$BE@install; zfs snapshot $BPOOL/BOOT/$BE@install; zpool export $BPOOL; zpool export $RPOOL
+EOF
+  if [ ${#BLOCKERS[@]} -gt 0 ]; then say ""; say "Dry run: ${#BLOCKERS[@]} blocker(s) - a real run would refuse:"; printf '  - %s\n' "${BLOCKERS[@]}"; hold_exit 3; fi
+  say ""; say "Dry run OK: a real run with these arguments would proceed."; hold_exit 0
+fi
+
+# ---------- confirmation ----------
+if [ "$YES" -eq 0 ]; then
+  printf '\nType YES (capitals) to ERASE %s and install Ammonite OS: ' "$DISK" > /dev/tty
+  IFS= read -r ans < /dev/tty || true
+  [ "$ans" = YES ] || { say "Not confirmed; nothing was changed."; hold_exit 1; }
+fi
+
+# ---------- real install ----------
+mkdir -p "$(dirname "$LOG")" "$RUN"
+exec > >(tee -a "$LOG") 2>&1
+say "ammonite-install $VERSION started $(date -Is) on $DISK"
+T0=$SECONDS
+CHROOT_MNTS=()
+SRC_MNT=""
+# shellcheck disable=SC2329  # called by the EXIT trap
+cleanup() {
+  local rc=$? i
+  rm -f "$TARGET/usr/sbin/policy-rc.d" 2>/dev/null || true
+  for (( i=${#CHROOT_MNTS[@]}-1; i>=0; i-- )); do umount "${CHROOT_MNTS[$i]}" 2>/dev/null || umount -l "${CHROOT_MNTS[$i]}" 2>/dev/null || true; done
+  if [ -n "$SRC_MNT" ] && mountpoint -q "$SRC_MNT"; then umount "$SRC_MNT" || true; fi
+  if [ "$rc" -ne 0 ]; then
+    printf '\nINSTALL FAILED (exit %s). Log: %s\n' "$rc" "$LOG" >&2
+    printf 'Pools stay imported under %s for inspection. Clean up: sudo umount %s/boot/efi; sudo zpool export %s; sudo zpool export %s\n' "$TARGET" "$TARGET" "$BPOOL" "$RPOOL" >&2
+    if [ "$HOLD" -eq 1 ] && [ -r /dev/tty ]; then printf 'Press Enter to close this window. ' > /dev/tty; read -r _ < /dev/tty || true; fi
+  fi
+}
+trap cleanup EXIT
+inch() { chroot "$TARGET" /usr/bin/env -i HOME=/root TERM="${TERM:-xterm}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive "$@"; }
+wait_link() { local i=0; while [ ! -e "$1" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done; [ -e "$1" ] || die "$1 did not appear"; }
+
+step "ZFS module and pool names"
+modprobe zfs || die "cannot load the zfs kernel module"
+for p in "$RPOOL" "$BPOOL"; do
+  if zpool list -H -o name "$p" >/dev/null 2>&1; then die "a pool named $p is already imported on this live system; export it or use --rpool/--bpool"; fi
+  if zpool import 2>/dev/null | grep -Eq "^ *pool: $p\$"; then die "another disk already has a pool named $p (two pools with one name break booting). Use --rpool/--bpool, e.g. --rpool ${p}2"; fi
+done
+if mountpoint -q "$TARGET"; then die "$TARGET is already a mount point"; fi
+
+step "partition $DISK"
+while read -r p; do
+  if grep -q "^$p " /proc/swaps; then swapoff "$p" || true; fi
+  zpool labelclear -f "$p" 2>/dev/null || true
+  wipefs -q -a "$p" 2>/dev/null || true
+done < <(lsblk -n -r -p -o NAME "$DISK" | sed 1d)
+wipefs -q -a "$DISK"
+sgdisk --zap-all "$DISK" >/dev/null
+sgdisk -a 2048 -n1:1M:+${ESP_MIB}M -t1:EF00 -c1:AMMONITE-EFI \
+       -n2:0:+${BPOOL_MIB}M -t2:BE00 -c2:"$BPOOL" \
+       -n3:0:0 -t3:BF00 -c3:"$RPOOL" "$DISK" >/dev/null
+partx -u "$DISK" 2>/dev/null || blockdev --rereadpt "$DISK" 2>/dev/null || true
+udevadm settle
+for p in "$P1" "$P2" "$P3"; do wait_link "$p"; done
+U2=$(blkid -s PARTUUID -o value "$P2"); U3=$(blkid -s PARTUUID -o value "$P3")
+V2=/dev/disk/by-partuuid/$U2; V3=/dev/disk/by-partuuid/$U3
+wait_link "$V2"; wait_link "$V3"
+sgdisk -p "$DISK"
+
+step "EFI System Partition"
+mkfs.fat -F 32 -n AMMONITEESP "$P1" >/dev/null
+ESP_UUID=$(blkid -s UUID -o value "$P1")
+
+step "ZFS pools $BPOOL + $RPOOL"
+mkdir -p /etc/zfs
+zpool create -f -o ashift=12 -o autotrim=on -o compatibility=grub2 -o cachefile=/etc/zfs/zpool.cache \
+  -O devices=off -O acltype=posixacl -O xattr=sa -O compression=lz4 -O normalization=formD -O relatime=on \
+  -O canmount=off -O mountpoint=/boot -R "$TARGET" "$BPOOL" "$V2"
+zpool create -f -o ashift=12 -o autotrim=on -o cachefile=/etc/zfs/zpool.cache \
+  -O acltype=posixacl -O xattr=sa -O dnodesize=auto -O compression=zstd -O normalization=formD -O atime=off \
+  -O canmount=off -O mountpoint=/ -R "$TARGET" "$RPOOL" "$V3"
+zfs create -o canmount=off -o mountpoint=none "$RPOOL/ROOT"
+zfs create -o canmount=noauto -o mountpoint=/ "$RPOOL/ROOT/$BE"
+zfs mount "$RPOOL/ROOT/$BE"
+zfs create -o canmount=off -o mountpoint=none "$BPOOL/BOOT"
+zfs create -o mountpoint=/boot "$BPOOL/BOOT/$BE"
+zfs create -o canmount=off -o mountpoint=none "$RPOOL/USERDATA"
+zfs create -o mountpoint=/home "$RPOOL/USERDATA/home"
+zfs create -o mountpoint=/root "$RPOOL/USERDATA/root"
+# 2026-12-18: never share datasets over SMB/NFS; inbound file access is SSH-only
+zfs set sharesmb=off sharenfs=off "$RPOOL" "$BPOOL"
+zpool set bootfs="$RPOOL/ROOT/$BE" "$RPOOL"
+[ "$(findmnt -n -o SOURCE "$TARGET")" = "$RPOOL/ROOT/$BE" ] || die "$RPOOL/ROOT/$BE is not mounted on $TARGET"
+[ "$(findmnt -n -o SOURCE "$TARGET/boot")" = "$BPOOL/BOOT/$BE" ] || die "$BPOOL/BOOT/$BE is not mounted on $TARGET/boot"
+mkdir -p "$TARGET/boot/efi"; mount -t vfat -o umask=0077 "$P1" "$TARGET/boot/efi"
+zfs list -r -o name,mountpoint,canmount "$BPOOL" "$RPOOL"
+
+step "copy the system ($SRC_KIND)"
+if [ -d "$SRC" ]; then SRC_DIR=$SRC; else
+  SRC_MNT=$RUN/source; mkdir -p "$SRC_MNT"
+  if [ -b "$SRC" ]; then mount -t squashfs -o ro "$SRC" "$SRC_MNT"; else mount -t squashfs -o ro,loop "$SRC" "$SRC_MNT"; fi
+  SRC_DIR=$SRC_MNT
+fi
+{ [ -x "$SRC_DIR/usr/bin/dpkg" ] && [ -d "$SRC_DIR/etc" ]; } || die "$SRC_DIR does not look like a root filesystem"
+rsync -aHAX --numeric-ids --info=progress2 \
+  --exclude='/proc/*' --exclude='/sys/*' --exclude='/dev/*' --exclude='/run/*' --exclude='/tmp/*' --exclude='/var/tmp/*' \
+  --exclude='/mnt/*' --exclude='/media/*' --exclude='/cdrom' --exclude='/rofs' --exclude='/boot/efi/*' \
+  --exclude='/etc/resolv.conf.ammonite-save' --exclude='/swapfile' "$SRC_DIR/" "$TARGET/"
+mkdir -p "$TARGET"/{proc,sys,dev,run,tmp,mnt,media,var/tmp}; chmod 1777 "$TARGET/tmp" "$TARGET/var/tmp"; chmod 700 "$TARGET/root"
+if [ -n "$SRC_MNT" ]; then umount "$SRC_MNT"; SRC_MNT=""; fi
+
+step "chroot"
+for m in dev dev/pts proc sys run; do
+  case $m in
+    dev) mount --bind /dev "$TARGET/dev" ;;
+    dev/pts) mount -t devpts -o gid=5,mode=620,ptmxmode=666 devpts "$TARGET/dev/pts" ;;
+    proc) mount -t proc proc "$TARGET/proc" ;;
+    sys) mount -t sysfs sysfs "$TARGET/sys" ;;
+    run) mount -t tmpfs -o mode=755 tmpfs "$TARGET/run" ;;
+  esac
+  CHROOT_MNTS+=("$TARGET/$m")
+done
+if [ -d /sys/firmware/efi/efivars ] && mount -t efivarfs efivarfs "$TARGET/sys/firmware/efi/efivars" 2>/dev/null; then CHROOT_MNTS+=("$TARGET/sys/firmware/efi/efivars"); fi
+printf '#!/bin/sh\nexit 101\n' > "$TARGET/usr/sbin/policy-rc.d"; chmod 755 "$TARGET/usr/sbin/policy-rc.d"
+mkdir -p "$TARGET/run/lock"
+
+step "identity: hostid, hostname, time zone, fstab"
+inch zgenhostid -f
+echo "$HOST" > "$TARGET/etc/hostname"
+printf '127.0.0.1\tlocalhost\n127.0.1.1\t%s\n::1\tlocalhost ip6-localhost ip6-loopback\nff02::1\tip6-allnodes\nff02::2\tip6-allrouters\n' "$HOST" > "$TARGET/etc/hosts"
+ln -sf "/usr/share/zoneinfo/$TZONE" "$TARGET/etc/localtime"; echo "$TZONE" > "$TARGET/etc/timezone"
+cat > "$TARGET/etc/fstab" <<EOF
+# /etc/fstab - written by ammonite-install $VERSION ($(date +%F))
+# / = $RPOOL/ROOT/$BE (root=ZFS= in /etc/kernel/cmdline), /boot = $BPOOL/BOOT/$BE, /home and /root = $RPOOL/USERDATA/*:
+# all mounted by ZFS (zfs-mount-generator + /etc/zfs/zfs-list.cache). No disk swap: zram-swap.service.
+UUID=$ESP_UUID	/boot/efi	vfat	umask=0077,shortname=winnt	0	1
+EOF
+: > "$TARGET/etc/machine-id"; rm -f "$TARGET/var/lib/dbus/machine-id"
+
+step "remove live-only bits; casper + initramfs-tools -> dracut + zfs-dracut (offline .debs)"
+rm -f "$TARGET/etc/casper.conf" "$TARGET/etc/systemd/system/casper-md5check.service" \
+      "$TARGET/etc/initramfs-tools/hooks/ammonite-verity" "$TARGET/usr/share/initramfs-tools/scripts/ammonite-verity-functions" \
+      "$TARGET/usr/share/applications/ammonite-install.desktop" "$TARGET/etc/skel/Desktop/Install Ammonite OS.desktop"
+rmdir "$TARGET/etc/skel/Desktop" 2>/dev/null || true
+mkdir -p "$TARGET/tmp/ammonite-debs"; cp "$SHARE"/debs/*.deb "$TARGET/tmp/ammonite-debs/"
+# apt-get install of local .debs fails offline ("Pathname to install is not absolute": the same systemd-cryptsetup
+# version is also a candidate from the repo indexes), so remove the initramfs-tools stack first, then dpkg -i the .debs.
+inch apt-get purge -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold casper initramfs-tools zfs-initramfs
+inch sh -c 'dpkg -i --force-confdef --force-confold /tmp/ammonite-debs/*.deb'
+for p in casper initramfs-tools initramfs-tools-core initramfs-tools-bin zfs-initramfs; do
+  # shellcheck disable=SC2016  # dpkg-query format, not a shell expansion
+  if inch dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null | grep -qx installed; then inch apt-get purge -y "$p" >/dev/null 2>&1 || true; fi
+done
+rm -rf "$TARGET/tmp/ammonite-debs" "$TARGET/usr/share/ammonite-install/debs" "$TARGET/etc/initramfs-tools"
+inch dpkg-query -W dracut zfs-dracut ammonite-splash
+# shellcheck disable=SC2016  # dpkg-query format
+if inch dpkg-query -W -f='${db:Status-Status}' casper 2>/dev/null | grep -qx installed; then die "casper is still installed in the new system"; fi
+
+step "user $UNAME"
+grps=""; for g in $USER_GROUPS; do if inch getent group "$g" >/dev/null; then grps="$grps,$g"; fi; done; grps=${grps#,}
+if inch getent passwd "$UNAME" >/dev/null; then die "user $UNAME already exists in the copied system"; fi
+inch useradd -m -s /bin/bash -c "$FULLNAME" -G "$grps" "$UNAME"
+printf '%s:%s\n' "$UNAME" "$PASS" | inch chpasswd
+unset PASS
+inch passwd -l root >/dev/null
+inch install -d -m 700 -o "$UNAME" -g "$UNAME" "/home/$UNAME/.config"
+echo yes > "$TARGET/home/$UNAME/.config/gnome-initial-setup-done"
+inch chown "$UNAME:$UNAME" "/home/$UNAME/.config/gnome-initial-setup-done"
+
+step "desktop session"
+AL=$TARGET/etc/systemd/system/ammonite-autologin.service
+if [ -f "$AL" ]; then
+  sed -i "s/^User=.*/User=$UNAME/; s/^Description=Ammonite Live autologin/Description=Ammonite autologin/" "$AL"
+  if [ "$AUTOLOGIN" -eq 0 ]; then inch systemctl disable ammonite-autologin.service; inch systemctl set-default multi-user.target; fi
+else warn "no ammonite-autologin.service in the copied system"; fi
+
+step "zram swap (zram-swap.service + ammonite-zram-setup, same as the live session)"
+[ -x "$TARGET/usr/local/sbin/ammonite-zram-setup" ] || die "ammonite-zram-setup missing from the copied system"
+inch systemctl enable zram-swap.service
+[ -L "$TARGET/etc/systemd/system/swap.target.wants/zram-swap.service" ] || die "zram-swap.service is not enabled"
+
+step "Time Slider: sanoid on $RPOOL/USERDATA/home"
+SC=$TARGET/etc/sanoid/sanoid.conf
+mkdir -p "$TARGET/etc/sanoid"
+tmpl=$(sed -n '/^\[template_/,$p' "$SC" 2>/dev/null || true)
+{
+  echo "# /etc/sanoid/sanoid.conf - written by ammonite-install $VERSION (IndianaDell setup-time-slider.sh layout)."
+  echo "# Only autosnap_* snapshots are pruned; beadm-* (boot environments) and @install are never touched."
+  printf '\n[%s]\n\tuse_template = timeslider\n\trecursive = no\n\n' "$RPOOL/USERDATA/home"
+  if [ -n "$tmpl" ]; then printf '%s\n' "$tmpl"; else
+    printf '[template_timeslider]\n\tfrequent_period = 15\n\tfrequently = 4\n\thourly = 24\n\tdaily = 14\n\tweekly = 4\n\tmonthly = 6\n\tyearly = 0\n\tautosnap = yes\n\tautoprune = yes\n'
+  fi
+} > "$SC.new"
+mv -f "$SC.new" "$SC"
+inch systemctl enable sanoid.timer
+
+step "boot environments (beadm) + ZFS import/mount at boot"
+cat > "$TARGET/etc/default/indiana-be" <<EOF
+# /etc/default/indiana-be - beadm (written by ammonite-install $VERSION). Also copied into the initrd.
+ORIGINAL_BE=$BE
+ROOT_CONTAINER=$RPOOL/ROOT
+BOOT_CONTAINER=$BPOOL/BOOT
+DS_PREFIX=
+APT_KEEP=6
+APT_THROTTLE_MIN=10
+BOOT_MIN_FREE_MB=600
+UKI_RESERVE_MB=350
+EOF
+mkdir -p "$TARGET/etc/dracut.conf.d"
+cat > "$TARGET/etc/dracut.conf.d/10-ammonite-install.conf" <<'EOF'
+# ammonite-install: ZFS root via zfs-dracut; kernel arguments come from the UKI (/etc/kernel/cmdline)
+hostonly="yes"
+hostonly_cmdline="no"
+install_items+=" /etc/default/zfs "
+EOF
+printf '%s\n' '# IndianaDell setup-boot-environments.sh: canmount switcher for ZFS boot environments (beadm)' 'add_dracutmodules+=" indiana-be "' > "$TARGET/etc/dracut.conf.d/91-indiana-be.conf"
+[ -d "$TARGET/usr/lib/dracut/modules.d/90indiana-be" ] || die "90indiana-be dracut module missing from the copied system"
+[ -d "$TARGET/usr/lib/dracut/modules.d/90zfs" ] || die "zfs-dracut did not install /usr/lib/dracut/modules.d/90zfs"
+inch systemctl enable zfs-import-cache.service zfs-import.target zfs-mount.service zfs-zed.service zfs.target >/dev/null 2>&1 || warn "could not enable every zfs unit"
+# 2026-12-18: zfs-share stays masked in the installed system (inbound file access is SSH-only)
+ln -sf /dev/null "$TARGET/etc/systemd/system/zfs-share.service"
+inch systemctl disable zfs-share.service >/dev/null 2>&1 || true
+# 2026-12-18: unused boot services stay masked in the installed system (not systemd-udev-settle: ZFS Requires it)
+for u in grub-initrd-fallback.service grub2-common.service lvm2-monitor.service gpu-manager.service cups.service cups.socket cups.path cups-browsed.service wpa_supplicant.service; do
+  ln -sf /dev/null "$TARGET/etc/systemd/system/$u"
+done
+cat > "$TARGET/etc/systemd/system/zfs-import-bpool.service" <<EOF
+# ammonite-install: import the boot pool if zfs-import-cache did not (stale cache after a disk move)
+[Unit]
+Description=Import ZFS boot pool $BPOOL
+DefaultDependencies=no
+After=zfs-import-cache.service
+Before=zfs-import.target zfs-mount.service
+ConditionPathIsDirectory=/sys/module/zfs
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'zpool list -H $BPOOL >/dev/null 2>&1 || zpool import -N -d /dev/disk/by-partuuid $BPOOL'
+
+[Install]
+WantedBy=zfs-import.target
+EOF
+inch systemctl enable zfs-import-bpool.service
+
+step "ammonite-splash in the dracut initrd"
+SPC=$TARGET/etc/default/ammonite-splash
+if [ -f "$SPC" ]; then
+  if grep -q '^AMMONITE_SPLASH_DRM_MODULES=' "$SPC"; then sed -i "s|^AMMONITE_SPLASH_DRM_MODULES=.*|AMMONITE_SPLASH_DRM_MODULES=\"$DRM\"|" "$SPC"; else echo "AMMONITE_SPLASH_DRM_MODULES=\"$DRM\"" >> "$SPC"; fi
+  {
+    echo "# Written by ammonite-install $VERSION (as enable-ammonite-splash-initramfs.sh does). DRM driver(s): ${DRM:-none, simpledrm}"
+    echo 'add_dracutmodules+=" ammonite-splash "'
+    echo 'omit_dracutmodules+=" plymouth "'
+    if [ -n "$DRM" ]; then echo "add_drivers+=\" $DRM \""; echo "force_drivers+=\" $DRM \""; fi
+  } > "$TARGET/etc/dracut.conf.d/90-ammonite-splash.conf"
+else warn "ammonite-splash is not installed in the copied system"; fi
+
+step "kernel command line + direct-EFI UKI tooling (ammonite-uki = setup-efi-uki.sh)"
+mkdir -p "$TARGET/etc/kernel/postinst.d" "$TARGET/etc/initramfs/post-update.d"
+echo "$CMDLINE" > "$TARGET/etc/kernel/cmdline"
+install -m 0755 "$SHARE/setup-efi-uki.sh" "$TARGET/usr/local/sbin/ammonite-uki"
+for h in "$TARGET/etc/kernel/postinst.d/zz-ammonite-uki" "$TARGET/etc/initramfs/post-update.d/zz-ammonite-uki"; do
+  cat > "$h" <<'HOOK'
+#!/bin/sh
+# Installed by ammonite-install (same hook as IndianaDell setup-efi-uki.sh): rebuild the direct-EFI UKI after kernel/initramfs updates.
+# A failure here must not fail the kernel/initramfs update.
+[ -x /usr/local/sbin/ammonite-uki ] || exit 0
+/usr/local/sbin/ammonite-uki --build-only --quiet || echo "ammonite-uki: UKI rebuild failed; run: sudo /usr/local/sbin/ammonite-uki --build-only" >&2
+exit 0
+HOOK
+  chmod 0755 "$h"
+done
+for h in "$TARGET/etc/kernel/postinst.d/zzz-ammonite-efi-fallback" "$TARGET/etc/initramfs/post-update.d/zzz-ammonite-efi-fallback"; do
+  cat > "$h" <<'HOOK'
+#!/bin/sh
+# ammonite-install: keep the firmware fallback loader EFI/BOOT/BOOTX64.EFI equal to ammonite-current.efi.
+# Runs after zz-ammonite-uki. A failure never fails the kernel/initramfs update.
+c=/boot/efi/EFI/Linux/ammonite-current.efi; f=/boot/efi/EFI/BOOT/BOOTX64.EFI
+[ -f "$c" ] || exit 0
+cmp -s "$c" "$f" 2>/dev/null && exit 0
+{ mkdir -p /boot/efi/EFI/BOOT && cp "$c" "$f.tmp" && sync && mv -f "$f.tmp" "$f"; } || echo "ammonite: could not refresh $f" >&2
+exit 0
+HOOK
+  chmod 0755 "$h"
+done
+
+step "dracut initrd(s)"
+mapfile -t KVERS < <(find "$TARGET/boot" -maxdepth 1 -name 'vmlinuz-*' -printf '%f\n' | sed 's/^vmlinuz-//' | sort -V)
+[ ${#KVERS[@]} -gt 0 ] || die "no kernel in $TARGET/boot"
+for k in "${KVERS[@]}"; do
+  if [ ! -d "$TARGET/lib/modules/$k" ]; then warn "no modules for $k; removing that kernel"; rm -f "$TARGET/boot/vmlinuz-$k" "$TARGET/boot/initrd.img-$k" "$TARGET/boot/System.map-$k" "$TARGET/boot/config-$k"; continue; fi
+  inch dracut --force "/boot/initrd.img-$k" "$k"
+  list=$(inch lsinitrd "/boot/initrd.img-$k" 2>/dev/null || true)
+  for want in indiana-be-pivot zfs.ko etc/hostid etc/default/indiana-be ammonite-splash; do
+    if [ "$(printf '%s\n' "$list" | grep -c "$want" || true)" -gt 0 ]; then say "initrd.img-$k has $want"
+    elif [ "$want" = ammonite-splash ]; then warn "initrd.img-$k lacks ammonite-splash (it boots, without the splash)"
+    else die "initrd.img-$k lacks $want"; fi
+  done
+  if [ "$(printf '%s\n' "$list" | grep -c 'bin/plymouthd' || true)" -gt 0 ]; then warn "plymouthd is in initrd.img-$k"; fi
+done
+
+step "UKI -> /boot/efi/EFI/Linux/ammonite-current.efi (+ BOOTX64.EFI fallback)"
+inch /usr/local/sbin/ammonite-uki --build-only
+[ -s "$TARGET/boot/efi/EFI/Linux/ammonite-current.efi" ] || die "ammonite-current.efi was not built"
+mkdir -p "$TARGET/boot/efi/EFI/BOOT"
+cp "$TARGET/boot/efi/EFI/Linux/ammonite-current.efi" "$TARGET/boot/efi/EFI/BOOT/BOOTX64.EFI"
+ls -l "$TARGET/boot/efi/EFI/Linux" "$TARGET/boot/efi/EFI/BOOT"
+if [ "$NVRAM" -eq 1 ]; then
+  step "UEFI boot entry \"Ammonite Direct EFI\""
+  efibootmgr | awk '/^Boot[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][* ] Ammonite Direct EFI/ {print substr($1,5,4)}' | while read -r n; do efibootmgr -q -B -b "$n" || true; done
+  efibootmgr -q -c -d "$DISK" -p 1 -L "Ammonite Direct EFI" -l '\EFI\Linux\ammonite-current.efi' || warn "efibootmgr failed; the BOOTX64.EFI fallback still boots"
+  efibootmgr | grep -E '^(BootOrder|Boot[0-9A-Fa-f]{4}. Ammonite)' || true
+fi
+
+step "ZFS caches for the first boot"
+mkdir -p "$TARGET/etc/zfs/zfs-list.cache"
+cp /etc/zfs/zpool.cache "$TARGET/etc/zfs/zpool.cache"
+for p in "$BPOOL" "$RPOOL"; do
+  zfs list -H -t filesystem -o "$ZFS_CACHE_PROPS" -r "$p" | awk -F'\t' -v OFS='\t' -v t="$TARGET" \
+    '{ if (index($2, t) == 1) { $2 = substr($2, length(t) + 1); if ($2 == "") $2 = "/" } print }' > "$TARGET/etc/zfs/zfs-list.cache/$p"
+done
+cut -f1-3 "$TARGET/etc/zfs/zfs-list.cache/$BPOOL" "$TARGET/etc/zfs/zfs-list.cache/$RPOOL"
+
+step "finish"
+inch systemd-analyze verify /etc/systemd/system/zram-swap.service /etc/systemd/system/zfs-import-bpool.service || warn "systemd-analyze verify reported problems (see above)"
+cp -f "$LOG" "$TARGET/var/log/ammonite-install.log" 2>/dev/null || true
+rm -f "$TARGET/usr/sbin/policy-rc.d"
+for (( i=${#CHROOT_MNTS[@]}-1; i>=0; i-- )); do umount "${CHROOT_MNTS[$i]}" || umount -l "${CHROOT_MNTS[$i]}"; done
+CHROOT_MNTS=()
+umount "$TARGET/boot/efi"
+zfs snapshot -r "$RPOOL/ROOT/$BE@install"
+zfs snapshot "$BPOOL/BOOT/$BE@install"
+sync
+zpool export "$BPOOL"
+zpool export "$RPOOL"
+rmdir "$TARGET" 2>/dev/null || true
+say ""
+say "Ammonite OS is installed on $DISK ($((SECONDS - T0)) s)."
+say "Remove the live USB/DVD and reboot. It boots \"Ammonite Direct EFI\" (or the disk's EFI fallback in the F12 menu)."
+say "Then try: beadm list   |   sudo beadm create -d \"before X\" pre-x   |   Time Slider in the app grid   |   swapon --show"
+hold_exit 0

@@ -1,0 +1,8 @@
+#!/usr/bin/env bpftrace
+// ZFS read/write/fsync latency histograms (us), like the DTrace zfs::zfs_read:entry/return classics. Ctrl-C to print.
+kprobe:zfs_read, kprobe:zfs_write, kprobe:zfs_fsync { @start[tid] = nsecs; @fn[tid] = func; }
+kretprobe:zfs_read, kretprobe:zfs_write, kretprobe:zfs_fsync /@start[tid]/ {
+  @usecs[@fn[tid]] = hist((nsecs - @start[tid]) / 1000);
+  delete(@start, tid); delete(@fn, tid);
+}
+END { clear(@start); clear(@fn); }
