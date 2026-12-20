@@ -74,6 +74,34 @@ Description: Theme editor for GNOME 50 / GTK4 / Libadwaita
  Shell extension and the ammonite-soundd user service, which places window
  sounds and a mouse air whoosh on a FL/FR/FC screen triangle.
 
+Package: ammonite-chrome
+Version: 0.2.7-1
+Architecture: amd64
+Maintainer: David Norris <david@localhost>
+Installed-Size: 11532
+Depends: libadwaita-1-0 (>= 1.5~beta), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgraphene-1.0-0 (>= 1.5.4), libgtk-4-1 (>= 4.12.0), libpango-1.0-0 (>= 1.14.0), pipewire-bin
+Recommends: gsettings-desktop-schemas, ffmpeg
+Filename: pool/main/ammonite-chrome_0.2.7-1_amd64.deb
+Size: 8751406
+MD5sum: cdc76820356caf0fc193aedb6184ac65
+SHA1: 5680b6f9cc66a3c6fcf44e9386b38162002e7b1a
+SHA256: 66c5bd9f58686f58bc36a7cc0565e0b43d65e685eca1a10a279f95fed73130b9
+Section: utils
+Priority: optional
+Description: Theme editor for GNOME 50 / GTK4 / Libadwaita
+ ammonite-chrome edits Libadwaita named colors, window chrome and geometry,
+ GNOME 50 appearance (color scheme, accent, fonts, icons, button layout) and
+ legacy GTK3 theme settings, with a live preview. Changes are only written on
+ Apply, after a timestamped backup, inside a marked gtk.css block.
+ .
+ Settings can be bundled into a single .theme pack (a ZIP archive), which can
+ be opened from the file manager. The package is standalone and does not
+ depend on any other Ammonite component.
+ .
+ The Sounds tab adds Cherokee and Platinum event sound themes, a GNOME
+ Shell extension and the ammonite-soundd user service, which places window
+ sounds and a mouse air whoosh on a FL/FR/FC screen triangle.
+
 Package: ammonite-coredump
 Version: 0.1.0-1
 Architecture: all
