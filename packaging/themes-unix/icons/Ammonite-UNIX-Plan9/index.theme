@@ -1,0 +1,13 @@
+[Icon Theme]
+Name=Ammonite UNIX — Plan 9
+Comment=Plan 9 folders (#2e8b8b); Visionaries · Everything Is a File
+Inherits=Ammonite-UNIX,Adwaita,hicolor
+Example=folder
+Directories=scalable/places
+
+[scalable/places]
+Size=64
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Places

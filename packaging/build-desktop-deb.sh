@@ -8,7 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-desktop
-UPSTREAM=0.4.14
+UPSTREAM=0.4.15
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 # --desktop / --close-desktop were added in ammonite-shell 0.4.0-1; the
 # transporter beam-in this package turns on at login was ported from the boot
@@ -240,6 +240,14 @@ sh -n "$ROOT/DEBIAN/postinst"
 
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
+$PKG (0.4.15-1) stable; urgency=medium
+
+  * Depend on ammonite-chrome (>= 0.2.6-1) and ammonite-themes-unix (>= 0.1.0-1)
+    to ship the formalized Theme Group -> Clans chooser and all 13 UNIX Clans
+    alongside the default Cherokee Wild Potato Clan (webaugur/ammonite#48).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
 $PKG (0.4.14-1) stable; urgency=medium
 
   * Default desktop theme to Wild Potato Clan in /etc/dconf/db/local.d/00-ammonite:
@@ -404,7 +412,7 @@ Version: $DEBVER
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-3), ammonite-splash (>= 0.1.13-1), ammonite-coredump, ammonite-sound-nanny, ammonite-chrome, chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, sanoid, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Depends: ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-3), ammonite-splash (>= 0.1.13-1), ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.6-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, sanoid, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
 Enhances: ammonite-shell
 Recommends: ammonite-initramfs
 Section: utils

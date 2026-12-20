@@ -1,0 +1,13 @@
+[Icon Theme]
+Name=Ammonite UNIX — AT&T
+Comment=AT&T folders (#1d5fa8); Founders · Keepers of the Pipe
+Inherits=Ammonite-UNIX,Adwaita,hicolor
+Example=folder
+Directories=scalable/places
+
+[scalable/places]
+Size=64
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Places

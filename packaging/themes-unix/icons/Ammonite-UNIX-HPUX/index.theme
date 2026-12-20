@@ -1,0 +1,13 @@
+[Icon Theme]
+Name=Ammonite UNIX — HP-UX
+Comment=HP-UX folders (#007b9e); Instrument Makers · Precision Engineering
+Inherits=Ammonite-UNIX,Adwaita,hicolor
+Example=folder
+Directories=scalable/places
+
+[scalable/places]
+Size=64
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Places

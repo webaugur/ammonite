@@ -1,0 +1,13 @@
+[Icon Theme]
+Name=Ammonite UNIX — Linux
+Comment=Linux folders (#d49b1a); Hackers · Open Source Collective
+Inherits=Ammonite-UNIX,Adwaita,hicolor
+Example=folder
+Directories=scalable/places
+
+[scalable/places]
+Size=64
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Places

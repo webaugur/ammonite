@@ -1,0 +1,42 @@
+/* Ammonite UNIX — Solaris — light mode
+ * Role: Engineers of Scale · ZFS, DTrace & SMF. Accent: red (#c23b2b).
+ * Install: copy to ~/.config/gtk-4.0/gtk.css (libadwaita apps). */
+@define-color accent_color #C23B2B;
+@define-color accent_bg_color #C23B2B;
+@define-color accent_fg_color #FFFFFF;
+@define-color destructive_color #B82929;
+@define-color destructive_bg_color #B82929;
+@define-color destructive_fg_color #FFFFFF;
+@define-color success_color #296B44;
+@define-color success_bg_color #296B44;
+@define-color success_fg_color #FFFFFF;
+@define-color warning_color #9E630D;
+@define-color warning_bg_color #9E630D;
+@define-color warning_fg_color #FFFFFF;
+@define-color error_color #B82929;
+@define-color error_bg_color #B82929;
+@define-color error_fg_color #FFFFFF;
+@define-color window_bg_color #F5F2EE;
+@define-color window_fg_color #211E1D;
+@define-color view_bg_color #FCF9F6;
+@define-color view_fg_color #211E1D;
+@define-color headerbar_bg_color #E8E1DA;
+@define-color headerbar_fg_color #211E1D;
+@define-color headerbar_border_color #D4C9BE;
+@define-color headerbar_backdrop_color #F5F2EE;
+@define-color headerbar_shade_color rgba(0,0,0,0.07);
+@define-color sidebar_bg_color #E8E1DA;
+@define-color sidebar_fg_color #211E1D;
+@define-color sidebar_backdrop_color #F5F2EE;
+@define-color sidebar_border_color #D4C9BE;
+@define-color card_bg_color #FCF9F6;
+@define-color card_fg_color #211E1D;
+@define-color card_shade_color rgba(0,0,0,0.07);
+@define-color dialog_bg_color #FCF9F6;
+@define-color dialog_fg_color #211E1D;
+@define-color popover_bg_color #FCF9F6;
+@define-color popover_fg_color #211E1D;
+@define-color thumbnail_bg_color #FCF9F6;
+@define-color thumbnail_fg_color #211E1D;
+@define-color shade_color rgba(0,0,0,0.07);
+@define-color scrollbar_outline_color white;

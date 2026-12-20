@@ -1,0 +1,42 @@
+/* Ammonite UNIX — NeXTSTEP — light mode
+ * Role: Objectsmiths · Display PostScript & the Web. Accent: slate (#5e6472).
+ * Install: copy to ~/.config/gtk-4.0/gtk.css (libadwaita apps). */
+@define-color accent_color #5E6472;
+@define-color accent_bg_color #5E6472;
+@define-color accent_fg_color #FFFFFF;
+@define-color destructive_color #AD2E36;
+@define-color destructive_bg_color #AD2E36;
+@define-color destructive_fg_color #FFFFFF;
+@define-color success_color #2D6B4A;
+@define-color success_bg_color #2D6B4A;
+@define-color success_fg_color #FFFFFF;
+@define-color warning_color #946512;
+@define-color warning_bg_color #946512;
+@define-color warning_fg_color #FFFFFF;
+@define-color error_color #AD2E36;
+@define-color error_bg_color #AD2E36;
+@define-color error_fg_color #FFFFFF;
+@define-color window_bg_color #EAEBEC;
+@define-color window_fg_color #18191C;
+@define-color view_bg_color #F6F7F8;
+@define-color view_fg_color #18191C;
+@define-color headerbar_bg_color #DCDDE0;
+@define-color headerbar_fg_color #18191C;
+@define-color headerbar_border_color #C2C5CC;
+@define-color headerbar_backdrop_color #EAEBEC;
+@define-color headerbar_shade_color rgba(0,0,0,0.07);
+@define-color sidebar_bg_color #DCDDE0;
+@define-color sidebar_fg_color #18191C;
+@define-color sidebar_backdrop_color #EAEBEC;
+@define-color sidebar_border_color #C2C5CC;
+@define-color card_bg_color #F6F7F8;
+@define-color card_fg_color #18191C;
+@define-color card_shade_color rgba(0,0,0,0.07);
+@define-color dialog_bg_color #F6F7F8;
+@define-color dialog_fg_color #18191C;
+@define-color popover_bg_color #F6F7F8;
+@define-color popover_fg_color #18191C;
+@define-color thumbnail_bg_color #F6F7F8;
+@define-color thumbnail_fg_color #18191C;
+@define-color shade_color rgba(0,0,0,0.07);
+@define-color scrollbar_outline_color white;

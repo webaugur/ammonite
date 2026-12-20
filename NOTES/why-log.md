@@ -275,3 +275,8 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
 ### 2026-12-18 — ammonite-desktop 0.4.14-1: Wild Potato Clan as default theme (#42, #43)
 - Set Wild Potato Clan defaults in /etc/dconf/db/local.d/00-ammonite: icon-theme='Ammonite-Cherokee-WildPotato', accent-color='green', color-scheme='prefer-dark', paired with wildpotato-light.jpg and wildpotato-dark.jpg.
 - Exposed the 8 Ammonite-Cherokee* icon themes under /usr/share/icons/ via symlinks to /usr/share/ammonite-chrome/clans/icons/ (zero duplication, no hicolor overwrite).
+
+### 2026-12-20 — Package UNIX Thirteen Clans Theme Group (ammonite-themes-unix 0.1.0-1) and ammonite-desktop 0.4.15-1 (#48)
+- Added packaging/themes-unix/ (214 art/theme files from Imogene, excluding previews) and packaging/build-ammonite-themes-unix.sh -> ammonite-themes-unix 0.1.0-1 (installs under /usr/share/ammonite-chrome/clans/unix/ and symlinks all 14 Ammonite-UNIX* icon themes, 26 wallpapers, and gnome-background-properties XML).
+- Added docs/theme-groups.md formalizing Top-Level Theme Group -> Clans (with roles) manifest schema and packaging layout.
+- Updated packaging/build-desktop-deb.sh to ammonite-desktop 0.4.15-1 depending on ammonite-chrome (>= 0.2.6-1) and ammonite-themes-unix (>= 0.1.0-1), keeping Cherokee Wild Potato Clan as the default.

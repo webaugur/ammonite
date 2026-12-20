@@ -1,0 +1,42 @@
+/* Ammonite UNIX — SGI IRIX — light mode
+ * Role: Visualists · 3D Graphics & Silicon Art. Accent: purple (#5b3fa8).
+ * Install: copy to ~/.config/gtk-4.0/gtk.css (libadwaita apps). */
+@define-color accent_color #5B3FA8;
+@define-color accent_bg_color #5B3FA8;
+@define-color accent_fg_color #FFFFFF;
+@define-color destructive_color #B52B46;
+@define-color destructive_bg_color #B52B46;
+@define-color destructive_fg_color #FFFFFF;
+@define-color success_color #267058;
+@define-color success_bg_color #267058;
+@define-color success_fg_color #FFFFFF;
+@define-color warning_color #99640E;
+@define-color warning_bg_color #99640E;
+@define-color warning_fg_color #FFFFFF;
+@define-color error_color #B52B46;
+@define-color error_bg_color #B52B46;
+@define-color error_fg_color #FFFFFF;
+@define-color window_bg_color #E8EAEF;
+@define-color window_fg_color #1B1D29;
+@define-color view_bg_color #F4F5F8;
+@define-color view_fg_color #1B1D29;
+@define-color headerbar_bg_color #D6DCE6;
+@define-color headerbar_fg_color #1B1D29;
+@define-color headerbar_border_color #BCC5D4;
+@define-color headerbar_backdrop_color #E8EAEF;
+@define-color headerbar_shade_color rgba(0,0,0,0.07);
+@define-color sidebar_bg_color #D6DCE6;
+@define-color sidebar_fg_color #1B1D29;
+@define-color sidebar_backdrop_color #E8EAEF;
+@define-color sidebar_border_color #BCC5D4;
+@define-color card_bg_color #F4F5F8;
+@define-color card_fg_color #1B1D29;
+@define-color card_shade_color rgba(0,0,0,0.07);
+@define-color dialog_bg_color #F4F5F8;
+@define-color dialog_fg_color #1B1D29;
+@define-color popover_bg_color #F4F5F8;
+@define-color popover_fg_color #1B1D29;
+@define-color thumbnail_bg_color #F4F5F8;
+@define-color thumbnail_fg_color #1B1D29;
+@define-color shade_color rgba(0,0,0,0.07);
+@define-color scrollbar_outline_color white;

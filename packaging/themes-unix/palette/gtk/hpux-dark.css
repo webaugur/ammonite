@@ -1,0 +1,42 @@
+/* Ammonite UNIX — HP-UX — dark mode
+ * Role: Instrument Makers · Precision Engineering. Accent: teal (#007b9e).
+ * Install: copy to ~/.config/gtk-4.0/gtk.css (libadwaita apps). */
+@define-color accent_color #45B8D9;
+@define-color accent_bg_color #45B8D9;
+@define-color accent_fg_color #0E1518;
+@define-color destructive_color #EB7076;
+@define-color destructive_bg_color #EB7076;
+@define-color destructive_fg_color #0E1518;
+@define-color success_color #5EC792;
+@define-color success_bg_color #5EC792;
+@define-color success_fg_color #0E1518;
+@define-color warning_color #E6B854;
+@define-color warning_bg_color #E6B854;
+@define-color warning_fg_color #0E1518;
+@define-color error_color #EB7076;
+@define-color error_bg_color #EB7076;
+@define-color error_fg_color #0E1518;
+@define-color window_bg_color #11171A;
+@define-color window_fg_color #E8EFF2;
+@define-color view_bg_color #1A2226;
+@define-color view_fg_color #E8EFF2;
+@define-color headerbar_bg_color #1A2226;
+@define-color headerbar_fg_color #E8EFF2;
+@define-color headerbar_border_color #303E45;
+@define-color headerbar_backdrop_color #11171A;
+@define-color headerbar_shade_color rgba(0,0,0,0.36);
+@define-color sidebar_bg_color #1A2226;
+@define-color sidebar_fg_color #E8EFF2;
+@define-color sidebar_backdrop_color #11171A;
+@define-color sidebar_border_color #303E45;
+@define-color card_bg_color #1A2226;
+@define-color card_fg_color #E8EFF2;
+@define-color card_shade_color rgba(0,0,0,0.36);
+@define-color dialog_bg_color #1A2226;
+@define-color dialog_fg_color #E8EFF2;
+@define-color popover_bg_color #1A2226;
+@define-color popover_fg_color #E8EFF2;
+@define-color thumbnail_bg_color #1A2226;
+@define-color thumbnail_fg_color #E8EFF2;
+@define-color shade_color rgba(0,0,0,0.36);
+@define-color scrollbar_outline_color rgba(0,0,0,0.5);

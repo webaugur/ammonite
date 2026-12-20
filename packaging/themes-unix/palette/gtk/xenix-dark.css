@@ -1,0 +1,42 @@
+/* Ammonite UNIX — Xenix — dark mode
+ * Role: Pioneers · Microcomputer UNIX. Accent: orange (#d47a1c).
+ * Install: copy to ~/.config/gtk-4.0/gtk.css (libadwaita apps). */
+@define-color accent_color #F0A448;
+@define-color accent_bg_color #F0A448;
+@define-color accent_fg_color #181410;
+@define-color destructive_color #EB7168;
+@define-color destructive_bg_color #EB7168;
+@define-color destructive_fg_color #181410;
+@define-color success_color #7BC47F;
+@define-color success_bg_color #7BC47F;
+@define-color success_fg_color #181410;
+@define-color warning_color #F0B94D;
+@define-color warning_bg_color #F0B94D;
+@define-color warning_fg_color #181410;
+@define-color error_color #EB7168;
+@define-color error_bg_color #EB7168;
+@define-color error_fg_color #181410;
+@define-color window_bg_color #181410;
+@define-color window_fg_color #F0E7D8;
+@define-color view_bg_color #231E18;
+@define-color view_fg_color #F0E7D8;
+@define-color headerbar_bg_color #231E18;
+@define-color headerbar_fg_color #F0E7D8;
+@define-color headerbar_border_color #42382E;
+@define-color headerbar_backdrop_color #181410;
+@define-color headerbar_shade_color rgba(0,0,0,0.36);
+@define-color sidebar_bg_color #231E18;
+@define-color sidebar_fg_color #F0E7D8;
+@define-color sidebar_backdrop_color #181410;
+@define-color sidebar_border_color #42382E;
+@define-color card_bg_color #231E18;
+@define-color card_fg_color #F0E7D8;
+@define-color card_shade_color rgba(0,0,0,0.36);
+@define-color dialog_bg_color #231E18;
+@define-color dialog_fg_color #F0E7D8;
+@define-color popover_bg_color #231E18;
+@define-color popover_fg_color #F0E7D8;
+@define-color thumbnail_bg_color #231E18;
+@define-color thumbnail_fg_color #F0E7D8;
+@define-color shade_color rgba(0,0,0,0.36);
+@define-color scrollbar_outline_color rgba(0,0,0,0.5);

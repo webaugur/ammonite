@@ -1,0 +1,13 @@
+[Icon Theme]
+Name=Ammonite UNIX — Mac OS X
+Comment=Mac OS X folders (#1f8eed); Designers · Mach, BSD & Craft
+Inherits=Ammonite-UNIX,Adwaita,hicolor
+Example=folder
+Directories=scalable/places
+
+[scalable/places]
+Size=64
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Places

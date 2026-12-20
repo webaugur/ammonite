@@ -1,0 +1,13 @@
+[Icon Theme]
+Name=Ammonite UNIX — Solaris
+Comment=Solaris folders (#c23b2b); Engineers of Scale · ZFS, DTrace & SMF
+Inherits=Ammonite-UNIX,Adwaita,hicolor
+Example=folder
+Directories=scalable/places
+
+[scalable/places]
+Size=64
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Places

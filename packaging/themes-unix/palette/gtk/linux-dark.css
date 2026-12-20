@@ -1,0 +1,42 @@
+/* Ammonite UNIX — Linux — dark mode
+ * Role: Hackers · Open Source Collective. Accent: yellow (#d49b1a).
+ * Install: copy to ~/.config/gtk-4.0/gtk.css (libadwaita apps). */
+@define-color accent_color #F0BC42;
+@define-color accent_bg_color #F0BC42;
+@define-color accent_fg_color #151513;
+@define-color destructive_color #EB7070;
+@define-color destructive_bg_color #EB7070;
+@define-color destructive_fg_color #151513;
+@define-color success_color #62C982;
+@define-color success_bg_color #62C982;
+@define-color success_fg_color #151513;
+@define-color warning_color #F0BC42;
+@define-color warning_bg_color #F0BC42;
+@define-color warning_fg_color #151513;
+@define-color error_color #EB7070;
+@define-color error_bg_color #EB7070;
+@define-color error_fg_color #151513;
+@define-color window_bg_color #151513;
+@define-color window_fg_color #EFECE4;
+@define-color view_bg_color #201F1C;
+@define-color view_fg_color #EFECE4;
+@define-color headerbar_bg_color #201F1C;
+@define-color headerbar_fg_color #EFECE4;
+@define-color headerbar_border_color #3D3A33;
+@define-color headerbar_backdrop_color #151513;
+@define-color headerbar_shade_color rgba(0,0,0,0.36);
+@define-color sidebar_bg_color #201F1C;
+@define-color sidebar_fg_color #EFECE4;
+@define-color sidebar_backdrop_color #151513;
+@define-color sidebar_border_color #3D3A33;
+@define-color card_bg_color #201F1C;
+@define-color card_fg_color #EFECE4;
+@define-color card_shade_color rgba(0,0,0,0.36);
+@define-color dialog_bg_color #201F1C;
+@define-color dialog_fg_color #EFECE4;
+@define-color popover_bg_color #201F1C;
+@define-color popover_fg_color #EFECE4;
+@define-color thumbnail_bg_color #201F1C;
+@define-color thumbnail_fg_color #EFECE4;
+@define-color shade_color rgba(0,0,0,0.36);
+@define-color scrollbar_outline_color rgba(0,0,0,0.5);

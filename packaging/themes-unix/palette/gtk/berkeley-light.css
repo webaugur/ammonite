@@ -1,0 +1,42 @@
+/* Ammonite UNIX — Berkeley — light mode
+ * Role: Networkers · Socket & VM Architects. Accent: blue (#003262).
+ * Install: copy to ~/.config/gtk-4.0/gtk.css (libadwaita apps). */
+@define-color accent_color #003262;
+@define-color accent_bg_color #003262;
+@define-color accent_fg_color #FFFFFF;
+@define-color destructive_color #B32B2B;
+@define-color destructive_bg_color #B32B2B;
+@define-color destructive_fg_color #FFFFFF;
+@define-color success_color #246B45;
+@define-color success_bg_color #246B45;
+@define-color success_fg_color #FFFFFF;
+@define-color warning_color #9E6B08;
+@define-color warning_bg_color #9E6B08;
+@define-color warning_fg_color #FFFFFF;
+@define-color error_color #B32B2B;
+@define-color error_bg_color #B32B2B;
+@define-color error_fg_color #FFFFFF;
+@define-color window_bg_color #F4F5F7;
+@define-color window_fg_color #18202C;
+@define-color view_bg_color #FCFCFE;
+@define-color view_fg_color #18202C;
+@define-color headerbar_bg_color #E5E9F0;
+@define-color headerbar_fg_color #18202C;
+@define-color headerbar_border_color #C9D1DE;
+@define-color headerbar_backdrop_color #F4F5F7;
+@define-color headerbar_shade_color rgba(0,0,0,0.07);
+@define-color sidebar_bg_color #E5E9F0;
+@define-color sidebar_fg_color #18202C;
+@define-color sidebar_backdrop_color #F4F5F7;
+@define-color sidebar_border_color #C9D1DE;
+@define-color card_bg_color #FCFCFE;
+@define-color card_fg_color #18202C;
+@define-color card_shade_color rgba(0,0,0,0.07);
+@define-color dialog_bg_color #FCFCFE;
+@define-color dialog_fg_color #18202C;
+@define-color popover_bg_color #FCFCFE;
+@define-color popover_fg_color #18202C;
+@define-color thumbnail_bg_color #FCFCFE;
+@define-color thumbnail_fg_color #18202C;
+@define-color shade_color rgba(0,0,0,0.07);
+@define-color scrollbar_outline_color white;

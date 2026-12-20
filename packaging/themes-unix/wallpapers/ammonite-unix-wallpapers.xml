@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>UNIX AT&amp;T</name>
+    <filename>/usr/share/backgrounds/ammonite-unix/att-light.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/ammonite-unix/att-dark.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#F2F4F7</pcolor>
+    <scolor>#12161E</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>UNIX Berkeley</name>
+    <filename>/usr/share/backgrounds/ammonite-unix/berkeley-light.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/ammonite-unix/berkeley-dark.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#F4F5F7</pcolor>
+    <scolor>#10151F</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>UNIX Xenix</name>
+    <filename>/usr/share/backgrounds/ammonite-unix/xenix-light.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/ammonite-unix/xenix-dark.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#F6F2EA</pcolor>
+    <scolor>#181410</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>UNIX SunOS</name>
+    <filename>/usr/share/backgrounds/ammonite-unix/sunos-light.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/ammonite-unix/sunos-dark.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#F3F2F6</pcolor>
+    <scolor>#15141C</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>UNIX Solaris</name>
+    <filename>/usr/share/backgrounds/ammonite-unix/solaris-light.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/ammonite-unix/solaris-dark.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#F5F2EE</pcolor>
+    <scolor>#171516</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>UNIX SGI IRIX</name>
+    <filename>/usr/share/backgrounds/ammonite-unix/irix-light.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/ammonite-unix/irix-dark.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#E8EAEF</pcolor>
+    <scolor>#151621</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>UNIX OS-9</name>
+    <filename>/usr/share/backgrounds/ammonite-unix/os9-light.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/ammonite-unix/os9-dark.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#F1F5F2</pcolor>
+    <scolor>#111714</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>UNIX Linux</name>
+    <filename>/usr/share/backgrounds/ammonite-unix/linux-light.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/ammonite-unix/linux-dark.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#F6F4EE</pcolor>
+    <scolor>#151513</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>UNIX Mac OS X</name>
+    <filename>/usr/share/backgrounds/ammonite-unix/macosx-light.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/ammonite-unix/macosx-dark.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#F2F4F7</pcolor>
+    <scolor>#13161C</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>UNIX Plan 9</name>
+    <filename>/usr/share/backgrounds/ammonite-unix/plan9-light.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/ammonite-unix/plan9-dark.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#F7F5EA</pcolor>
+    <scolor>#12191A</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>UNIX NeXTSTEP</name>
+    <filename>/usr/share/backgrounds/ammonite-unix/nextstep-light.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/ammonite-unix/nextstep-dark.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#EAEBEC</pcolor>
+    <scolor>#141518</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>UNIX IBM AIX</name>
+    <filename>/usr/share/backgrounds/ammonite-unix/aix-light.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/ammonite-unix/aix-dark.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#F2F4F8</pcolor>
+    <scolor>#121419</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>UNIX HP-UX</name>
+    <filename>/usr/share/backgrounds/ammonite-unix/hpux-light.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/ammonite-unix/hpux-dark.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#F2F4F5</pcolor>
+    <scolor>#11171A</scolor>
+  </wallpaper>
+</wallpapers>

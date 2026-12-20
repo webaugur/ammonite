@@ -1,0 +1,42 @@
+/* Ammonite UNIX — OS-9 — dark mode
+ * Role: Real-Time Smiths · Embedded & Modular. Accent: green (#2d8a4e).
+ * Install: copy to ~/.config/gtk-4.0/gtk.css (libadwaita apps). */
+@define-color accent_color #5CC87F;
+@define-color accent_bg_color #5CC87F;
+@define-color accent_fg_color #0F1712;
+@define-color destructive_color #EB7171;
+@define-color destructive_bg_color #EB7171;
+@define-color destructive_fg_color #0F1712;
+@define-color success_color #5CC87F;
+@define-color success_bg_color #5CC87F;
+@define-color success_fg_color #0F1712;
+@define-color warning_color #E3BA54;
+@define-color warning_bg_color #E3BA54;
+@define-color warning_fg_color #0F1712;
+@define-color error_color #EB7171;
+@define-color error_bg_color #EB7171;
+@define-color error_fg_color #0F1712;
+@define-color window_bg_color #111714;
+@define-color window_fg_color #E6F0EA;
+@define-color view_bg_color #19221D;
+@define-color view_fg_color #E6F0EA;
+@define-color headerbar_bg_color #19221D;
+@define-color headerbar_fg_color #E6F0EA;
+@define-color headerbar_border_color #2F4036;
+@define-color headerbar_backdrop_color #111714;
+@define-color headerbar_shade_color rgba(0,0,0,0.36);
+@define-color sidebar_bg_color #19221D;
+@define-color sidebar_fg_color #E6F0EA;
+@define-color sidebar_backdrop_color #111714;
+@define-color sidebar_border_color #2F4036;
+@define-color card_bg_color #19221D;
+@define-color card_fg_color #E6F0EA;
+@define-color card_shade_color rgba(0,0,0,0.36);
+@define-color dialog_bg_color #19221D;
+@define-color dialog_fg_color #E6F0EA;
+@define-color popover_bg_color #19221D;
+@define-color popover_fg_color #E6F0EA;
+@define-color thumbnail_bg_color #19221D;
+@define-color thumbnail_fg_color #E6F0EA;
+@define-color shade_color rgba(0,0,0,0.36);
+@define-color scrollbar_outline_color rgba(0,0,0,0.5);

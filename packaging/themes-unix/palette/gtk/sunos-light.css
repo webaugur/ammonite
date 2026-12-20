@@ -1,0 +1,42 @@
+/* Ammonite UNIX — SunOS — light mode
+ * Role: Workstation Builders · NFS & OpenWindows. Accent: purple (#6b4fa3).
+ * Install: copy to ~/.config/gtk-4.0/gtk.css (libadwaita apps). */
+@define-color accent_color #6B4FA3;
+@define-color accent_bg_color #6B4FA3;
+@define-color accent_fg_color #FFFFFF;
+@define-color destructive_color #B32B3A;
+@define-color destructive_bg_color #B32B3A;
+@define-color destructive_fg_color #FFFFFF;
+@define-color success_color #296B44;
+@define-color success_bg_color #296B44;
+@define-color success_fg_color #FFFFFF;
+@define-color warning_color #99650E;
+@define-color warning_bg_color #99650E;
+@define-color warning_fg_color #FFFFFF;
+@define-color error_color #B32B3A;
+@define-color error_bg_color #B32B3A;
+@define-color error_fg_color #FFFFFF;
+@define-color window_bg_color #F3F2F6;
+@define-color window_fg_color #1F1D26;
+@define-color view_bg_color #FAFAFC;
+@define-color view_fg_color #1F1D26;
+@define-color headerbar_bg_color #E5E3EC;
+@define-color headerbar_fg_color #1F1D26;
+@define-color headerbar_border_color #CECBE0;
+@define-color headerbar_backdrop_color #F3F2F6;
+@define-color headerbar_shade_color rgba(0,0,0,0.07);
+@define-color sidebar_bg_color #E5E3EC;
+@define-color sidebar_fg_color #1F1D26;
+@define-color sidebar_backdrop_color #F3F2F6;
+@define-color sidebar_border_color #CECBE0;
+@define-color card_bg_color #FAFAFC;
+@define-color card_fg_color #1F1D26;
+@define-color card_shade_color rgba(0,0,0,0.07);
+@define-color dialog_bg_color #FAFAFC;
+@define-color dialog_fg_color #1F1D26;
+@define-color popover_bg_color #FAFAFC;
+@define-color popover_fg_color #1F1D26;
+@define-color thumbnail_bg_color #FAFAFC;
+@define-color thumbnail_fg_color #1F1D26;
+@define-color shade_color rgba(0,0,0,0.07);
+@define-color scrollbar_outline_color white;

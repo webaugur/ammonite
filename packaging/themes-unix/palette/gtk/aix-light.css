@@ -1,0 +1,42 @@
+/* Ammonite UNIX — IBM AIX — light mode
+ * Role: Big Iron Custodians · Enterprise Reliability. Accent: blue (#0f62fe).
+ * Install: copy to ~/.config/gtk-4.0/gtk.css (libadwaita apps). */
+@define-color accent_color #0F62FE;
+@define-color accent_bg_color #0F62FE;
+@define-color accent_fg_color #FFFFFF;
+@define-color destructive_color #DA1E28;
+@define-color destructive_bg_color #DA1E28;
+@define-color destructive_fg_color #FFFFFF;
+@define-color success_color #198038;
+@define-color success_bg_color #198038;
+@define-color success_fg_color #FFFFFF;
+@define-color warning_color #9E6A03;
+@define-color warning_bg_color #9E6A03;
+@define-color warning_fg_color #FFFFFF;
+@define-color error_color #DA1E28;
+@define-color error_bg_color #DA1E28;
+@define-color error_fg_color #FFFFFF;
+@define-color window_bg_color #F2F4F8;
+@define-color window_fg_color #16181D;
+@define-color view_bg_color #FFFFFF;
+@define-color view_fg_color #16181D;
+@define-color headerbar_bg_color #E3E7EF;
+@define-color headerbar_fg_color #16181D;
+@define-color headerbar_border_color #C7CEDB;
+@define-color headerbar_backdrop_color #F2F4F8;
+@define-color headerbar_shade_color rgba(0,0,0,0.07);
+@define-color sidebar_bg_color #E3E7EF;
+@define-color sidebar_fg_color #16181D;
+@define-color sidebar_backdrop_color #F2F4F8;
+@define-color sidebar_border_color #C7CEDB;
+@define-color card_bg_color #FFFFFF;
+@define-color card_fg_color #16181D;
+@define-color card_shade_color rgba(0,0,0,0.07);
+@define-color dialog_bg_color #FFFFFF;
+@define-color dialog_fg_color #16181D;
+@define-color popover_bg_color #FFFFFF;
+@define-color popover_fg_color #16181D;
+@define-color thumbnail_bg_color #FFFFFF;
+@define-color thumbnail_fg_color #16181D;
+@define-color shade_color rgba(0,0,0,0.07);
+@define-color scrollbar_outline_color white;

@@ -1,0 +1,42 @@
+/* Ammonite UNIX — Mac OS X — light mode
+ * Role: Designers · Mach, BSD & Craft. Accent: blue (#1f8eed).
+ * Install: copy to ~/.config/gtk-4.0/gtk.css (libadwaita apps). */
+@define-color accent_color #1F8EED;
+@define-color accent_bg_color #1F8EED;
+@define-color accent_fg_color #FFFFFF;
+@define-color destructive_color #C22D3A;
+@define-color destructive_bg_color #C22D3A;
+@define-color destructive_fg_color #FFFFFF;
+@define-color success_color #217A4B;
+@define-color success_bg_color #217A4B;
+@define-color success_fg_color #FFFFFF;
+@define-color warning_color #A36B0C;
+@define-color warning_bg_color #A36B0C;
+@define-color warning_fg_color #FFFFFF;
+@define-color error_color #C22D3A;
+@define-color error_bg_color #C22D3A;
+@define-color error_fg_color #FFFFFF;
+@define-color window_bg_color #F2F4F7;
+@define-color window_fg_color #1A1E24;
+@define-color view_bg_color #FFFFFF;
+@define-color view_fg_color #1A1E24;
+@define-color headerbar_bg_color #E4E8EE;
+@define-color headerbar_fg_color #1A1E24;
+@define-color headerbar_border_color #CCD3DD;
+@define-color headerbar_backdrop_color #F2F4F7;
+@define-color headerbar_shade_color rgba(0,0,0,0.07);
+@define-color sidebar_bg_color #E4E8EE;
+@define-color sidebar_fg_color #1A1E24;
+@define-color sidebar_backdrop_color #F2F4F7;
+@define-color sidebar_border_color #CCD3DD;
+@define-color card_bg_color #FFFFFF;
+@define-color card_fg_color #1A1E24;
+@define-color card_shade_color rgba(0,0,0,0.07);
+@define-color dialog_bg_color #FFFFFF;
+@define-color dialog_fg_color #1A1E24;
+@define-color popover_bg_color #FFFFFF;
+@define-color popover_fg_color #1A1E24;
+@define-color thumbnail_bg_color #FFFFFF;
+@define-color thumbnail_fg_color #1A1E24;
+@define-color shade_color rgba(0,0,0,0.07);
+@define-color scrollbar_outline_color white;
