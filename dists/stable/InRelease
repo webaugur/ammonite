@@ -7,24 +7,24 @@ Suite: stable
 Codename: stable
 Architectures: amd64
 Components: main
-Date: Sun, 20 Dec 2026 11:13:41 +0000
+Date: Sun, 20 Dec 2026 11:20:58 GMT
 Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus, ammonite-desktop, ammonite-recent-nanny, ammonite-shell-all, ammonite-chrome, ammonite-themes-unix, ammonite-top-menubar)
 MD5Sum:
- dd258c0888717889a7545da379ad041d            63410 main/binary-amd64/Packages
- f051d89ffbeeb61c33165ce1acf9bc2e            14668 main/binary-amd64/Packages.gz
+ d71011d08724fc33c4fa99109041e396            64401 main/binary-amd64/Packages
+ e9b56f9c0f9ea9723e0c684534f519ea            14775 main/binary-amd64/Packages.gz
 SHA1:
- eac411b5221f574e98e6646c5ff67bbb556f047e            63410 main/binary-amd64/Packages
- d97ca67063cc0718338cf216117676235f5ff936            14668 main/binary-amd64/Packages.gz
+ 5ed9466cf4e1a34e1603fac3cabcbc5424ba8ba8            64401 main/binary-amd64/Packages
+ 6d8809ed5555006f478846703ff92b7ce26f0152            14775 main/binary-amd64/Packages.gz
 SHA256:
- 0e1fe50cfa230ee89741018a7a862a9611a6dad048aefcd9fd3b04be7312dc05            63410 main/binary-amd64/Packages
- 6aedeee2ced185eec65a94f34ff29b64e2f7c763df47d6a7332e9fe41ce4bb04            14668 main/binary-amd64/Packages.gz
+ ba683d8e655b2c7b8c49ff110423e25a40bc95ada53de3a471c5fa113350e9a2            64401 main/binary-amd64/Packages
+ 3977e6565627e6de9f668d8b976b83d97e95ab017cc4d5e85c12406f5698a987            14775 main/binary-amd64/Packages.gz
 SHA512:
- d18629f707513604fc06b507477a6f95cef5c2355979e9f6f957ea27c7f5ccd72bf7153bce8873e0dd4dc9de4a6b3b7e0426ed4803290f123b4b88ae4f9d88b8            63410 main/binary-amd64/Packages
- b1c4c8090ec2409645f6c5a057fde8c6e9286559b0d5fbf018fc561b354f93d3d1a3b670baf60d2856cc63b67b5dd7da266364d381b3dc5d6d2f287c82b7d670            14668 main/binary-amd64/Packages.gz
+ 551a8d4542318563d745fcc5a538514d9e575e39154d5f19b550e4a34f8cd45d0ca9999ad7e611d9f567c4569bf3c45ea7c0eafd9d4ea055f5759368c25000a3            64401 main/binary-amd64/Packages
+ 6a600ed430876a979399110f6c879b076670d35c62f86db37885c6043d85b37e17a30d96ad1eee64444b93ecba8da51fa58b5cf49ded3553bed59dfa1019d847            14775 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCaye4ZQAKCRClnaRgsZWL
-9kQdAQCNeG2aiXWmwyakvsaFXhgGNFuxVnU3DtmqUpWXGSqlXgEArwLNafNoTxsP
-Ke4aridw6jU4Lpg21I6nYwWhi2+e0g0=
-=x9d6
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCaye6GgAKCRClnaRgsZWL
+9qDvAQCBvSCZpSyTPpjtcsRT7rI2q5UhkR1zG0u/mY9QG5owJQD8DPHFbUKx1qKQ
+qMzf9d3luJ08cmYUI4kFrNBHIvlEUwo=
+=D7Hp
 -----END PGP SIGNATURE-----
