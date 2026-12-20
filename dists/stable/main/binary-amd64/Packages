@@ -1301,6 +1301,35 @@ Description: Lean system-wide policy for Google Chrome and Chromium
  (GenAI, AI Mode, Gemini). Google Sync, Widevine DRM, omnibox search
  suggestions, and built-in Translate are left alone.
 
+Package: chrome-polish
+Version: 1.1.1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Enhances: google-chrome-stable, chromium
+Filename: pool/main/a/chrome-polish/chrome-polish_1.1.1_all.deb
+Size: 2622
+MD5sum: 9f9bf7699697e83510d63004217daa02
+SHA1: 1b9686decf7466bc6058bc3ff0c35eaf96a97dc1
+SHA256: 6bed19e4d3d0657ba2a72406b1e0e29ae2acb08064d47cf2037be75734f56f6f
+Section: web
+Priority: optional
+Description: Lean system-wide policy for Google Chrome and Chromium
+ Installs managed enterprise policy files under
+ /etc/opt/chrome/policies/managed/ (chrome-polish.json,
+ hardware-acceleration.json, indianadell-no-ai.json) and mirrors them into
+ /etc/chromium/policies/managed/ via symlinks.
+ .
+ Also removes a stale gtk-application-prefer-dark-theme line from each
+ user's ~/.config/gtk-4.0/settings.ini (at install and at login) so Google
+ Chrome follows live Light/Dark changes.
+ Turns on Memory Saver and hardware acceleration, disables network
+ prediction/prerendering and background mode, caps the disk cache at 256 MiB,
+ and turns off metrics and crash reporting, URL-keyed data collection,
+ promotions, feedback surveys, Privacy Sandbox ad features, shopping lists,
+ the Lens overlay, cloud spellcheck, and Chrome's generative-AI features
+ (GenAI, AI Mode, Gemini). Google Sync, Widevine DRM, omnibox search
+ suggestions, and built-in Translate are left alone.
+
 Package: gnome-shell-extension-top-menubar
 Version: 1.0-1
 Architecture: all
