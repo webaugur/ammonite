@@ -1,5 +1,5 @@
 -----BEGIN PGP SIGNED MESSAGE-----
-Hash: SHA256
+Hash: SHA512
 
 Origin: Ammonite
 Label: Ammonite
@@ -7,18 +7,18 @@ Suite: stable
 Codename: stable
 Architectures: amd64
 Components: main
-Date: Sun, 20 Dec 2026 10:09:26 GMT
-Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus, ammonite-desktop, ammonite-recent-nanny, ammonite-shell-all, ammonite-chrome, gnome-shell-extension-top-menubar)
+Date: Sun, 20 Dec 2026 10:33:28 GMT
+Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus, ammonite-desktop, ammonite-recent-nanny, ammonite-shell-all, ammonite-chrome, ammonite-themes-unix, ammonite-top-menubar)
 MD5Sum:
- a2759b5016e678b9ddfab05938c17d09            56738 main/binary-amd64/Packages
- 4c19fb55c158eec6b47672299783e0b1            13746 main/binary-amd64/Packages.gz
+ 1b65d240e28aee082018ae21143b7d2e            60610 main/binary-amd64/Packages
+ 562081189db96627f01fddae738b2d93            14413 main/binary-amd64/Packages.gz
 SHA256:
- e69188f645271b5d0c39f902b984bce475c3bab5cc88d1a8d5021d5e62256612            56738 main/binary-amd64/Packages
- b11029b9c901dfb3913f5c80e89b1c367ad938358918eb5fb5b4c2c30733d75f            13746 main/binary-amd64/Packages.gz
+ 3ae27df7bd86879c4a8b2af58fb504b2296b7fd8a5c76534a073431b3fa9091f            60610 main/binary-amd64/Packages
+ fa3f601be9fca9b9a0a9956fced7ce777bbc96e96e0a2a6e1046e7276c8ce67d            14413 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYIAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCayepVgAKCRClnaRgsZWL
-9p9gAP0aKEQbbjAnvcIT4pW2V5iMwzEZfjqzBvD3WYCrT8TuSgEAtdA9N8EzneMV
-FyYOujevWZ1DsnmRZnIRkCiU9mnlyQU=
-=w0td
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCayeu+AAKCRClnaRgsZWL
+9tnWAQD94xxWLowRVfbtcE2wjZNKVszhSb4xwpQOMSEhC1TsKwEAzGuTh9MZOGCc
+JU4ekyUOjL1Kc908HDN5YqO+QRLxNwc=
+=KCPo
 -----END PGP SIGNATURE-----
