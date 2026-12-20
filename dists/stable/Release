@@ -1,0 +1,20 @@
+Origin: Ammonite
+Label: Ammonite
+Suite: stable
+Codename: stable
+Architectures: amd64
+Components: main
+Date: Sun, 20 Dec 2026 11:13:41 +0000
+Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus, ammonite-desktop, ammonite-recent-nanny, ammonite-shell-all, ammonite-chrome, ammonite-themes-unix, ammonite-top-menubar)
+MD5Sum:
+ dd258c0888717889a7545da379ad041d            63410 main/binary-amd64/Packages
+ f051d89ffbeeb61c33165ce1acf9bc2e            14668 main/binary-amd64/Packages.gz
+SHA1:
+ eac411b5221f574e98e6646c5ff67bbb556f047e            63410 main/binary-amd64/Packages
+ d97ca67063cc0718338cf216117676235f5ff936            14668 main/binary-amd64/Packages.gz
+SHA256:
+ 0e1fe50cfa230ee89741018a7a862a9611a6dad048aefcd9fd3b04be7312dc05            63410 main/binary-amd64/Packages
+ 6aedeee2ced185eec65a94f34ff29b64e2f7c763df47d6a7332e9fe41ce4bb04            14668 main/binary-amd64/Packages.gz
+SHA512:
+ d18629f707513604fc06b507477a6f95cef5c2355979e9f6f957ea27c7f5ccd72bf7153bce8873e0dd4dc9de4a6b3b7e0426ed4803290f123b4b88ae4f9d88b8            63410 main/binary-amd64/Packages
+ b1c4c8090ec2409645f6c5a057fde8c6e9286559b0d5fbf018fc561b354f93d3d1a3b670baf60d2856cc63b67b5dd7da266364d381b3dc5d6d2f287c82b7d670            14668 main/binary-amd64/Packages.gz
