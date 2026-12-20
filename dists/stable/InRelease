@@ -10,21 +10,18 @@ Components: main
 Date: Sun, 20 Dec 2026 11:20:58 GMT
 Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus, ammonite-desktop, ammonite-recent-nanny, ammonite-shell-all, ammonite-chrome, ammonite-themes-unix, ammonite-top-menubar)
 MD5Sum:
- d71011d08724fc33c4fa99109041e396            64401 main/binary-amd64/Packages
- e9b56f9c0f9ea9723e0c684534f519ea            14775 main/binary-amd64/Packages.gz
-SHA1:
- 5ed9466cf4e1a34e1603fac3cabcbc5424ba8ba8            64401 main/binary-amd64/Packages
- 6d8809ed5555006f478846703ff92b7ce26f0152            14775 main/binary-amd64/Packages.gz
+ 4e3bd6a4dfa70cef5779fb2dc54ba37d    67237 main/binary-amd64/Packages
+ e451a3843e183e613a15982b87f113b9    15023 main/binary-amd64/Packages.gz
 SHA256:
- ba683d8e655b2c7b8c49ff110423e25a40bc95ada53de3a471c5fa113350e9a2            64401 main/binary-amd64/Packages
- 3977e6565627e6de9f668d8b976b83d97e95ab017cc4d5e85c12406f5698a987            14775 main/binary-amd64/Packages.gz
+ 39b731150712b7e9d98bbe6e1756a51a131ca61f7ff2d847247c9842e2081722    67237 main/binary-amd64/Packages
+ 110bdbfacaa77431e2bb0fc4efe2fd88ed5b0f980677990f758df4c332b79936    15023 main/binary-amd64/Packages.gz
 SHA512:
- 551a8d4542318563d745fcc5a538514d9e575e39154d5f19b550e4a34f8cd45d0ca9999ad7e611d9f567c4569bf3c45ea7c0eafd9d4ea055f5759368c25000a3            64401 main/binary-amd64/Packages
- 6a600ed430876a979399110f6c879b076670d35c62f86db37885c6043d85b37e17a30d96ad1eee64444b93ecba8da51fa58b5cf49ded3553bed59dfa1019d847            14775 main/binary-amd64/Packages.gz
+ f11a5e471de25060aca7513f4a5f0f09f8e8266fef5f9325b3e4acf71a785fb52a3808bac51bb59ff1c55ecb2ca045a7f19ed2655e859e6463e02559b65dfcb5    67237 main/binary-amd64/Packages
+ 956695f1facf6cb8afb0a6cafb7034a0190fdce00b4e0db5a42100693382f66c61a7a84d478f7c8170868cbd54a6f61d8e34fc6bd98ad9b830116eba11d3a559    15023 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCaye6GgAKCRClnaRgsZWL
-9qDvAQCBvSCZpSyTPpjtcsRT7rI2q5UhkR1zG0u/mY9QG5owJQD8DPHFbUKx1qKQ
-qMzf9d3luJ08cmYUI4kFrNBHIvlEUwo=
-=D7Hp
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCaye7UQAKCRClnaRgsZWL
+9lsBAP99TcFstEV2CoxO0MJ04U69rl8XGt9J7d7w2CFPCvmX7gEA8EeQ/GFFVd6X
+hlxX0nMygDzemqBcRgEBg7I7yvNgjwA=
+=yasY
 -----END PGP SIGNATURE-----

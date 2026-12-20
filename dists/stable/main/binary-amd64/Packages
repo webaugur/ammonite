@@ -130,6 +130,34 @@ Description: Theme editor for GNOME 50 / GTK4 / Libadwaita
  Shell extension and the ammonite-soundd user service, which places window
  sounds and a mouse air whoosh on a FL/FR/FC screen triangle.
 
+Package: ammonite-chrome
+Version: 0.2.9-1
+Architecture: amd64
+Maintainer: David Norris <david@localhost>
+Installed-Size: 11532
+Depends: libadwaita-1-0 (>= 1.5~beta), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgraphene-1.0-0 (>= 1.5.4), libgtk-4-1 (>= 4.12.0), libpango-1.0-0 (>= 1.14.0), pipewire-bin
+Recommends: gsettings-desktop-schemas, ffmpeg
+Filename: pool/main/a/ammonite-chrome_0.2.9-1_amd64.deb
+Size: 8751164
+MD5sum: b96fd3928ac5dc8d760468a605d792bd
+SHA1: 279926772dedcabe52de0e05b269d68491da87d6
+SHA256: 5a8f20e6643a74c0b565ac1dc7a82b2ec8df2537dd2fd4a837429da5e683a303
+Section: utils
+Priority: optional
+Description: Theme editor for GNOME 50 / GTK4 / Libadwaita
+ ammonite-chrome edits Libadwaita named colors, window chrome and geometry,
+ GNOME 50 appearance (color scheme, accent, fonts, icons, button layout) and
+ legacy GTK3 theme settings, with a live preview. Changes are only written on
+ Apply, after a timestamped backup, inside a marked gtk.css block.
+ .
+ Settings can be bundled into a single .theme pack (a ZIP archive), which can
+ be opened from the file manager. The package is standalone and does not
+ depend on any other Ammonite component.
+ .
+ The Sounds tab adds Cherokee and Platinum event sound themes, a GNOME
+ Shell extension and the ammonite-soundd user service, which places window
+ sounds and a mouse air whoosh on a FL/FR/FC screen triangle.
+
 Package: ammonite-coredump
 Version: 0.1.0-1
 Architecture: all
@@ -281,6 +309,29 @@ Size: 27824
 MD5sum: 728290e2b5152cc3a80ad00cd2d94fc6
 SHA1: 62e1b09eb0fe755858bd505980b8f29f5677bafa
 SHA256: 468f27d69b89e78dc6452d0151a49ccf46f228532a539136e461d37587f7e8d0
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-desktop
+Version: 0.4.16-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 80
+Depends: ammonite-shell (>= 0.4.15-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-5), ammonite-splash (>= 0.1.13-1), ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, sanoid, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Recommends: ammonite-initramfs
+Enhances: ammonite-shell
+Filename: pool/main/a/ammonite-desktop_0.4.16-1_all.deb
+Size: 27900
+MD5sum: 7f0595b290af08c89057fa58face4a69
+SHA1: fca62d22b5b7f33432ad89e0f9be6bef6d68880c
+SHA256: ce18424acf14403415750b7f98865804eda0c52d68682dfaca6cccdf5117879d
 Section: utils
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite
