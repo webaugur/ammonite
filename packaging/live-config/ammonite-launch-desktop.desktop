@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Launch desktop entry
+Exec=gio launch %f
+MimeType=application/x-desktop;
+NoDisplay=true
+Terminal=false

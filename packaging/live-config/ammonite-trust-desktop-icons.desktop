@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Set Ammonite desktop launcher icons
+Exec=/usr/libexec/ammonite-trust-desktop-icons
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

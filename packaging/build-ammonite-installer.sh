@@ -10,7 +10,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/packaging/installer"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-installer
-DEBVER="${AMMONITE_DEBVER:-0.1.0-1}"
+DEBVER="${AMMONITE_DEBVER:-0.1.1-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 
 bash -n "$SRC/ammonite-install"

@@ -1,0 +1,10 @@
+#%PAM-1.0
+# Ammonite Live: PAM stack for ammonite-autologin.service (passwordless live
+# autologin; systemd PAMName= runs only the account and session phases).
+@include common-account
+session  required  pam_loginuid.so
+session  optional  pam_keyinit.so force revoke
+session  required  pam_limits.so
+session  required  pam_env.so readenv=1
+session  required  pam_env.so readenv=1 envfile=/etc/default/locale
+@include common-session

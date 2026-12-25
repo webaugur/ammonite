@@ -1,0 +1,36 @@
+# Ammonite Live: direct GNOME (Wayland) autologin on tty1 - no display manager.
+# gdm3 removed 2026-12-12. Logging out restarts the session; after 3 failures in
+# 60 s it gives up and a text login appears on tty1 instead.
+[Unit]
+Description=Ammonite Live autologin (GNOME on Wayland, tty1)
+Wants=dbus.socket systemd-logind.service
+After=systemd-user-sessions.service systemd-logind.service dbus.socket ammonite-dm-presence.service
+After=plymouth-quit.service plymouth-quit-wait.service getty@tty1.service
+Conflicts=getty@tty1.service
+OnFailure=getty@tty1.service
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=user
+WorkingDirectory=~
+PAMName=ammonite-autologin
+TTYPath=/dev/tty1
+TTYReset=no
+TTYVHangup=no
+TTYVTDisallocate=no
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+Environment=XDG_SESSION_TYPE=wayland XDG_SESSION_CLASS=user XDG_SESSION_DESKTOP=gnome XDG_CURRENT_DESKTOP=GNOME
+ExecStartPre=+-/usr/bin/chvt 1
+ExecStart=/usr/bin/gnome-session --session=gnome
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=graphical.target
+Alias=display-manager.service

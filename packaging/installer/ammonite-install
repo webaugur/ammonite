@@ -469,7 +469,7 @@ if [ -f "$AL" ]; then
 else warn "no ammonite-autologin.service in the copied system"; fi
 
 step "zram swap (zram-swap.service + ammonite-zram-setup, same as the live session)"
-[ -x "$TARGET/usr/local/sbin/ammonite-zram-setup" ] || die "ammonite-zram-setup missing from the copied system"
+[ -x "$TARGET/usr/sbin/ammonite-zram-setup" ] || [ -x "$TARGET/usr/local/sbin/ammonite-zram-setup" ] || die "ammonite-zram-setup missing from the copied system"
 inch systemctl enable zram-swap.service
 [ -L "$TARGET/etc/systemd/system/swap.target.wants/zram-swap.service" ] || die "zram-swap.service is not enabled"
 
@@ -616,7 +616,7 @@ done
 cut -f1-3 "$TARGET/etc/zfs/zfs-list.cache/$BPOOL" "$TARGET/etc/zfs/zfs-list.cache/$RPOOL"
 
 step "finish"
-inch systemd-analyze verify /etc/systemd/system/zram-swap.service /etc/systemd/system/zfs-import-bpool.service || warn "systemd-analyze verify reported problems (see above)"
+inch systemd-analyze verify zram-swap.service /etc/systemd/system/zfs-import-bpool.service || warn "systemd-analyze verify reported problems (see above)"
 cp -f "$LOG" "$TARGET/var/log/ammonite-install.log" 2>/dev/null || true
 rm -f "$TARGET/usr/sbin/policy-rc.d"
 for (( i=${#CHROOT_MNTS[@]}-1; i>=0; i-- )); do umount "${CHROOT_MNTS[$i]}" || umount -l "${CHROOT_MNTS[$i]}"; done

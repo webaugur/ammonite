@@ -1,0 +1,17 @@
+# Ammonite OS: dynamic zram compressed swap (IndianaDell tuning).
+# Fixed header: no After=local-fs.target (that caused the GDM /tmp/.X11-unix
+# ordering cycle on Tower5810).
+[Unit]
+Description=zram compressed swap (sized at boot from MemTotal)
+DefaultDependencies=no
+Before=swap.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/ammonite-zram-setup start
+ExecStop=/usr/sbin/ammonite-zram-setup stop
+
+[Install]
+WantedBy=swap.target

@@ -1,0 +1,29 @@
+#!/usr/bin/python3
+# Owns org.gnome.DisplayManager and answers Properties.Get(Version) so GNOME Shell's
+# LoginManager.canLock() is true and it creates its ScreenShield (lock screen stays disabled
+# via org.gnome.desktop.lockdown disable-lock-screen=true). No display manager is started.
+import gi
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib
+
+XML = """<node><interface name='org.freedesktop.DBus.Properties'>
+<method name='Get'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='v' direction='out'/></method>
+<method name='GetAll'><arg type='s' direction='in'/><arg type='a{sv}' direction='out'/></method>
+</interface></node>"""
+INFO = Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0]
+
+def on_call(conn, sender, path, iface, method, params, invocation):
+    if method == "Get":
+        invocation.return_value(GLib.Variant("(v)", (GLib.Variant("s", "46.0"),)))
+    elif method == "GetAll":
+        invocation.return_value(GLib.Variant("(a{sv})", ({"Version": GLib.Variant("s", "46.0")},)))
+    else:
+        invocation.return_dbus_error("org.freedesktop.DBus.Error.NotSupported", method)
+
+def on_acquired(conn, name):
+    conn.register_object("/org/gnome/DisplayManager/Manager", INFO, on_call, None, None)
+
+# Keep the owner id referenced: dropping it releases the name again.
+OWNER_ID = Gio.bus_own_name(Gio.BusType.SYSTEM, "org.gnome.DisplayManager", Gio.BusNameOwnerFlags.NONE,
+                            on_acquired, None, None)
+GLib.MainLoop().run()

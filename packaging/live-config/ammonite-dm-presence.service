@@ -1,0 +1,18 @@
+[Unit]
+Description=Ammonite: org.gnome.DisplayManager presence on D-Bus (no GDM; silences GNOME Shell's "Screen Lock disabled" banner)
+DefaultDependencies=no
+After=dbus.socket dbus.service
+Before=ammonite-autologin.service shutdown.target
+Requires=dbus.socket
+
+[Service]
+Type=dbus
+BusName=org.gnome.DisplayManager
+ExecStart=/usr/libexec/ammonite-dm-presence
+Restart=on-failure
+# Never hold up autologin or shutdown for the default 90 s if the name cannot be acquired/stopped.
+TimeoutStartSec=5s
+TimeoutStopSec=2s
+
+[Install]
+WantedBy=graphical.target

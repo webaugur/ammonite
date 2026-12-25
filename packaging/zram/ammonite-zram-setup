@@ -1,0 +1,39 @@
+#!/bin/sh
+# ammonite-zram-setup - dynamic zram compressed swap for Ammonite OS
+# (IndianaDell tuning rules: 75% of RAM rounded to GiB, clamped 2..32 GiB,
+# zstd if available else lz4, swap priority 100). Called by zram-swap.service.
+# Size is computed at boot from /proc/meminfo MemTotal so one image fits any RAM.
+set -u
+
+case "${1:-}" in
+start)
+  modprobe zram num_devices=1 || { echo "modprobe zram failed" >&2; exit 1; }
+  # udev creates /dev/zram0; wait briefly for it.
+  i=0
+  while [ ! -b /dev/zram0 ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+  [ -b /dev/zram0 ] || { echo "/dev/zram0 did not appear" >&2; exit 1; }
+  # Already active (e.g. restarted)? Leave it alone.
+  if grep -q '^/dev/zram0 ' /proc/swaps; then echo "zram0 already swap"; exit 0; fi
+
+  mem_kb=$(awk '/^MemTotal:/ {print $2; exit}' /proc/meminfo)
+  gib=$(awk -v k="$mem_kb" 'BEGIN { v = int((k * 0.75 / 1048576) + 0.5); if (v < 2) v = 2; if (v > 32) v = 32; print v }')
+
+  algos=$(cat /sys/block/zram0/comp_algorithm 2>/dev/null || true)
+  algo=lz4
+  case " $algos " in *zstd*) algo=zstd ;; esac
+  # crypto zstd/lz4 may be modules
+  modprobe "$algo" 2>/dev/null || true
+  echo "$algo" > /sys/block/zram0/comp_algorithm || echo lz4 > /sys/block/zram0/comp_algorithm || true
+  echo "${gib}G" > /sys/block/zram0/disksize || { echo "cannot set zram0 disksize" >&2; exit 1; }
+  mkswap /dev/zram0 >/dev/null
+  swapon -p 100 /dev/zram0
+  echo "zram0: ${gib}G (MemTotal ${mem_kb} kB), algorithm $(sed -n 's/.*\[\(.*\)\].*/\1/p' /sys/block/zram0/comp_algorithm), priority 100"
+  ;;
+stop)
+  if grep -q '^/dev/zram0 ' /proc/swaps; then swapoff /dev/zram0 || true; fi
+  [ -e /sys/block/zram0/reset ] && echo 1 > /sys/block/zram0/reset
+  exit 0
+  ;;
+*)
+  echo "usage: $0 start|stop" >&2; exit 2 ;;
+esac

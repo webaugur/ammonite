@@ -1,0 +1,4 @@
+# Ammonite Live: no display manager -> no lock screen / user switching
+[org/gnome/desktop/lockdown]
+disable-lock-screen=true
+disable-user-switching=true

@@ -1,0 +1,5 @@
+# Ammonite Live: never install these, now or on future upgrades.
+# (SMB/NFS server, networkd-dispatcher, and rsyslog pins live in ammonite-desktop.)
+Package: snapd firefox nautilus localsearch tracker*
+Pin: release *
+Pin-Priority: -1
