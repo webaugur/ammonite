@@ -5,23 +5,23 @@ Origin: Ammonite
 Label: Ammonite
 Suite: stable
 Codename: stable
-Date: Fri, 25 Dec 2026 21:44:37 GMT
 Architectures: amd64
 Components: main
+Date: Fri, 25 Dec 2026 21:59:24 GMT
 Description: Ammonite OS APT Repository
 MD5Sum:
- 173ee159dc11f18be536609c8da7dcce   104326 main/binary-amd64/Packages
- f9e2baa9beda39d9d9252d073349bfcd    22119 main/binary-amd64/Packages.gz
+ 2b16ae3fe86eac16c08048b7339084d7   105590 main/binary-amd64/Packages
+ 6fe77e5d4410d632b80e2b4bc4b04739    22608 main/binary-amd64/Packages.gz
 SHA256:
- a88c1d8f3168581a6e81eb1c170941633f9ed2ebc6b78b8716e8f65a0ef9f6e9   104326 main/binary-amd64/Packages
- aec0454e4a5c913cbd1d2ec9453fba600d21eaab4cd40d39b57f1f31c96f6eb6    22119 main/binary-amd64/Packages.gz
+ 534e78b3d68c717c2417b7f1a55cbe8fb6164117435919828ff967d9e87e349b   105590 main/binary-amd64/Packages
+ 52c1ccda3c88209c3937aa76db621bd26230b71ece40d180e8c36cb36df2c2f3    22608 main/binary-amd64/Packages.gz
 SHA512:
- e80cbfc2d4c67d7d468a863392a28fd2237e073237219e10755605e1b15d6cfa6b2f4960d7083acacdc374b7b9d2d89bb95e6ea62004095c115a1ffa251d7314   104326 main/binary-amd64/Packages
- 2d7b54abd41614d400b7051444cd43855a153c0e22269b9c8cacf08d7b2f87f9b24fbd449b1a785b7984c3e185026f6b9ea5813d03bbe0493a344fa19b23cf8c    22119 main/binary-amd64/Packages.gz
+ b2d8833e0e31941b93defdec75a97892c4a0c4deaa11a1d5ecdb195efc8057dab15b3c484de7da3fcaa383377df89cbe3585fcfb06b65abf60d6f796b5852510   105590 main/binary-amd64/Packages
+ a50cde11f012242978094bb98ba3172cee3fd1acd65115560e4b80b8af51190709851873f95d775b5e0b17f832366414d4ab5855f5fce5a2941b5854b4275bdb    22608 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCay7jygAKCRClnaRgsZWL
-9mtzAP4nMyWma4NzCWKdBU2XwJTgHP5YimRVF93DPG+2gE4hFgEAmSIsIQA161Xy
-4UsAQcw2KTd3CTyXneuX9o+/oIG5Zwc=
-=kW4C
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCay7nQAAKCRClnaRgsZWL
+9mNbAP4+O9FLqD2fFWavWTKl3ERAM0OvBlSxtQCijwhAvb+XuAEAyLDiZwIWY/fA
+XMWM1UiWdJqzWuv8pLUwY317e2fcqw0=
+=5Ldu
 -----END PGP SIGNATURE-----

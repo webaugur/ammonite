@@ -1821,6 +1821,34 @@ Description: Tracker3 GSettings schemas without the localsearch daemon
  Ammonite Live ISO). Conflicts with localsearch so it cannot be installed
  alongside the full localsearch package.
 
+Package: ammonite-tv-remote
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 104
+Depends: gnome-shell (>= 48), libglib2.0-bin, gir1.2-soup-3.0, libadwaita-1-0
+Filename: pool/main/a/ammonite-tv-remote/ammonite-tv-remote_0.1.0-1_all.deb
+Size: 24180
+MD5sum: 9a58dfb6788ad19c798c8b47ec9457fe
+SHA1: b5a9630aeebaba4910be30831b17fa9a9c7134ed
+SHA256: 3a883f2420379506b99af6a2c3d21c5db16bd0cf462977cdfeafb63f5c6123e7
+Section: gnome
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Samsung TV IP remote for the Ammonite top panel
+ Adds a TV remote to the GNOME Shell top panel
+ (samsung-tv-remote@webaugur.com) for a Samsung Tizen TV on the LAN, such as
+ the Samsung UN32M4500. A compact horizontal volume slider sits beside the
+ TV icon; the drop-down menu shows TV name and online/standby status, volume
+ slider with mute, power, Wake-on-LAN, source and HDMI inputs, D-pad,
+ channel and media keys, and launchers for YouTube, Prime Video, Disney+
+ and Clocky.
+ .
+ Keys use the secure WebSocket remote (port 8002) with the pairing token
+ shared with the samsungtv CLI (~/.config/indianadell/samsungtv.token);
+ volume and mute use UPnP (port 9197); status and app launch use REST
+ (port 8001).
+
 Package: ammonite-verity
 Version: 0.1.0-1
 Architecture: all
