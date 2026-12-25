@@ -1,0 +1,104 @@
+#!/bin/sh
+# ammonite-verity-verify - Offline/unit-testable SHA-256 dm-verity verifier for
+# Ammonite Live squashfs + hash-tree images (no root required for regular files).
+#
+# Usage:
+#   ammonite-verity-verify --data FILE --hash FILE #     [--roothash HEX64] [--roothash-file FILE] [--cmdline FILE] [--quiet]
+set -eu
+
+DATA=""
+HASH=""
+RH_ARG=""
+RH_FILE=""
+CMDLINE_FILE=""
+QUIET=0
+
+usage() {
+    cat <<'EOF'
+Usage: ammonite-verity-verify --data FILE --hash FILE [OPTIONS]
+  --data FILE           Squashfs (or raw data) image to verify
+  --hash FILE           dm-verity hash tree image (.verity)
+  --roothash HEX64      Expected 64-char lowercase hex root hash
+  --roothash-file FILE  File containing expected root hash (e.g. /conf/ammonite-verity.roothash)
+  --cmdline FILE        Optional kernel cmdline file to parse ammonite.verity_roothash= from
+  --quiet               Suppress informational output on success
+  -h, --help            Show this help
+EOF
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --data) DATA="$2"; shift 2 ;;
+        --hash) HASH="$2"; shift 2 ;;
+        --roothash) RH_ARG="$2"; shift 2 ;;
+        --roothash-file) RH_FILE="$2"; shift 2 ;;
+        --cmdline) CMDLINE_FILE="$2"; shift 2 ;;
+        --quiet) QUIET=1; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "ammonite-verity-verify: unknown argument: $1" >&2; exit 2 ;;
+    esac
+done
+
+[ -n "$DATA" ] || { echo "ammonite-verity-verify: --data is required" >&2; exit 2; }
+[ -n "$HASH" ] || { echo "ammonite-verity-verify: --hash is required" >&2; exit 2; }
+[ -e "$DATA" ] || { echo "ammonite-verity-verify: data image not found: $DATA" >&2; exit 1; }
+[ -e "$HASH" ] || { echo "ammonite-verity-verify: hash tree not found: $HASH" >&2; exit 1; }
+command -v veritysetup >/dev/null 2>&1 || { echo "ammonite-verity-verify: veritysetup not found" >&2; exit 1; }
+
+RH_CMD=""
+if [ -n "$CMDLINE_FILE" ]; then
+    [ -r "$CMDLINE_FILE" ] || { echo "ammonite-verity-verify: cannot read cmdline file: $CMDLINE_FILE" >&2; exit 1; }
+    for tok in $(cat "$CMDLINE_FILE"); do
+        case "$tok" in
+            ammonite.verity_roothash=*)
+                v="${tok#ammonite.verity_roothash=}"
+                if [ -n "$RH_CMD" ] && [ "$RH_CMD" != "$v" ]; then
+                    echo "ammonite-verity-verify: conflicting cmdline root hashes" >&2
+                    exit 1
+                fi
+                RH_CMD="$v"
+                ;;
+            rd.ammonite.verity_roothash=*)
+                v="${tok#rd.ammonite.verity_roothash=}"
+                if [ -n "$RH_CMD" ] && [ "$RH_CMD" != "$v" ]; then
+                    echo "ammonite-verity-verify: conflicting cmdline root hashes" >&2
+                    exit 1
+                fi
+                RH_CMD="$v"
+                ;;
+        esac
+    done
+fi
+
+RH_FROM_FILE=""
+if [ -n "$RH_FILE" ]; then
+    [ -r "$RH_FILE" ] || { echo "ammonite-verity-verify: cannot read roothash file: $RH_FILE" >&2; exit 1; }
+    read -r RH_FROM_FILE < "$RH_FILE" || true
+fi
+
+# Cross-check every provided root hash source; any mismatch fails closed.
+RH=""
+for candidate in "$RH_ARG" "$RH_FROM_FILE" "$RH_CMD"; do
+    [ -n "$candidate" ] || continue
+    if [ -n "$RH" ] && [ "$RH" != "$candidate" ]; then
+        echo "ammonite-verity-verify: root hash mismatch across sources ($RH vs $candidate)" >&2
+        exit 1
+    fi
+    RH="$candidate"
+done
+
+case "$RH" in
+    ""|*[!0-9a-f]*)
+        echo "ammonite-verity-verify: missing or invalid lowercase hex root hash" >&2
+        exit 1
+        ;;
+esac
+if [ "${#RH}" -ne 64 ]; then
+    echo "ammonite-verity-verify: root hash length is ${#RH}, expected 64 hex chars" >&2
+    exit 1
+fi
+
+veritysetup verify "$DATA" "$HASH" "$RH"
+if [ "$QUIET" -eq 0 ]; then
+    echo "VERIFY_OK $RH"
+fi
