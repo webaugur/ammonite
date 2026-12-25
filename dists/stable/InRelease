@@ -5,23 +5,23 @@ Origin: Ammonite
 Label: Ammonite
 Suite: stable
 Codename: stable
+Date: Fri, 25 Dec 2026 08:43:10 GMT
 Architectures: amd64
 Components: main
-Date: Fri, 25 Dec 2026 08:29:36 UTC
-Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus, ammonite-desktop, ammonite-recent-nanny, ammonite-shell-all, ammonite-chrome, ammonite-themes-unix, ammonite-top-menubar, ammonite-dumper)
+Description: Ammonite OS APT Repository
 MD5Sum:
- ed09df1b91ac35e06495c408ca8bb5b3    75292 main/binary-amd64/Packages
- 140412f9268ad8ab4ffb97865e74b590    16312 main/binary-amd64/Packages.gz
+ f7e99c12a1934f727d16c1458227ea78            80313 main/binary-amd64/Packages
+ fce531f44248268f38c382f3f7d75848            17541 main/binary-amd64/Packages.gz
 SHA256:
- 576a855f6f129747e13c9b5abebc633fd135ebd3db1a9a080a91c3740a7d9863    75292 main/binary-amd64/Packages
- 618253a62d42cbc7f2a608c2dc069d77f340d638e9096bf37b997fbafd721ddc    16312 main/binary-amd64/Packages.gz
+ c83973ebd7d644edf64c7fc916a7e6251a7be6817e422a2aeae8d0a3d3a6af54            80313 main/binary-amd64/Packages
+ 66095a9582076ad9de8adb101e9e471e4e243594994f1ac2364addd0416f3e64            17541 main/binary-amd64/Packages.gz
 SHA512:
- 6d8d0eec2bfa3691ae1b7e110cc04725b23585b22fc6210973731ec8dbd17d65d175310fc1369f10a5ca911b39d7beb7d8a3521d483f7baad3f7ddfc443a46ab    75292 main/binary-amd64/Packages
- 5521926524c0aeb7103802172c23a01a91d23bb42c070e1b43e26a2d1fa4290679b5c47f8fe53bed7e618cfa527c5ba92b97c811d9749c97f77d29f118a83fa0    16312 main/binary-amd64/Packages.gz
+ afd42b719d6fb8416a696a501f958647e91a2bb3fb4811cf7f4d836a622368fc929cfff78eeffb3c60facee3fcae4e6ea596593fb32df9c2aa880e27101eeb4a            80313 main/binary-amd64/Packages
+ d6716581303449dc803b2d37dc0897fcd792bb0f8b8806959e282c0fd22b60b9e153cb0b2e425c43cfa020ffe4f8de629f726100086c20b33f38e10d4401eb0c            17541 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCay4pcAAKCRClnaRgsZWL
-9jp4AQDD+Audi4FS513OoFOPp0xiDu/Hjh4dJDtdJz1kQFA8AwEA1UA0x/o9NwcF
-W3hBlx+B+1m+rEsFYGSimx5Q9hM2ogg=
-=FUq7
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCay4sngAKCRClnaRgsZWL
+9pLiAQCoNQpgPGoliaabIAvL8EhhL/nWqNfA+0q0mnbTTja88QD/W8Ui9ksvHzRT
+6rRDBcY+mCsrpA37kbNSlxWvtdSJsw8=
+=0Gow
 -----END PGP SIGNATURE-----

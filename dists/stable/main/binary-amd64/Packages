@@ -366,6 +366,29 @@ Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
  windows. DING is not disabled automatically; switch with gnome-extensions.
 
 Package: ammonite-desktop
+Version: 0.4.18-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 80
+Depends: ammonite-shell (>= 0.4.16-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-5), ammonite-splash (>= 0.1.14-1), ammonite-zram (>= 0.1.0-1), ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, sanoid, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Recommends: ammonite-initramfs
+Enhances: ammonite-shell
+Filename: pool/main/a/ammonite-desktop_0.4.18-1_all.deb
+Size: 28048
+MD5sum: 9f3dfaf79fcb0d726ba72c3713fd85b8
+SHA1: 1940e0956fa6dbf85d3583863c34bff40703da13
+SHA256: 83c09a7d8900598d9123fa4e119464f50b7be63d890359e48b0154edbdea301e
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-desktop
 Version: 0.4.7-1
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
@@ -620,6 +643,25 @@ Description: Ammonite OS Live ISO ZFS-root installer
  pools, boot environments, Time Slider, zram, and direct-EFI UKI boot.
  Intended for Live ISO images rather than installed systems.
 
+Package: ammonite-installer
+Version: 0.1.1-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 440
+Depends: zfsutils-linux, dosfstools, gdisk, efibootmgr, systemd-ukify, systemd-boot-efi, rsync, debootstrap
+Filename: pool/main/a/ammonite-installer_0.1.1-1_all.deb
+Size: 372468
+MD5sum: 6bb959cdff0c743c9495151d22247b69
+SHA1: 440df7f7ffcb366c6aa7172fd21752222fbfadc9
+SHA256: 5b8d54a12c211b0539a6a374573341dad6d442fe6003f9075550063b66fe660b
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite OS Live ISO ZFS-root installer
+ Whole-disk ZFS-root installer for Ammonite OS Live media, setting up ZFS
+ pools, boot environments, Time Slider, zram, and direct-EFI UKI boot.
+ Intended for Live ISO images rather than installed systems.
+
 Package: ammonite-lang-chr
 Version: 0.1.0-1
 Architecture: all
@@ -667,6 +709,31 @@ Description: Cherokee (ᏣᎳᎩ) desktop translations plus English, German and 
  Also pulls in the English, German and French (incl. Canadian French fr_CA)
  language packs, locales and Noto fonts, and generates the en_US, fr_CA,
  de_DE and chr_US UTF-8 locales.
+
+Package: ammonite-live-config
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 88
+Depends: ammonite-tracker-schemas (>= 0.1.0-1), python3, python3-gi, gir1.2-glib-2.0, dconf-cli, desktop-file-utils
+Conflicts: gdm3
+Filename: pool/main/a/ammonite-live-config_0.1.0-1_all.deb
+Size: 17236
+MD5sum: 2c0d993076e5447cdb5e3642e0ff731c
+SHA1: 3b38fd43e26734ce85a9554b94086f957aa0b036
+SHA256: a91e9682fecb16e1f28e2eb9e6d6f041a3d223f5d81698316164fd1ebd67d96b
+Section: misc
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Live ISO session configuration for Ammonite OS (Live ISO only)
+ Provides the gdm3-free Wayland autologin stack (ammonite-autologin.service
+ and PAM config), D-Bus org.gnome.DisplayManager presence daemon, desktop
+ launcher icon/activation helpers, lock-screen warning suppression, Live APT
+ pins/norecommends, and NetworkManager manage-all configuration for the
+ Ammonite Live ISO.
+ .
+ Intended only for the Live ISO (and display-manager-free installs made from
+ it). Do not install on regular GDM workstations.
 
 Package: ammonite-purge-nautilus
 Version: 0.4.1-1
@@ -1357,6 +1424,28 @@ Description: Ammonite Top Menubar: unified Applications, Favorites, and global a
  menubar (org.gtk.Menus / org.gtk.Actions) on a shared Rust D-Bus backend
  (ammonite-menubar-daemon).
 
+Package: ammonite-tracker-schemas
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 56
+Depends: libglib2.0-bin
+Conflicts: localsearch
+Provides: ammonite-tracker3-schemas
+Filename: pool/main/a/ammonite-tracker-schemas_0.1.0-1_all.deb
+Size: 14828
+MD5sum: fcbeb190719288245c27013b8103bf2a
+SHA1: 9b967758d9957c7dfb1388c3dd6b856a2d3d6945
+SHA256: c872b415934f1ef68ae2b68c0b3e5f0630df295c63250cdeb3cf1fe5b66f50c0
+Section: libs
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Tracker3 GSettings schemas without the localsearch daemon
+ Ships only the org.freedesktop.Tracker3.*.gschema.xml GSettings schema files
+ required by ammonite-shell when localsearch is excluded (such as on the
+ Ammonite Live ISO). Conflicts with localsearch so it cannot be installed
+ alongside the full localsearch package.
+
 Package: ammonite-wallpapers
 Version: 1.0-2
 Architecture: all
@@ -1377,6 +1466,26 @@ Description: Ammonite desktop wallpapers
  Woodland Creek, Twilight Coast) and cyberpunk flying-car scenes
  (Neon Skyway, Grid Rain, Horizon Run), all 2560x1440. Includes GNOME
  background properties so they appear in Settings > Appearance.
+
+Package: ammonite-zram
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 52
+Depends: kmod, util-linux
+Filename: pool/main/a/ammonite-zram_0.1.0-1_all.deb
+Size: 14476
+MD5sum: ed7da54f747b9cfb0eea921b8da0f0a6
+SHA1: 6c5a52d5b5837417361dbf3021659377ca3b1d08
+SHA256: 7f80f362b926e7125ceb3d16cd565b2c05f301449f6f88ba1c1201945f05535a
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Dynamic zram compressed swap for Ammonite OS
+ Configures a single zram0 compressed swap device at boot sized to 75% of
+ MemTotal (rounded to GiB, clamped 2..32 GiB), using zstd when available
+ (falling back to lz4) at swap priority 100, together with sysctl tuning
+ (vm.swappiness=100, vm.page-cluster=0).
 
 Package: chrome-polish
 Version: 1.0.0
