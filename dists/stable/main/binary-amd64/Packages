@@ -389,6 +389,29 @@ Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
  windows. DING is not disabled automatically; switch with gnome-extensions.
 
 Package: ammonite-desktop
+Version: 0.4.19-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 80
+Depends: ammonite-shell (>= 0.4.16-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-5), ammonite-splash (>= 0.1.14-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, sanoid, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Recommends: ammonite-initramfs
+Enhances: ammonite-shell
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.19-1_all.deb
+Size: 28156
+MD5sum: 50fa38fcec5353ec2201501dfe242705
+SHA1: 48a93f53184f3cb9d47b9a9b6b58bbcc2dc0d261
+SHA256: 73a48449b26e3ea919bdcdb106939c6a6b0e79da3b04678b6e5939f39ec4a7ad
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-desktop
 Version: 0.4.7-1
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
@@ -486,6 +509,38 @@ Size: 21220
 MD5sum: e5a0759813c91801f18c1bdfffb43924
 SHA1: e3e425210bc1bccaf800f1176a088624eb3411e5
 SHA256: 982ba42c6f9df7e9faf3dbd96001113c2dccdc0e0e9afc60d6c43ec9c5e45726
+Section: gnome
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Dumper top-bar menu and dump helper for Ammonite
+ Adds a Dumper menu to the GNOME Shell top bar
+ (ammonite-dumper@webaugur.com). Its header shows the focused window's app,
+ PID, Wayland/XWayland, size and memory. Menu actions save timestamped
+ bundles under ~/Dumps (mode 0700):
+ .
+  * Process Snapshot (maps, fds, threads, redacted environ, gdb backtrace)
+  * Open Files & Sockets
+  * Screenshot Focused Window (window.png)
+  * Live Core Dump (keep running, via gcore)
+  * Crash & Core Dump (SIGABRT, saved by systemd-coredump)
+  * GPU / Display / Shell Snapshot (compositor and GPU diagnostics)
+  * Recent Core Dumps (coredumpctl list in a terminal)
+  * Session: Snapshot + Abort gnome-shell (ends the session)
+ .
+ The same actions are available from the command line: ammonite-dump --help.
+
+Package: ammonite-dumper
+Version: 0.2.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 80
+Depends: gnome-shell (>= 45), bash, coreutils, procps, libnotify-bin, xdg-utils
+Recommends: gdb, lsof, ptyxis | gnome-terminal | x-terminal-emulator, mesa-utils
+Filename: pool/main/a/ammonite-dumper/ammonite-dumper_0.2.0-1_all.deb
+Size: 22692
+MD5sum: d22524c05d9fcddf42917123b5deb077
+SHA1: a64327b2120514efe6351cbaf75aefdabe2573c4
+SHA256: 801fe2d81e0757dd6d0a29d24fa4011f990b9f8a7b96a0a3602d8cd552b58566
 Section: gnome
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite
@@ -734,6 +789,37 @@ Description: Live ISO session configuration for Ammonite OS (Live ISO only)
  .
  Intended only for the Live ISO (and display-manager-free installs made from
  it). Do not install on regular GDM workstations.
+
+Package: ammonite-priority
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 80
+Depends: systemd (>= 252)
+Filename: pool/main/a/ammonite-priority/ammonite-priority_0.1.0-1_all.deb
+Size: 16416
+MD5sum: 3aed002d28410e75157ae1ec1e920f56
+SHA1: 2c7ada05a60e2d9f5d64460f6cf7984cc7446f04
+SHA256: 598a5d523e9f0d8a80265a89f984b3790395b36a970ed2121e7b534cdfc41e12
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Cgroup v2 priority tiering for the Ammonite desktop shell
+ Configures systemd cgroup v2 CPU, I/O, and soft memory-reclaim tiers so the
+ desktop compositor, input, audio, and core interactive session services stay
+ responsive under heavy background CPU or disk load:
+ .
+  * Delegates cpu, cpuset, io, memory, and pids to user@.service.
+  * Tier 1 (session.slice + org.gnome.Shell@.service): CPUWeight=500,
+    IOWeight=500, MemoryLow=512M/256M; moves ammonite-menubar-daemon and
+    ammonite-soundd into session.slice.
+  * Tier 2 (ammonite-io.slice): CPUWeight=100, IOWeight=250 for interactive
+    storage/file operations.
+  * Normal (app.slice): CPUWeight=100, IOWeight=100.
+  * Background (background.slice): CPUWeight=20, IOWeight=20.
+ .
+ Uses cgroup v2 weights instead of negative Nice= on gnome-shell so child
+ applications launched into app.slice scopes never inherit elevated nice.
 
 Package: ammonite-purge-nautilus
 Version: 0.4.1-1
