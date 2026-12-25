@@ -377,3 +377,92 @@ fn helper_arg_translation_and_validators() {
         }
     }
 }
+
+#[test]
+fn zfs_pool_import_export_plans_and_helper_translation() {
+    use ammonite_recovery::commands::{
+        plan_export_zfs_pool, plan_import_zfs_pool, planned_command_to_helper_args,
+    };
+    use ammonite_recovery::model::PlannedCommand;
+
+    // Read-only import: -f -N -R /mnt/ammonite-recovery -o readonly=on <pool>
+    let ro = plan_import_zfs_pool("rpool", true).expect("ro import plan");
+    assert_eq!(ro.title, "Import ZFS Pool Read-Only: rpool");
+    assert!(!ro.dangerous);
+    assert_eq!(ro.commands.len(), 1);
+    assert_eq!(ro.commands[0].program, "zpool");
+    assert_eq!(
+        ro.commands[0].args,
+        vec![
+            "import",
+            "-f",
+            "-N",
+            "-R",
+            "/mnt/ammonite-recovery",
+            "-o",
+            "readonly=on",
+            "rpool"
+        ]
+    );
+    assert_eq!(
+        planned_command_to_helper_args(&ro.commands[0]).unwrap(),
+        vec!["zpool-import", "-f", "rpool", "--readonly"]
+    );
+    let dry = execute_plan(&ro, true);
+    assert!(dry.ok && dry.dry_run);
+    assert!(dry.log.contains("[DRY-RUN]"));
+    assert!(dry
+        .log
+        .contains("zpool import -f -N -R /mnt/ammonite-recovery -o readonly=on rpool"));
+
+    // Read-write import: -f -N -R /mnt/ammonite-recovery <pool>
+    let rw = plan_import_zfs_pool("rpool", false).expect("rw import plan");
+    assert_eq!(rw.title, "Import ZFS Pool Read-Write: rpool");
+    assert!(rw.dangerous);
+    assert_eq!(
+        rw.commands[0].args,
+        vec!["import", "-f", "-N", "-R", "/mnt/ammonite-recovery", "rpool"]
+    );
+    assert!(!rw.commands[0].args.contains(&"readonly=on".to_string()));
+    assert_eq!(
+        planned_command_to_helper_args(&rw.commands[0]).unwrap(),
+        vec!["zpool-import", "-f", "rpool"]
+    );
+
+    // Export
+    let ex = plan_export_zfs_pool("Library").expect("export plan");
+    assert_eq!(ex.title, "Export ZFS Pool: Library");
+    assert_eq!(ex.commands[0].program, "zpool");
+    assert_eq!(ex.commands[0].args, vec!["export", "Library"]);
+    assert_eq!(
+        planned_command_to_helper_args(&ex.commands[0]).unwrap(),
+        vec!["zpool-export", "Library"]
+    );
+    let dry_ex = execute_plan(&ex, true);
+    assert!(dry_ex.ok && dry_ex.dry_run);
+    assert!(dry_ex.log.contains("zpool export Library"));
+
+    // Legacy import forms (without -f) still translate for mount plans
+    let legacy = PlannedCommand::new(
+        "zpool",
+        vec![
+            "import".into(),
+            "-N".into(),
+            "-R".into(),
+            "/mnt/ammonite-recovery".into(),
+            "tank".into(),
+        ],
+        "legacy import",
+    );
+    assert_eq!(
+        planned_command_to_helper_args(&legacy).unwrap(),
+        vec!["zpool-import", "tank"]
+    );
+
+    // Strict pool-name validation
+    for bad in ["", "-f", "1pool", "rpool/ROOT", "rpool;reboot", "../rpool", "r pool"] {
+        assert!(plan_import_zfs_pool(bad, true).is_err(), "accepted {:?}", bad);
+        assert!(plan_import_zfs_pool(bad, false).is_err(), "accepted {:?}", bad);
+        assert!(plan_export_zfs_pool(bad).is_err(), "accepted {:?}", bad);
+    }
+}

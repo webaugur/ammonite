@@ -53,19 +53,35 @@ fn main() -> ExitCode {
             run_passthrough("zpool", &["import"])
         }
         "zpool-import" => {
-            let (pool, readonly) = match rest {
-                [p] => (p.as_str(), false),
-                [p, flag] if flag == "--readonly" => (p.as_str(), true),
-                _ => {
-                    eprintln!("Usage: zpool-import <pool> [--readonly]");
-                    return ExitCode::from(2);
+            // Accepts: zpool-import [-f] <pool> [--readonly]  (flags may also
+            // follow the pool). -f is always passed to zpool so a Live USB whose
+            // hostid differs from the installed system can still import
+            // (webaugur/ammonite#53).
+            let mut pool: Option<&str> = None;
+            let mut readonly = false;
+            let mut bad = false;
+            for a in rest {
+                match a.as_str() {
+                    "-f" | "--force" => {}
+                    "--readonly" => readonly = true,
+                    other if other.starts_with('-') => bad = true,
+                    other => {
+                        if pool.is_some() {
+                            bad = true;
+                        }
+                        pool = Some(other);
+                    }
                 }
+            }
+            let Some(pool) = pool.filter(|_| !bad) else {
+                eprintln!("Usage: zpool-import [-f] <pool> [--readonly]");
+                return ExitCode::from(2);
             };
             if let Err(e) = validate_zfs_pool_name(pool) {
                 eprintln!("Validation error: {}", e);
                 return ExitCode::from(2);
             }
-            let mut zargs = vec!["import", "-N", "-R", MOUNT_BASE];
+            let mut zargs = vec!["import", "-f", "-N", "-R", MOUNT_BASE];
             if readonly {
                 zargs.push("-o");
                 zargs.push("readonly=on");

@@ -302,6 +302,77 @@ pub fn plan_mount_zfs(
     })
 }
 
+/// Import a whole ZFS pool without mounting any dataset (-N) under the recovery
+/// altroot, forcing (-f) past a hostid mismatch between Live USB and the
+/// installed system. Read-only imports (-o readonly=on) never write to the pool
+/// (webaugur/ammonite#53).
+pub fn plan_import_zfs_pool(pool: &str, readonly: bool) -> Result<ActionPlan, String> {
+    validate_zfs_pool_name(pool)?;
+    let mut import_args = vec![
+        "import".to_string(),
+        "-f".to_string(),
+        "-N".to_string(),
+        "-R".to_string(),
+        MOUNT_BASE.to_string(),
+    ];
+    if readonly {
+        import_args.push("-o".to_string());
+        import_args.push("readonly=on".to_string());
+    }
+    import_args.push(pool.to_string());
+
+    let mode = if readonly { "Read-Only" } else { "Read-Write" };
+    let summary = if readonly {
+        format!(
+            "Imports ZFS pool {} read-only without mounting datasets, so its boot environments and snapshots become visible. Safe on Live USB: -N mounts nothing, -o readonly=on writes nothing, and -f handles a Live USB hostid that differs from the installed system.",
+            pool
+        )
+    } else {
+        format!(
+            "Imports ZFS pool {} read-write without mounting datasets, for rollback, repair, or clone operations. -f handles a Live USB hostid that differs from the installed system.",
+            pool
+        )
+    };
+
+    Ok(ActionPlan {
+        title: format!("Import ZFS Pool {}: {}", mode, pool),
+        summary,
+        kernel_info: None,
+        cmdline: None,
+        commands: vec![PlannedCommand::new(
+            "zpool",
+            import_args,
+            format!(
+                "Import ZFS pool {} {} without auto-mounting datasets",
+                pool,
+                if readonly { "read-only" } else { "read-write" }
+            ),
+        )],
+        dangerous: !readonly,
+    })
+}
+
+/// Export an imported ZFS pool so it can be cleanly released before reboot or
+/// kexec (webaugur/ammonite#53).
+pub fn plan_export_zfs_pool(pool: &str) -> Result<ActionPlan, String> {
+    validate_zfs_pool_name(pool)?;
+    Ok(ActionPlan {
+        title: format!("Export ZFS Pool: {}", pool),
+        summary: format!(
+            "Exports ZFS pool {} so it is released cleanly before reboot or kexec.",
+            pool
+        ),
+        kernel_info: None,
+        cmdline: None,
+        commands: vec![PlannedCommand::new(
+            "zpool",
+            vec!["export".to_string(), pool.to_string()],
+            format!("Export ZFS pool {}", pool),
+        )],
+        dangerous: false,
+    })
+}
+
 pub fn plan_mount_linux_root(
     root: &LinuxRoot,
     mountpoint: &str,
@@ -378,6 +449,15 @@ pub fn planned_command_to_helper_args(cmd: &PlannedCommand) -> Result<Vec<String
         }
         ("zpool", ["import", "-N", "-R", MOUNT_BASE, "-o", "readonly=on", pool]) => Ok(vec![
             "zpool-import".into(),
+            (*pool).into(),
+            "--readonly".into(),
+        ]),
+        ("zpool", ["import", "-f", "-N", "-R", MOUNT_BASE, pool]) => {
+            Ok(vec!["zpool-import".into(), "-f".into(), (*pool).into()])
+        }
+        ("zpool", ["import", "-f", "-N", "-R", MOUNT_BASE, "-o", "readonly=on", pool]) => Ok(vec![
+            "zpool-import".into(),
+            "-f".into(),
             (*pool).into(),
             "--readonly".into(),
         ]),

@@ -1,8 +1,9 @@
 use eframe::egui;
 
 use crate::commands::{
-    default_mountpoint_for, execute_plan, plan_clone_snapshot, plan_kexec_linux_root,
-    plan_kexec_zfs_be, plan_mount_linux_root, plan_mount_zfs,
+    default_mountpoint_for, execute_plan, plan_clone_snapshot, plan_export_zfs_pool,
+    plan_import_zfs_pool, plan_kexec_linux_root, plan_kexec_zfs_be, plan_mount_linux_root,
+    plan_mount_zfs,
 };
 use crate::discover::discover_system;
 use crate::model::{
@@ -12,7 +13,39 @@ use crate::model::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Selection {
     ZfsBe(usize),
+    /// Selected by pool name so the selection survives discovery refreshes
+    /// that reorder or add pools (webaugur/ammonite#53).
+    ZfsPool(String),
     LinuxRoot(usize),
+}
+
+/// Title prefixes used to recognize pool import/export plans after execution.
+const IMPORT_RO_TITLE: &str = "Import ZFS Pool Read-Only: ";
+const IMPORT_RW_TITLE: &str = "Import ZFS Pool Read-Write: ";
+const EXPORT_TITLE: &str = "Export ZFS Pool: ";
+
+fn pool_action_from_title(title: &str) -> Option<(String, bool)> {
+    if let Some(p) = title.strip_prefix(IMPORT_RO_TITLE) {
+        Some((p.to_string(), true))
+    } else if let Some(p) = title.strip_prefix(IMPORT_RW_TITLE) {
+        Some((p.to_string(), true))
+    } else {
+        title
+            .strip_prefix(EXPORT_TITLE)
+            .map(|p| (p.to_string(), false))
+    }
+}
+
+/// Find the ZFS pool a zfs_member partition belongs to. lsblk reports the pool
+/// name as the filesystem LABEL of a zfs_member.
+fn pool_for_zfs_member<'a>(
+    root: &crate::model::LinuxRoot,
+    pools: &'a [crate::model::ZfsPool],
+) -> Option<&'a crate::model::ZfsPool> {
+    if root.fstype != "zfs_member" {
+        return None;
+    }
+    pools.iter().find(|p| p.name == root.label)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,6 +78,10 @@ impl RecoveryApp {
     pub fn new(report: DiscoveryReport, mock_mode: bool, dry_run: bool) -> Self {
         let initial_sel = if !report.zfs_boot_envs.is_empty() {
             Some(Selection::ZfsBe(0))
+        } else if let Some(p) = report.zfs_pools.first() {
+            // Pools stay unimported on Live media, so no boot environments are
+            // visible yet: land on the first pool so it can be imported (#53).
+            Some(Selection::ZfsPool(p.name.clone()))
         } else if !report.linux_roots.is_empty() {
             Some(Selection::LinuxRoot(0))
         } else {
@@ -61,7 +98,7 @@ impl RecoveryApp {
         }
 
         let mut log_text = format!(
-            "Ammonite Recovery ready ({}).\nDetected {} ZFS pool(s), {} ZFS boot environment(s), {} Linux root(s).\n",
+            "Ammonite Recovery ready ({}).\nDetected {} ZFS pool(s), {} ZFS boot environment(s), {} volume(s).\n",
             report.generated_at,
             report.zfs_pools.len(),
             report.zfs_boot_envs.len(),
@@ -100,17 +137,69 @@ impl RecoveryApp {
             return;
         }
         self.report = discover_system();
-        self.selection = if !self.report.zfs_boot_envs.is_empty() {
-            Some(Selection::ZfsBe(0))
-        } else if !self.report.linux_roots.is_empty() {
-            Some(Selection::LinuxRoot(0))
+        let keep_pool = match &self.selection {
+            Some(Selection::ZfsPool(name))
+                if self.report.zfs_pools.iter().any(|p| &p.name == name) =>
+            {
+                Some(Selection::ZfsPool(name.clone()))
+            }
+            _ => None,
+        };
+        self.selection = keep_pool.or_else(|| {
+            if !self.report.zfs_boot_envs.is_empty() {
+                Some(Selection::ZfsBe(0))
+            } else if let Some(p) = self.report.zfs_pools.first() {
+                Some(Selection::ZfsPool(p.name.clone()))
+            } else if !self.report.linux_roots.is_empty() {
+                Some(Selection::LinuxRoot(0))
+            } else {
+                None
+            }
+        });
+        self.selected_snap_name = None;
+        self.log_text.push_str(&format!(
+            "[INFO] Refreshed discovery ({}): {} ZFS pool(s), {} ZFS BE(s), {} volume(s).\n",
+            self.report.generated_at,
+            self.report.zfs_pools.len(),
+            self.report.zfs_boot_envs.len(),
+            self.report.linux_roots.len()
+        ));
+    }
+
+    /// Re-run discovery after a pool import/export so newly visible boot
+    /// environments appear immediately (webaugur/ammonite#53). After an import,
+    /// jump to the first boot environment found on that pool, if any.
+    fn refresh_after_pool_action(&mut self, pool: &str, imported: bool) {
+        if self.mock_mode {
+            self.log_text
+                .push_str("[INFO] Mock fixture active — skipped live hardware probe.\n");
+            self.selection = Some(Selection::ZfsPool(pool.to_string()));
+            return;
+        }
+        self.report = discover_system();
+        self.selected_snap_name = None;
+        let be_idx = if imported {
+            self.report
+                .zfs_boot_envs
+                .iter()
+                .position(|be| be.pool == pool)
         } else {
             None
         };
-        self.selected_snap_name = None;
+        if let Some(idx) = be_idx {
+            let be = &self.report.zfs_boot_envs[idx];
+            self.selected_snap_name = be.snapshots.first().map(|s| s.full_name.clone());
+            self.clone_target_name = format!("{}-recovery", be.dataset);
+            self.selection = Some(Selection::ZfsBe(idx));
+        } else if self.report.zfs_pools.iter().any(|p| p.name == pool) {
+            self.selection = Some(Selection::ZfsPool(pool.to_string()));
+        } else {
+            self.selection = None;
+        }
         self.log_text.push_str(&format!(
-            "[INFO] Refreshed discovery ({}): {} ZFS BE(s), {} Linux root(s).\n",
+            "[INFO] Refreshed discovery ({}): {} ZFS pool(s), {} ZFS BE(s), {} volume(s).\n",
             self.report.generated_at,
+            self.report.zfs_pools.len(),
             self.report.zfs_boot_envs.len(),
             self.report.linux_roots.len()
         ));
@@ -197,22 +286,73 @@ impl RecoveryApp {
                         if self.report.zfs_pools.is_empty() && self.report.zfs_boot_envs.is_empty() {
                             ui.label(egui::RichText::new("No ZFS pools detected.").weak());
                         } else {
-                            for pool in &self.report.zfs_pools {
-                                ui.horizontal(|ui| {
-                                    let status_color = if pool.health == "ONLINE" { green } else { amber };
-                                    ui.label(egui::RichText::new(&pool.name).strong());
-                                    ui.label(
-                                        egui::RichText::new(&pool.health)
-                                            .size(11.0)
-                                            .color(status_color),
-                                    );
-                                    let imp = if pool.imported {
-                                        format!("{} free / {}", pool.free, pool.size)
-                                    } else {
-                                        "unimported".to_string()
-                                    };
-                                    ui.label(egui::RichText::new(imp).size(11.0).weak());
-                                });
+                            // Each pool is a selectable card (webaugur/ammonite#53).
+                            let pools = self.report.zfs_pools.clone();
+                            for pool in &pools {
+                                let selected =
+                                    self.selection == Some(Selection::ZfsPool(pool.name.clone()));
+                                let mut clicked = false;
+                                let resp = ui
+                                    .group(|ui| {
+                                        ui.set_min_width(ui.available_width());
+                                        ui.horizontal(|ui| {
+                                            let status_color = if pool.health == "ONLINE" {
+                                                green
+                                            } else {
+                                                amber
+                                            };
+                                            let title = if selected {
+                                                egui::RichText::new(&pool.name).strong()
+                                            } else {
+                                                egui::RichText::new(&pool.name)
+                                            };
+                                            if ui.selectable_label(selected, title).clicked() {
+                                                clicked = true;
+                                            }
+                                            ui.label(
+                                                egui::RichText::new(&pool.health)
+                                                    .size(11.0)
+                                                    .color(status_color),
+                                            );
+                                            let (badge, badge_color) = if pool.imported {
+                                                ("imported", green)
+                                            } else {
+                                                ("unimported", amber)
+                                            };
+                                            ui.label(
+                                                egui::RichText::new(format!(" {} ", badge))
+                                                    .size(10.0)
+                                                    .strong()
+                                                    .color(egui::Color32::WHITE)
+                                                    .background_color(badge_color),
+                                            );
+                                        });
+                                        ui.horizontal(|ui| {
+                                            if pool.imported {
+                                                ui.label(
+                                                    egui::RichText::new(format!(
+                                                        "{} free / {}",
+                                                        pool.free, pool.size
+                                                    ))
+                                                    .size(11.0)
+                                                    .weak(),
+                                                );
+                                            } else {
+                                                ui.label(
+                                                    egui::RichText::new("click to import")
+                                                        .size(11.0)
+                                                        .italics()
+                                                        .weak(),
+                                                );
+                                            }
+                                        });
+                                    })
+                                    .response;
+                                if clicked || resp.interact(egui::Sense::click()).clicked() {
+                                    self.selection = Some(Selection::ZfsPool(pool.name.clone()));
+                                    self.last_error = None;
+                                }
+                                ui.add_space(2.0);
                             }
                             ui.add_space(4.0);
 
@@ -657,7 +797,188 @@ impl RecoveryApp {
                     });
                 }
 
-                Some(Selection::LinuxRoot(idx)) if idx < self.report.linux_roots.len() => {
+                Some(Selection::ZfsPool(ref pool_name))
+            if self.report.zfs_pools.iter().any(|p| &p.name == pool_name) =>
+        {
+            let pool_name = pool_name.clone();
+            let pool = self
+                .report
+                .zfs_pools
+                .iter()
+                .find(|p| p.name == pool_name)
+                .cloned()
+                .expect("pool presence checked in match guard");
+            let pool_bes: Vec<(usize, crate::model::ZfsBootEnv)> = self
+                .report
+                .zfs_boot_envs
+                .iter()
+                .enumerate()
+                .filter(|(_, be)| be.pool == pool.name)
+                .map(|(i, be)| (i, be.clone()))
+                .collect();
+
+            ui.horizontal(|ui| {
+                ui.heading(format!("ZFS Pool: {}", pool.name));
+                let status_color = if pool.health == "ONLINE" { green } else { amber };
+                ui.label(
+                    egui::RichText::new(format!(" {} ", pool.health))
+                        .strong()
+                        .color(egui::Color32::WHITE)
+                        .background_color(status_color),
+                );
+                let (badge, badge_color) = if pool.imported {
+                    (" IMPORTED ", green)
+                } else {
+                    (" UNIMPORTED ", amber)
+                };
+                ui.label(
+                    egui::RichText::new(badge)
+                        .strong()
+                        .color(egui::Color32::WHITE)
+                        .background_color(badge_color),
+                );
+            });
+            ui.add_space(6.0);
+
+            let dash = |s: &str| if s.is_empty() { "-".to_string() } else { s.to_string() };
+            egui::Grid::new("zfs_pool_meta_grid")
+                .num_columns(2)
+                .spacing([18.0, 5.0])
+                .show(ui, |ui| {
+                    ui.label(egui::RichText::new("Pool:").strong());
+                    ui.label(egui::RichText::new(&pool.name).monospace());
+                    ui.end_row();
+
+                    ui.label(egui::RichText::new("Health:").strong());
+                    ui.label(&pool.health);
+                    ui.end_row();
+
+                    ui.label(egui::RichText::new("State:").strong());
+                    ui.label(if pool.imported { "imported" } else { "unimported" });
+                    ui.end_row();
+
+                    ui.label(egui::RichText::new("Size / Alloc / Free:").strong());
+                    ui.label(format!(
+                        "{} / {} / {}",
+                        dash(&pool.size),
+                        dash(&pool.alloc),
+                        dash(&pool.free)
+                    ));
+                    ui.end_row();
+
+                    if let Some(alt) = &pool.altroot {
+                        ui.label(egui::RichText::new("Altroot:").strong());
+                        ui.label(egui::RichText::new(alt).monospace());
+                        ui.end_row();
+                    }
+
+                    ui.label(egui::RichText::new("Boot environments:").strong());
+                    ui.label(format!("{} discovered on {}", pool_bes.len(), pool.name));
+                    ui.end_row();
+                });
+
+            ui.add_space(12.0);
+            ui.separator();
+
+            if !pool.imported {
+                ui.label(
+                    egui::RichText::new(
+                        "This pool is not imported, so its boot environments and snapshots are not visible yet.",
+                    )
+                    .weak(),
+                );
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui
+                        .button(egui::RichText::new("Import Read-Only").strong())
+                        .on_hover_text("zpool import -f -N -R /mnt/ammonite-recovery -o readonly=on")
+                        .clicked()
+                    {
+                        match plan_import_zfs_pool(&pool.name, true) {
+                            Ok(plan) => {
+                                self.pending_plan = Some(plan);
+                                self.last_error = None;
+                            }
+                            Err(e) => self.last_error = Some(e),
+                        }
+                    }
+                    if ui
+                        .button("Import Read-Write")
+                        .on_hover_text("zpool import -f -N -R /mnt/ammonite-recovery (for rollback, repair, or clone)")
+                        .clicked()
+                    {
+                        match plan_import_zfs_pool(&pool.name, false) {
+                            Ok(plan) => {
+                                self.pending_plan = Some(plan);
+                                self.last_error = None;
+                            }
+                            Err(e) => self.last_error = Some(e),
+                        }
+                    }
+                });
+                ui.add_space(6.0);
+                ui.label(
+                    egui::RichText::new(
+                        "Import Read-Only is safe on Live USB: -N mounts nothing, -o readonly=on writes nothing, and -f handles a Live USB hostid that differs from the installed system.",
+                    )
+                    .size(12.0)
+                    .weak(),
+                );
+                ui.label(
+                    egui::RichText::new(
+                        "Import Read-Write is for rollback, repair, or clone operations.",
+                    )
+                    .size(12.0)
+                    .weak(),
+                );
+            } else {
+                ui.horizontal(|ui| {
+                    if ui
+                        .button("Export Pool")
+                        .on_hover_text("zpool export — release the pool cleanly before reboot or kexec")
+                        .clicked()
+                    {
+                        match plan_export_zfs_pool(&pool.name) {
+                            Ok(plan) => {
+                                self.pending_plan = Some(plan);
+                                self.last_error = None;
+                            }
+                            Err(e) => self.last_error = Some(e),
+                        }
+                    }
+                });
+                ui.add_space(10.0);
+                ui.label(egui::RichText::new("Boot Environments on This Pool").strong());
+                if pool_bes.is_empty() {
+                    ui.label(
+                        egui::RichText::new("No boot environments discovered on this pool.")
+                            .weak(),
+                    );
+                } else {
+                    for (idx, be) in &pool_bes {
+                        ui.horizontal(|ui| {
+                            if ui.button(format!("Select {}", be.dataset)).clicked() {
+                                self.selection = Some(Selection::ZfsBe(*idx));
+                                self.selected_snap_name =
+                                    be.snapshots.first().map(|s| s.full_name.clone());
+                                self.clone_target_name = format!("{}-recovery", be.dataset);
+                                self.last_error = None;
+                            }
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "{} snapshot(s)",
+                                    be.snapshots.len()
+                                ))
+                                .size(11.0)
+                                .weak(),
+                            );
+                        });
+                    }
+                }
+            }
+        }
+
+        Some(Selection::LinuxRoot(idx)) if idx < self.report.linux_roots.len() => {
                     let root = self.report.linux_roots[idx].clone();
                     ui.horizontal(|ui| {
                         ui.heading(&root.label);
@@ -806,18 +1127,38 @@ impl RecoveryApp {
                             }
                         });
                     } else {
-                        ui.label(
-                            egui::RichText::new(
-                                "This partition is a pool/array member — select its ZFS pool above to import or mount datasets.",
-                            )
-                            .weak(),
-                        );
+                        let member_pool = pool_for_zfs_member(&root, &self.report.zfs_pools)
+                            .map(|p| p.name.clone());
+                        if let Some(pool_name) = member_pool {
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "This partition is a member of ZFS pool {}.",
+                                    pool_name
+                                ))
+                                .weak(),
+                            );
+                            ui.add_space(6.0);
+                            if ui
+                                .button(egui::RichText::new(format!("Select {} Pool", pool_name)).strong())
+                                .clicked()
+                            {
+                                self.selection = Some(Selection::ZfsPool(pool_name));
+                                self.last_error = None;
+                            }
+                        } else {
+                            ui.label(
+                                egui::RichText::new(
+                                    "This partition is a pool/array member — select its ZFS pool above to import or mount datasets.",
+                                )
+                                .weak(),
+                            );
+                        }
                     }
                 }
 
                 _ => {
                     ui.centered_and_justified(|ui| {
-                        ui.label("Select a ZFS boot environment or Linux root on the left.");
+                        ui.label("Select a ZFS pool, ZFS boot environment, or volume on the left.");
                     });
                 }
             }
@@ -898,6 +1239,11 @@ impl RecoveryApp {
         if run_now {
             let result = execute_plan(&plan, self.dry_run);
             self.log_text.push_str(&result.log);
+            if result.ok && !result.dry_run {
+                if let Some((pool, imported)) = pool_action_from_title(&plan.title) {
+                    self.refresh_after_pool_action(&pool, imported);
+                }
+            }
         }
         if close_modal {
             self.pending_plan = None;

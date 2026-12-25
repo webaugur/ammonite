@@ -10,7 +10,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/recovery"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-recovery
-DEBVER="${AMMONITE_DEBVER:-0.1.2-1}"
+DEBVER="${AMMONITE_DEBVER:-0.1.3-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 RUN_BUILD="${RUN_BUILD:-/home/user/Documents/IndianaDell/bin/run-build}"
 
@@ -79,6 +79,14 @@ $PKG ($DEBVER) stable; urgency=medium
     tools: fwupd, flashrom, efivar, mokutil, sbsigntool, tpm2-tools,
     pciutils, usbutils, lshw, lm-sensors, memtester, stress-ng, ipmitool,
     fio, iperf3, sysbench, ioping, lsscsi, sg3-utils, ledmon.
+  * Make each ZFS pool under ZFS POOLS & BOOT ENVIRONMENTS a selectable card
+    with Import Read-Only (zpool import -f -N -R /mnt/ammonite-recovery -o
+    readonly=on), Import Read-Write, and Export Pool actions that re-run
+    discovery afterwards, so boot environments on unimported pools become
+    visible on Live USB; helper zpool-import now always passes -f (hostid
+    mismatch) and accepts --readonly. Add a "Select <pool> Pool" jump button
+    on zfs_member volume details and say "volume(s)" in the discovery log
+    (webaugur/ammonite#53).
 
  -- David L Norris <dave@webaugur.com>  $(date -R)
 EOF
