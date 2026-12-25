@@ -15,6 +15,7 @@
 
 #include "nautilus-canvas-view.h"
 
+#include "nautilus-dnd.h"
 #include "nautilus-enums.h"
 #include "nautilus-file.h"
 #include "nautilus-global-preferences.h"
@@ -84,6 +85,12 @@ struct _NautilusCanvasView
     double press_surface_y;
     gboolean have_press_surface;
     GtkBitset *rubber_initial;
+
+    /* GTK4 drag-and-drop (allows both freeform icon arrangement and D&D out of window) */
+    GdkDrag *active_drag;
+    double drag_start_x;
+    double drag_start_y;
+    CanvasChild *drop_highlight_child;
 
     /* TNG transporter beam-in (desktop) */
     guint beam_tick_id;
@@ -883,6 +890,10 @@ remove_child (NautilusCanvasView *self,
     {
         self->press_child = NULL;
     }
+    if (self->drop_highlight_child == child)
+    {
+        self->drop_highlight_child = NULL;
+    }
     gtk_fixed_remove (GTK_FIXED (self), child->cell);
 }
 
@@ -1446,7 +1457,9 @@ on_click_pressed (GtkGestureClick *gesture,
 
     if (n_press == 1)
     {
-        reset_pointer_state (self);
+        g_clear_object (&self->active_drag);
+    self->drop_highlight_child = NULL;
+    reset_pointer_state (self);
     }
 
     child = child_at (self, x, y);
@@ -1667,7 +1680,10 @@ on_drag_update (GtkGestureDrag *gesture,
 {
     NautilusCanvasView *self = user_data;
 
-    if (self->drag_mode == DRAG_NONE || self->model == NULL)
+    /* Icon drags (DRAG_MOVE) are handled by GtkDragSource so files can be
+     * arranged freely inside this canvas AND dragged out to subfolders, the
+     * sidebar, other Files windows, or external applications. */
+    if (self->drag_mode != DRAG_RUBBERBAND || self->model == NULL)
     {
         return;
     }
@@ -1679,11 +1695,9 @@ on_drag_update (GtkGestureDrag *gesture,
     {
         double sx, sy;
 
-        /* Only a real pointer movement may start a move or rubberband. A wheel
-         * tick (or a jittery wheel encoder) while the button is held scrolls
-         * the canvas under a motionless pointer, which shifts the
-         * widget-relative offset by the scroll delta; using it here turned
-         * plain clicks into icon moves to a "random" place. */
+        /* Only a real pointer movement may start a rubberband. A wheel tick
+         * while the button is held scrolls the canvas under a motionless
+         * pointer, which shifts widget-relative offsets by the scroll delta. */
         if (self->have_press_surface &&
             get_event_surface_position (GTK_EVENT_CONTROLLER (gesture), &sx, &sy))
         {
@@ -1700,40 +1714,10 @@ on_drag_update (GtkGestureDrag *gesture,
         }
         self->drag_started = TRUE;
         gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_CLAIMED);
-
-        if (self->drag_mode == DRAG_MOVE)
-        {
-            for (guint i = 0; i < self->ordered->len; i++)
-            {
-                CanvasChild *child = g_ptr_array_index (self->ordered, i);
-
-                child->drag_origin_x = child->x;
-                child->drag_origin_y = child->y;
-            }
-        }
     }
 
-    if (self->drag_mode == DRAG_MOVE)
-    {
-        self->moved = TRUE;
-        for (guint i = 0; i < self->ordered->len; i++)
-        {
-            CanvasChild *child = g_ptr_array_index (self->ordered, i);
-
-            if (!is_selected (self, child))
-            {
-                continue;
-            }
-            child->x = MAX (0, child->drag_origin_x + (int) offset_x);
-            child->y = MAX (0, child->drag_origin_y + (int) offset_y);
-            gtk_fixed_move (GTK_FIXED (self), child->cell, child->x, child->y);
-        }
-    }
-    else if (self->drag_mode == DRAG_RUBBERBAND)
-    {
-        update_rubberband_selection (self);
-        gtk_widget_queue_draw (GTK_WIDGET (self));
-    }
+    update_rubberband_selection (self);
+    gtk_widget_queue_draw (GTK_WIDGET (self));
 }
 
 static int
@@ -1753,37 +1737,323 @@ on_drag_end (GtkGestureDrag *gesture,
 {
     NautilusCanvasView *self = user_data;
 
-    if (self->drag_started && self->drag_mode == DRAG_MOVE && self->model != NULL)
-    {
-        int cell_w, slot_w, slot_h;
-
-        get_cell_size (self, &cell_w, &slot_w, &slot_h);
-        for (guint i = 0; i < self->ordered->len; i++)
-        {
-            CanvasChild *child = g_ptr_array_index (self->ordered, i);
-
-            if (!is_selected (self, child))
-            {
-                continue;
-            }
-            if (self->keep_aligned)
-            {
-                child->x = snap (child->x, slot_w);
-                child->y = snap (child->y, slot_h);
-                gtk_fixed_move (GTK_FIXED (self), child->cell, child->x, child->y);
-            }
-            child->has_position = TRUE;
-            save_position (child);
-        }
-    }
-
     if (self->drag_mode == DRAG_RUBBERBAND)
     {
         gtk_widget_queue_draw (GTK_WIDGET (self));
+        self->drag_mode = DRAG_NONE;
+        self->drag_started = FALSE;
+        g_clear_pointer (&self->rubber_initial, gtk_bitset_unref);
+    }
+}
+
+static GdkContentProvider *
+on_drag_source_prepare (GtkDragSource *source,
+                        double         x,
+                        double         y,
+                        gpointer       user_data)
+{
+    NautilusCanvasView *self = user_data;
+    g_autolist (NautilusFile) selected_files = NULL;
+    g_autoslist (GFile) file_list = NULL;
+    g_autoptr (GdkPaintable) paintable = NULL;
+    GdkDragAction actions;
+    int scale_factor;
+    double sx, sy;
+
+    if (self->drag_mode != DRAG_MOVE || self->model == NULL)
+    {
+        return NULL;
+    }
+
+    /* Wheel-scroll protection: require real pointer movement in surface
+     * coordinates before starting a drag so scrolling while holding the
+     * primary button never drags or moves icons. */
+    if (self->have_press_surface &&
+        get_event_surface_position (GTK_EVENT_CONTROLLER (source), &sx, &sy) &&
+        !gtk_drag_check_threshold (GTK_WIDGET (self), 0, 0,
+                                   (int) (sx - self->press_surface_x),
+                                   (int) (sy - self->press_surface_y)))
+    {
+        return NULL;
+    }
+
+    actions = GDK_ACTION_ALL | GDK_ACTION_ASK;
+
+    for (int i = (int) self->ordered->len - 1; i >= 0; i--)
+    {
+        CanvasChild *child = g_ptr_array_index (self->ordered, (guint) i);
+        NautilusFile *file;
+
+        child->drag_origin_x = child->x;
+        child->drag_origin_y = child->y;
+
+        if (!is_selected (self, child))
+        {
+            continue;
+        }
+        file = nautilus_view_item_get_file (child->item);
+        if (file == NULL)
+        {
+            continue;
+        }
+        selected_files = g_list_prepend (selected_files, g_object_ref (file));
+        file_list = g_slist_prepend (file_list, nautilus_file_get_activation_location (file));
+        if (!nautilus_file_can_delete (file))
+        {
+            actions &= ~GDK_ACTION_MOVE;
+        }
+    }
+
+    if (file_list == NULL)
+    {
+        return NULL;
+    }
+
+    self->drag_start_x = x;
+    self->drag_start_y = y;
+    self->drag_started = TRUE;
+    self->moved = TRUE;
+
+    gtk_gesture_set_state (GTK_GESTURE (source), GTK_EVENT_SEQUENCE_CLAIMED);
+    gtk_drag_source_set_actions (source, actions);
+
+    scale_factor = gtk_widget_get_scale_factor (GTK_WIDGET (self));
+    paintable = get_paintable_for_drag_selection (selected_files, scale_factor);
+    gtk_drag_source_set_icon (source, paintable, 0, 0);
+
+    return gdk_content_provider_new_typed (GDK_TYPE_FILE_LIST, file_list);
+}
+
+static void
+on_drag_source_begin (GtkDragSource *source,
+                      GdkDrag       *drag,
+                      gpointer       user_data)
+{
+    NautilusCanvasView *self = user_data;
+
+    g_set_object (&self->active_drag, drag);
+}
+
+static void
+on_drag_source_end (GtkDragSource *source,
+                    GdkDrag       *drag,
+                    gboolean       delete_data,
+                    gpointer       user_data)
+{
+    NautilusCanvasView *self = user_data;
+
+    if (self->active_drag == drag)
+    {
+        g_clear_object (&self->active_drag);
     }
     self->drag_mode = DRAG_NONE;
     self->drag_started = FALSE;
-    g_clear_pointer (&self->rubber_initial, gtk_bitset_unref);
+}
+
+static gboolean
+on_drag_source_cancel (GtkDragSource       *source,
+                       GdkDrag             *drag,
+                       GdkDragCancelReason  reason,
+                       gpointer             user_data)
+{
+    NautilusCanvasView *self = user_data;
+
+    if (self->active_drag == drag)
+    {
+        g_clear_object (&self->active_drag);
+    }
+    self->drag_mode = DRAG_NONE;
+    self->drag_started = FALSE;
+    return FALSE;
+}
+
+static void
+set_drop_highlight (NautilusCanvasView *self,
+                    CanvasChild        *child)
+{
+    if (self->drop_highlight_child == child)
+    {
+        return;
+    }
+    if (self->drop_highlight_child != NULL)
+    {
+        gtk_widget_unset_state_flags (self->drop_highlight_child->cell, GTK_STATE_FLAG_DROP_ACTIVE);
+    }
+    self->drop_highlight_child = child;
+    if (self->drop_highlight_child != NULL)
+    {
+        gtk_widget_set_state_flags (self->drop_highlight_child->cell, GTK_STATE_FLAG_DROP_ACTIVE, FALSE);
+    }
+}
+
+static gboolean
+is_same_canvas_drag (NautilusCanvasView *self,
+                     GtkDropTarget      *target)
+{
+    GdkDrop *drop = gtk_drop_target_get_current_drop (target);
+    GdkDrag *drag = drop != NULL ? gdk_drop_get_drag (drop) : NULL;
+
+    return self->active_drag != NULL && drag == self->active_drag;
+}
+
+static void
+resolve_drop_target (NautilusCanvasView  *self,
+                     GtkDropTarget       *target,
+                     double               x,
+                     double               y,
+                     CanvasChild        **out_folder_child,
+                     gboolean            *out_is_rearrange)
+{
+    gboolean same_canvas = is_same_canvas_drag (self, target);
+    CanvasChild *child = child_at (self, x, y);
+
+    if (child != NULL && !(same_canvas && is_selected (self, child)))
+    {
+        NautilusFile *dest_file = nautilus_view_item_get_file (child->item);
+
+        if (dest_file != NULL &&
+            (nautilus_file_is_directory (dest_file) || nautilus_file_is_archive (dest_file)))
+        {
+            *out_folder_child = child;
+            *out_is_rearrange = FALSE;
+            return;
+        }
+    }
+
+    *out_folder_child = NULL;
+    *out_is_rearrange = same_canvas;
+}
+
+static GdkDragAction
+get_canvas_preferred_action (NautilusFile *target_file,
+                             const GValue *value)
+{
+    if (target_file == NULL)
+    {
+        return 0;
+    }
+    if (value == NULL)
+    {
+        return nautilus_dnd_get_preferred_action (target_file, NULL);
+    }
+    if (G_VALUE_HOLDS (value, GDK_TYPE_FILE_LIST))
+    {
+        GSList *source_file_list = g_value_get_boxed (value);
+
+        return nautilus_dnd_get_preferred_action (target_file,
+                                                  source_file_list != NULL ? source_file_list->data : NULL);
+    }
+    if (G_VALUE_HOLDS (value, G_TYPE_STRING) || G_VALUE_HOLDS (value, GDK_TYPE_TEXTURE))
+    {
+        return GDK_ACTION_COPY;
+    }
+    return 0;
+}
+
+static GdkDragAction
+on_canvas_drop_motion (GtkDropTarget *target,
+                       double         x,
+                       double         y,
+                       gpointer       user_data)
+{
+    NautilusCanvasView *self = user_data;
+    CanvasChild *folder_child = NULL;
+    gboolean is_rearrange = FALSE;
+    NautilusFile *target_file;
+    const GValue *value;
+
+    resolve_drop_target (self, target, x, y, &folder_child, &is_rearrange);
+    set_drop_highlight (self, folder_child);
+
+    if (is_rearrange)
+    {
+        return GDK_ACTION_MOVE;
+    }
+
+    target_file = folder_child != NULL
+                  ? nautilus_view_item_get_file (folder_child->item)
+                  : nautilus_list_base_get_directory_as_file (self->list_base);
+    value = gtk_drop_target_get_value (target);
+
+    return get_canvas_preferred_action (target_file, value);
+}
+
+static void
+on_canvas_drop_leave (GtkDropTarget *target,
+                      gpointer       user_data)
+{
+    NautilusCanvasView *self = user_data;
+
+    set_drop_highlight (self, NULL);
+}
+
+static gboolean
+on_canvas_drop (GtkDropTarget *target,
+                const GValue  *value,
+                double         x,
+                double         y,
+                gpointer       user_data)
+{
+    NautilusCanvasView *self = user_data;
+    CanvasChild *folder_child = NULL;
+    gboolean is_rearrange = FALSE;
+    NautilusFile *target_file;
+    g_autoptr (GFile) target_location = NULL;
+    GdkDrop *drop;
+    GdkDragAction actions;
+    gboolean accepted = FALSE;
+
+    resolve_drop_target (self, target, x, y, &folder_child, &is_rearrange);
+    set_drop_highlight (self, NULL);
+
+    if (is_rearrange)
+    {
+        if (self->model != NULL)
+        {
+            double dx = x - self->drag_start_x;
+            double dy = y - self->drag_start_y;
+            int cell_w, slot_w, slot_h;
+
+            get_cell_size (self, &cell_w, &slot_w, &slot_h);
+            for (guint i = 0; i < self->ordered->len; i++)
+            {
+                CanvasChild *child = g_ptr_array_index (self->ordered, i);
+
+                if (!is_selected (self, child))
+                {
+                    continue;
+                }
+                child->x = MAX (0, child->drag_origin_x + (int) dx);
+                child->y = MAX (0, child->drag_origin_y + (int) dy);
+                if (self->keep_aligned)
+                {
+                    child->x = snap (child->x, slot_w);
+                    child->y = snap (child->y, slot_h);
+                }
+                gtk_fixed_move (GTK_FIXED (self), child->cell, child->x, child->y);
+                child->has_position = TRUE;
+                save_position (child);
+            }
+        }
+        return TRUE;
+    }
+
+    target_file = folder_child != NULL
+                  ? nautilus_view_item_get_file (folder_child->item)
+                  : nautilus_list_base_get_directory_as_file (self->list_base);
+    if (target_file == NULL)
+    {
+        return FALSE;
+    }
+
+    drop = gtk_drop_target_get_current_drop (target);
+    actions = drop != NULL ? gdk_drop_get_actions (drop) : GDK_ACTION_COPY;
+    target_location = nautilus_file_get_location (target_file);
+
+    g_signal_emit_by_name (self->list_base, "perform-drop",
+                           value, actions, target_location,
+                           &accepted);
+    return accepted;
 }
 
 static gboolean
@@ -1915,6 +2185,8 @@ nautilus_canvas_view_init (NautilusCanvasView *self)
     GtkEventController *controller;
     GtkGesture *click;
     GtkGesture *drag;
+    GtkDragSource *drag_source;
+    GtkDropTarget *drop_target;
 
     self->children = g_hash_table_new_full (g_direct_hash, g_direct_equal, NULL, canvas_child_free);
     self->ordered = g_ptr_array_new ();
@@ -1942,6 +2214,26 @@ nautilus_canvas_view_init (NautilusCanvasView *self)
     g_signal_connect (drag, "drag-end", G_CALLBACK (on_drag_end), self);
     gtk_widget_add_controller (GTK_WIDGET (self), GTK_EVENT_CONTROLLER (drag));
     gtk_gesture_group (click, drag);
+
+    drag_source = gtk_drag_source_new ();
+    gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (drag_source), GTK_PHASE_CAPTURE);
+    g_signal_connect (drag_source, "prepare", G_CALLBACK (on_drag_source_prepare), self);
+    g_signal_connect (drag_source, "drag-begin", G_CALLBACK (on_drag_source_begin), self);
+    g_signal_connect (drag_source, "drag-end", G_CALLBACK (on_drag_source_end), self);
+    g_signal_connect (drag_source, "drag-cancel", G_CALLBACK (on_drag_source_cancel), self);
+    gtk_widget_add_controller (GTK_WIDGET (self), GTK_EVENT_CONTROLLER (drag_source));
+    gtk_gesture_group (click, GTK_GESTURE (drag_source));
+
+    drop_target = gtk_drop_target_new (G_TYPE_INVALID, GDK_ACTION_ALL);
+    gtk_drop_target_set_preload (drop_target, TRUE);
+    gtk_drop_target_set_gtypes (drop_target,
+                                (GType[3]) { GDK_TYPE_TEXTURE, GDK_TYPE_FILE_LIST, G_TYPE_STRING },
+                                3);
+    g_signal_connect (drop_target, "enter", G_CALLBACK (on_canvas_drop_motion), self);
+    g_signal_connect (drop_target, "motion", G_CALLBACK (on_canvas_drop_motion), self);
+    g_signal_connect (drop_target, "leave", G_CALLBACK (on_canvas_drop_leave), self);
+    g_signal_connect (drop_target, "drop", G_CALLBACK (on_canvas_drop), self);
+    gtk_widget_add_controller (GTK_WIDGET (self), GTK_EVENT_CONTROLLER (drop_target));
 
     controller = gtk_event_controller_key_new ();
     g_signal_connect (controller, "key-pressed", G_CALLBACK (on_key_pressed), self);
