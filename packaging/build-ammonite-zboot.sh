@@ -26,7 +26,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/packaging/zboot"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-zboot
-DEBVER="${AMMONITE_DEBVER:-0.1.0-1}"
+DEBVER="${AMMONITE_DEBVER:-0.1.1-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 
 bash -n "$SRC/ammonite-zboot-setup" "$SRC/ammonite-zboot-sync" "$SRC/ammonite-zboot-snapshot"
@@ -59,6 +59,19 @@ echo "/etc/default/ammonite-zboot" > "$ROOT/DEBIAN/conffiles"
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
 $PKG ($DEBVER) stable; urgency=medium
+
+  * --set-default now updates both loader.conf (default zfsbootmenu.conf) and
+    the UEFI BootOrder: the systemd-boot NVRAM entry moves to the front and
+    every other entry stays behind it in its current order as fallback
+    (webaugur/ammonite#24). Runs without --set-default still never change
+    BootOrder. --set-default together with --skip-efi is rejected.
+  * Fixed detection of an existing systemd-boot NVRAM entry: the efibootmgr
+    output was passed to printf as part of its format string, so backslashes
+    were consumed and the entry was not matched (setup could plan a duplicate).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG (0.1.0-1) stable; urgency=medium
 
   * Initial release (webaugur/ammonite#24), Option 1 bridge mode: ZFSBootMenu
     v3.1.0 behind systemd-boot while bpool stays mounted at /boot and the

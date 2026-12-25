@@ -4,9 +4,11 @@
 #
 # Option 1 (bridge): bpool stays mounted at /boot, and Boot0003 (Ubuntu GRUB),
 # Boot0004 (Ammonite Direct EFI current) and Boot0005 (previous) stay intact.
-# This tool NEVER changes BootOrder. It only creates a systemd-boot NVRAM entry
-# with "efibootmgr --create-only" when none points at
+# Without --set-default this tool NEVER changes BootOrder. It only creates a
+# systemd-boot NVRAM entry with "efibootmgr --create-only" when none points at
 # \EFI\systemd\systemd-bootx64.efi yet. Test it with a one-shot BootNext.
+# With --set-default it also moves the systemd-boot NVRAM entry to the front of
+# BootOrder, keeping every other entry behind it in its current order.
 #
 # Usage:
 #   ammonite-zboot-setup --dry-run [options]
@@ -20,8 +22,10 @@
 #   --skip-efi        do not touch the ESP or NVRAM
 #   --skip-props      do not set org.zfsbootmenu:* properties
 #   --skip-sync       do not run ammonite-zboot-sync
-#   --set-default     make ZFSBootMenu the systemd-boot menu default
-#                     (loader.conf only; BootOrder is still never changed)
+#   --set-default     make ZFSBootMenu the default: set "default
+#                     zfsbootmenu.conf" in loader.conf AND move the systemd-boot
+#                     NVRAM entry to the front of BootOrder (other entries keep
+#                     their order behind it). Cannot be combined with --skip-efi.
 #   -h, --help
 set -euo pipefail
 
@@ -53,6 +57,9 @@ while [ $# -gt 0 ]; do
 done
 
 if [ "$FETCH" -eq 1 ] && [ -n "$ZBM_DIR" ]; then die "--fetch-zbm and --zbm-dir are mutually exclusive"; fi
+if [ "$SET_DEFAULT" -eq 1 ] && [ "$SKIP_EFI" -eq 1 ]; then
+  die "--set-default cannot be combined with --skip-efi (--set-default must update loader.conf and BootOrder)"
+fi
 if [ "$DRY" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then die "must run as root (try: sudo $0 ...) or use --dry-run"; fi
 
 DEFAULTS=${AMMONITE_ZBOOT_DEFAULTS:-/etc/default/ammonite-zboot}
@@ -210,14 +217,14 @@ if [ "$SKIP_EFI" -eq 0 ]; then
     | write_text "$ESP/loader/entries/zfsbootmenu-recovery.conf"
   log "other loader entries (if any) are left untouched"
 
-  # --- NVRAM: find existing systemd-boot entry; never touch BootOrder
+  # --- NVRAM: find existing systemd-boot entry; BootOrder changes only with --set-default
   SDBOOT_NUM=""
   EFI_OUT=""
   if command -v efibootmgr >/dev/null 2>&1; then
     EFI_OUT=$(efibootmgr 2>/dev/null || true)
   fi
   ORDER_BEFORE=$(printf '%s\n' "$EFI_OUT" | sed -n 's/^BootOrder: *//p')
-  SDBOOT_NUM=$(printf '%s\n' "$EFI_OUT" | awk 'BEGIN{IGNORECASE=1} /^Boot[0-9A-Fa-f]{4}/ && /\\EFI\\systemd\\systemd-bootx64\.efi/ { print substr($1,5,4); exit }')
+  SDBOOT_NUM=$(printf '%s\n' "$EFI_OUT" | tr a-f A-F | awk 'BEGIN{IGNORECASE=1} /^Boot[0-9A-Fa-f]{4}/ && /\\EFI\\systemd\\systemd-bootx64\.efi/ { print substr($1,5,4); exit }')
 
   if [ -n "$SDBOOT_NUM" ]; then
     log "NVRAM entry Boot$SDBOOT_NUM already points at \\EFI\\systemd\\systemd-bootx64.efi; not creating another"
@@ -244,11 +251,57 @@ if [ "$SKIP_EFI" -eq 0 ]; then
       else
         efibootmgr --create-only --disk "$DISK" --part "$PART" --label "systemd-boot" --loader '\EFI\systemd\systemd-bootx64.efi' >/dev/null
         SDBOOT_NUM=$(efibootmgr 2>/dev/null | awk 'BEGIN{IGNORECASE=1} /^Boot[0-9A-Fa-f]{4}/ && /\\EFI\\systemd\\systemd-bootx64\.efi/ { print substr($1,5,4); exit }')
-        log "created NVRAM entry Boot${SDBOOT_NUM:-?} (not added to BootOrder)"
+        if [ "$SET_DEFAULT" -eq 1 ]; then
+          log "created NVRAM entry Boot${SDBOOT_NUM:-?}"
+        else
+          log "created NVRAM entry Boot${SDBOOT_NUM:-?} (not added to BootOrder)"
+        fi
       fi
     fi
   fi
-  if [ "$DRY" -eq 0 ] && [ -n "$ORDER_BEFORE" ]; then
+  if [ "$SET_DEFAULT" -eq 1 ]; then
+    # --- --set-default: put the systemd-boot entry first in BootOrder
+    if [ -z "$SDBOOT_NUM" ]; then
+      die "--set-default: no systemd-boot NVRAM entry found or created; BootOrder not changed"
+    fi
+    if [ -z "$EFI_OUT" ]; then
+      die "--set-default: efibootmgr unavailable or returned nothing; BootOrder not changed"
+    fi
+    ORDER_TOKENS=()
+    IFS=',' read -r -a RAW_TOKENS <<< "$ORDER_BEFORE"
+    for t in "${RAW_TOKENS[@]}"; do
+      t=$(printf '%s' "$t" | tr -d '[:space:]' | tr 'a-f' 'A-F')
+      [ -n "$t" ] || continue
+      ORDER_TOKENS+=("$t")
+    done
+    NEW_TOKENS=("$SDBOOT_NUM")
+    for t in "${ORDER_TOKENS[@]}"; do
+      [ "$t" = "$SDBOOT_NUM" ] && continue
+      dup=0
+      for u in "${NEW_TOKENS[@]}"; do [ "$u" = "$t" ] && dup=1; done
+      [ "$dup" -eq 1 ] || NEW_TOKENS+=("$t")
+    done
+    NEW_ORDER=$(IFS=','; echo "${NEW_TOKENS[*]}")
+    CUR_ORDER=$(IFS=','; echo "${ORDER_TOKENS[*]}")
+    if [ "$CUR_ORDER" = "$NEW_ORDER" ]; then
+      log "BootOrder unchanged: already $CUR_ORDER (systemd-boot Boot$SDBOOT_NUM is first)"
+    elif [ "$DRY" -eq 1 ]; then
+      log "[dry-run] efibootmgr --bootorder $NEW_ORDER   (currently ${CUR_ORDER:-empty})"
+      if [ "$SDBOOT_NUM" = "XXXX" ]; then
+        log "[dry-run] XXXX is the systemd-boot entry that --create-only would create"
+      fi
+    else
+      log "+ efibootmgr --bootorder $NEW_ORDER   (was ${CUR_ORDER:-empty})"
+      efibootmgr --bootorder "$NEW_ORDER" >/dev/null
+      ORDER_AFTER=$(efibootmgr 2>/dev/null | sed -n 's/^BootOrder: *//p' | tr -d '[:space:]')
+      if [ "$ORDER_AFTER" = "$NEW_ORDER" ]; then
+        log "BootOrder is now $ORDER_AFTER"
+      else
+        warn "BootOrder is '$ORDER_AFTER' after setting '$NEW_ORDER'; check with efibootmgr"
+      fi
+    fi
+    SUMMARY+=("BootOrder: $NEW_ORDER (systemd-boot Boot$SDBOOT_NUM first; previous entries kept behind it)")
+  elif [ "$DRY" -eq 0 ] && [ -n "$ORDER_BEFORE" ]; then
     ORDER_AFTER=$(efibootmgr 2>/dev/null | sed -n 's/^BootOrder: *//p')
     if [ "$ORDER_BEFORE" != "$ORDER_AFTER" ]; then
       warn "BootOrder changed unexpectedly: '$ORDER_BEFORE' -> '$ORDER_AFTER'"
@@ -256,7 +309,7 @@ if [ "$SKIP_EFI" -eq 0 ]; then
       log "BootOrder unchanged: $ORDER_BEFORE"
     fi
   else
-    log "BootOrder is never modified by this tool${ORDER_BEFORE:+ (currently $ORDER_BEFORE)}"
+    log "BootOrder is not modified without --set-default${ORDER_BEFORE:+ (currently $ORDER_BEFORE)}"
   fi
   SUMMARY+=("systemd-boot NVRAM entry: Boot${SDBOOT_NUM:-unknown}")
   BOOTNEXT_NUM=${SDBOOT_NUM:-XXXX}
@@ -315,8 +368,16 @@ fi
 echo
 log "summary${PREFIX:+ ($PREFIX no changes made)}"
 for s in "${SUMMARY[@]}"; do log "  $s"; done
-log "  BootOrder, Boot0003 (Ubuntu GRUB), Boot0004/0005 (Ammonite Direct EFI) are not modified."
+if [ "$SET_DEFAULT" -eq 1 ]; then
+  log "  Boot entries Boot0003 (Ubuntu GRUB) and Boot0004/0005 (Ammonite Direct EFI) are kept as fallbacks."
+else
+  log "  BootOrder, Boot0003 (Ubuntu GRUB), Boot0004/0005 (Ammonite Direct EFI) are not modified."
+fi
+if [ "$SET_DEFAULT" -eq 1 ]; then
+  log "systemd-boot (ZFSBootMenu default in its menu) is the firmware default; a plain reboot uses it."
+else
 log "One-shot test boot into the systemd-boot menu:"
 echo "    sudo efibootmgr --bootnext $BOOTNEXT_NUM && sudo reboot"
 log "Then pick 'ZFSBootMenu ${ZBM_VERSION#v}'. A plain reboot afterwards returns to the current default entry."
+fi
 exit 0

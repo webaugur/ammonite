@@ -26,8 +26,9 @@ exactly as they are:
 * `Boot0005` Ammonite Direct EFI previous (`\EFI\Linux\ammonite-previous.efi`)
 
 and mirrors the kernel artifacts into the hidden `/boot` of the root dataset.
-`ammonite-zboot-setup` never changes `BootOrder`; the systemd-boot entry is
-tested with a one-shot `BootNext`.
+Without `--set-default`, `ammonite-zboot-setup` never changes `BootOrder`; the
+systemd-boot entry is tested with a one-shot `BootNext`. With `--set-default`
+it makes systemd-boot (and so ZFSBootMenu) the firmware default as well.
 
 ## What the package ships
 
@@ -93,25 +94,42 @@ What setup does:
    `<ESP>/EFI/zbm/vmlinuz-recovery.efi`.
 3. Writes `<ESP>/loader/loader.conf` (`timeout 5`, `console-mode keep`) and
    keeps the existing `default` unless `--set-default` (then
-   `zfsbootmenu.conf`). Adds `loader/entries/ammonite-current.conf` and
+   `zfsbootmenu.conf`, in `loader.conf` and in the firmware `BootOrder`). Adds `loader/entries/ammonite-current.conf` and
    `ammonite-previous.conf` only if missing, and writes the two ZFSBootMenu
    entries. Other entries, such as `ammonite-fulldracut-test.conf`, are kept.
 4. If no NVRAM entry points at `\EFI\systemd\systemd-bootx64.efi`, creates one
    with `efibootmgr --create-only`. The disk and partition are derived from
    `findmnt -no SOURCE <ESP>`, `lsblk -no PKNAME` and
    `/sys/class/block/<part>/partition`, so it does not matter whether the ESP
-   is `sdb1`, `sdd1` or `nvme0n1p1`. `BootOrder` is never changed.
-5. Sets on the parent of the active root dataset (for example `rpool/ROOT`, so
+   is `sdb1`, `sdd1` or `nvme0n1p1`. Without `--set-default`, `BootOrder` is
+   never changed. An existing systemd-boot entry is reused, never deleted or
+   recreated (so a label such as "systemd-boot test" stays as it is).
+5. Only with `--set-default`: moves the systemd-boot NVRAM entry to the front
+   of `BootOrder` with `efibootmgr --bootorder`, keeping every other entry
+   behind it in its current order (for example
+   `0004,0005,0003,0002,0000,0001` becomes `0006,0004,0005,0003,0002,0000,0001`).
+   If it is already first, nothing is changed. `--set-default` cannot be
+   combined with `--skip-efi`.
+6. Sets on the parent of the active root dataset (for example `rpool/ROOT`, so
    the boot environment and future ones inherit them):
    * `org.zfsbootmenu:rootprefix="root=ZFS="`
    * `org.zfsbootmenu:commandline=` the contents of `/etc/kernel/cmdline`
      (fallback `/proc/cmdline`) without `root=`, `BOOT_IMAGE=` and `initrd=`
      tokens, which keeps `crashkernel=`, `usbcore.quirks=`, `quiet splash`.
-6. Runs `ammonite-zboot-sync`.
-7. Prints the one-shot test command, for example:
+7. Runs `ammonite-zboot-sync`.
+8. Prints the one-shot test command, for example:
 
 ```bash
 sudo efibootmgr --bootnext 0006 && sudo reboot
+```
+
+If the ZFSBootMenu images are already installed on the ESP
+(`<ESP>/EFI/zbm/vmlinuz.efi` and `vmlinuz-recovery.efi`) and match the pinned
+SHA-256, neither `--zbm-dir` nor `--fetch-zbm` is needed:
+
+```bash
+ammonite-zboot-setup --dry-run --set-default
+sudo ammonite-zboot-setup --set-default
 ```
 
 Other options: `--esp DIR`, `--skip-efi`, `--skip-props`, `--skip-sync`.
