@@ -1553,6 +1553,37 @@ Description: Ammonite desktop wallpapers
  (Neon Skyway, Grid Rain, Horizon Run), all 2560x1440. Includes GNOME
  background properties so they appear in Settings > Appearance.
 
+Package: ammonite-zboot
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 104
+Depends: zfsutils-linux, systemd, systemd-boot-efi, efibootmgr, util-linux, coreutils, curl, bash
+Filename: pool/main/a/ammonite-zboot/ammonite-zboot_0.1.0-1_all.deb
+Size: 24912
+MD5sum: 31e95202b66467f350087aae5ca69901
+SHA1: 36271e1976c856971aa4ef2c36c4ddca07d62326
+SHA256: 42c3a05cdc5940893873c824ef5d848abca7d41935a8ddd21cd002d91c232582
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: ZFSBootMenu behind systemd-boot for Ammonite OS (bridge mode)
+ Sets up ZFSBootMenu behind systemd-boot while Ubuntu's separate bpool stays
+ mounted at /boot and the existing GRUB and Ammonite Direct EFI boot entries
+ stay intact (webaugur/ammonite#24, Option 1).
+ .
+ ammonite-zboot-sync mirrors kernels and initrds from /boot into the hidden
+ /boot inside the ZFS root dataset, where ZFSBootMenu looks for them, and
+ kernel/initramfs hooks keep the mirror current. ammonite-zboot-setup is an
+ explicit admin tool (with --dry-run) that installs systemd-boot and the
+ pinned ZFSBootMenu images on the EFI System Partition, writes loader
+ entries, sets org.zfsbootmenu:* properties and creates a systemd-boot NVRAM
+ entry without changing BootOrder. An opt-in daily timer snapshots the root
+ dataset and prunes only its own zbm-daily snapshots.
+ .
+ The upstream ZFSBootMenu EFI images are not bundled. The systemd-boot apt
+ package is not required; the binary comes from systemd-boot-efi.
+
 Package: ammonite-zram
 Version: 0.1.0-1
 Architecture: all
