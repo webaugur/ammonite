@@ -1,0 +1,533 @@
+# Cherokee (chr / ᏣᎳᎩ) translations for gnome-control-center-2.0.
+# Ammonite language pack - curated high-visibility UI strings.
+# "World"/"Earth" is translated as ᎡᎶᎯ (Elohi).
+msgid ""
+msgstr ""
+"Project-Id-Version: ammonite-lang-chr 0.1.0\n"
+"Language: chr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Settings"
+msgstr "ᏗᎦᏅᏛᏍᏗ"
+
+msgid "Search"
+msgstr "ᎠᏲᎯ"
+
+msgid "Apps"
+msgstr "ᏗᎬᏩᎶᏗ"
+
+msgid "Home"
+msgstr "ᎣᏪᏅᏒᎢ"
+
+msgid "Computer"
+msgstr "ᎠᏍᏆᏂᎪᏗᏍᏗ"
+
+msgid "Network"
+msgstr "ᎠᏏᎳᏕᏫᏒᎢ"
+
+msgid "File System"
+msgstr "ᎪᏪᎵ ᏄᏍᏛᎢ"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Sound"
+msgstr "ᎧᏁᎬᎢ"
+
+msgid "Volume"
+msgstr "ᎧᏃᎩᏍᎩ"
+
+msgid "Notifications"
+msgstr "ᎠᎦᏙᏢᏍᎩ"
+
+msgid "Today"
+msgstr "ᎪᎯ ᎢᎦ"
+
+msgid "Yesterday"
+msgstr "ᏒᎯ"
+
+msgid "Cancel"
+msgstr "ᎠᏲᏍᏗ"
+
+msgid "_Cancel"
+msgstr "_ᎠᏲᏍᏗ"
+
+msgid "_Close"
+msgstr "_ᏍᏚᎲᎦ"
+
+msgid "_OK"
+msgstr "_ᎰᏩ"
+
+msgid "_Open"
+msgstr "_ᎯᏍᏚᎢᏗ"
+
+msgid "_Save"
+msgstr "_ᎡᏙᏓᏍᏗ"
+
+msgid "Apply"
+msgstr "ᏩᏛᏁᏗ"
+
+msgid "_Apply"
+msgstr "_ᏩᏛᏁᏗ"
+
+msgid "_Help"
+msgstr "_ᎠᏍᏕᎵᏙᎯ"
+
+msgid "Preferences"
+msgstr "ᏗᏑᎵᏍᏗ"
+
+msgid "Copy"
+msgstr "ᎠᏩᏛᏗᏍᎩ"
+
+msgid "_Copy"
+msgstr "_ᎠᏩᏛᏗᏍᎩ"
+
+msgid "_Undo"
+msgstr "_ᎠᏎᏂᏍᏗ"
+
+msgid "Back"
+msgstr "ᎣᏂᏗᏢ"
+
+msgid "Forward"
+msgstr "ᎢᎬᏱᏗᏢ"
+
+msgid "Add"
+msgstr "ᎧᏁᎢᏍᏗ"
+
+msgid "_Add"
+msgstr "_ᎧᏁᎢᏍᏗ"
+
+msgid "Remove"
+msgstr "ᎠᎲᏍᏗ"
+
+msgid "_Remove"
+msgstr "_ᎠᎲᏍᏗ"
+
+msgid "Edit"
+msgstr "ᎠᏓᏁᏟᏴᏍᏗ"
+
+msgid "Select"
+msgstr "ᎯᏑᏰᎩ"
+
+msgid "_Select"
+msgstr "_ᎯᏑᏰᎩ"
+
+msgid "About"
+msgstr "ᎧᏃᎮᏛ"
+
+msgid "_About"
+msgstr "_ᎧᏃᎮᏛ"
+
+msgid "Connected"
+msgstr "ᏍᏓᏯ ᎫᎧᏁᎸᎢ"
+
+msgid "Not connected"
+msgstr "Ꮭ ᏍᏓᏯ ᎫᎧᏁᎸᎢ"
+
+msgid "On"
+msgstr "ᎠᏍᏚᎢᏓ"
+
+msgid "Off"
+msgstr "ᎠᏍᏚᏩᎩᏍᏗ"
+
+msgid "Enabled"
+msgstr "ᎠᏍᏚᎢᏓ"
+
+msgid "Disabled"
+msgstr "ᎠᏍᏚᏩᎩᏍᏗ"
+
+msgid "Enable"
+msgstr "ᎯᏍᏚᎢᏓ"
+
+msgid "Disable"
+msgstr "ᎭᏍᏚᏩᎩᏍᏗ"
+
+msgid "Active"
+msgstr "ᏚᎸᏫᏍᏓᏁᎭ"
+
+msgid "None"
+msgstr "ᎥᏝ ᎪᎱᏍᏗ"
+
+msgid "Default"
+msgstr "ᎤᏩᏒᎢᏳᏍᏗ"
+
+msgid "_Default"
+msgstr "_ᎤᏩᏒᎢᏳᏍᏗ"
+
+msgid "Automatic"
+msgstr "ᎤᏩᏌ ᎠᏓᏅᏖᏗ"
+
+msgid "Custom"
+msgstr "ᎤᏩᏒ ᏄᏍᏗᏓᏍᏗ"
+
+msgid "Name"
+msgstr "ᏚᏙᎥᎢ"
+
+msgid "_Name"
+msgstr "_ᏚᏙᎥᎢ"
+
+msgid "Permissions"
+msgstr "ᏗᏓᏅᏖᏗ"
+
+msgid "Location"
+msgstr "ᏄᏩᏛᎢ"
+
+msgid "Password"
+msgstr "ᎪᏪᎳᏅᎯ ᎧᏁᎢᏍᏗ"
+
+msgid "_Password"
+msgstr "_ᎪᏪᎳᏅᎯ ᎧᏁᎢᏍᏗ"
+
+msgid "Username"
+msgstr "ᏗᎬᏔᏂᏙᎯ ᏚᏙᎥᎢ"
+
+msgid "_Username"
+msgstr "_ᏗᎬᏔᏂᏙᎯ ᏚᏙᎥᎢ"
+
+msgid "Keyboard"
+msgstr "ᏗᏐᏪᎸᏍᏗ"
+
+msgid "Mouse"
+msgstr "ᏥᏍᏕᏥ"
+
+msgid "Mouse & Touchpad"
+msgstr "ᏥᏍᏕᏥ & ᎠᏒᏂᏙᎯ"
+
+msgid "Displays"
+msgstr "ᏗᎬᏂᎨᏍᏗ"
+
+msgid "Power"
+msgstr "ᎠᎾᎦᎵᏍᎩ"
+
+msgid "System"
+msgstr "ᏂᎦᏓ ᏄᏍᏛᎢ"
+
+msgid "Users"
+msgstr "ᏗᎬᏔᏂᏙᎯ"
+
+msgid "Accessibility"
+msgstr "ᎠᏴᏛ ᎬᏙᏗ"
+
+msgid "_Language"
+msgstr "_ᎦᏬᏂᎯᏍᏗ"
+
+msgid "Region & Language"
+msgstr "ᎢᎬᎾᏕᎾ & ᎦᏬᏂᎯᏍᏗ"
+
+msgid "_Region &amp; Language"
+msgstr "_ᎢᎬᎾᏕᎾ &amp; ᎦᏬᏂᎯᏍᏗ"
+
+msgid "Formats"
+msgstr "ᏄᏍᏛᎢ"
+
+msgid "Date & Time"
+msgstr "ᎢᎦ ᎠᎴ ᎠᏟᎢᎵᏙᎯ"
+
+msgid "Privacy & Security"
+msgstr "ᎤᏕᎵᏓ & ᎠᎦᏎᏍᏗ"
+
+msgid "Appearance"
+msgstr "ᏄᏍᏗᏓᏁᎸᎢ"
+
+msgid "Printers"
+msgstr "ᏗᎪᏪᎵ ᏗᏑᏴᏍᏗ"
+
+msgid "Sharing"
+msgstr "ᎠᏓᏪᏯᏍᏙᏗ"
+
+msgid "Online Accounts"
+msgstr "ᎠᏏᎳᏕᏫᏒᎢ ᏗᏍᏆᏂᎪᏙᏗ"
+
+msgid "Multitasking"
+msgstr "ᎤᏔᏂ ᏗᎦᎸᏫᏍᏓᏁᏗ"
+
+msgid "System Sounds"
+msgstr "ᏂᎦᏓ ᏄᏍᏛᎢ ᏗᎧᏃᎩᏍᏗ"
+
+msgid "Power Off"
+msgstr "ᎭᏍᏚᏩᎩᏍᏗ"
+
+msgid "Restart"
+msgstr "ᎠᏤᎢ ᎠᏂᎩᏍᏗ"
+
+msgid "Suspend"
+msgstr "ᎠᎴᏫᏍᏓ ᎯᏓ"
+
+msgid "Lock Screen"
+msgstr "ᏍᏓᏯᏚᏗ ᎠᎬᏂᎨᏍᏗ"
+
+msgid "Unlock"
+msgstr "ᎯᏍᏚᎢᏗ ᏍᏓᏯᏚᏗ"
+
+msgid "Screen"
+msgstr "ᎠᎬᏂᎨᏍᏗ"
+
+msgid "Night Light"
+msgstr "ᏒᏃᏱ ᎠᏨᏍᏗ"
+
+msgid "_Night Light"
+msgstr "_ᏒᏃᏱ ᎠᏨᏍᏗ"
+
+msgid "Airplane Mode"
+msgstr "ᎦᏃᎯᎵᏙᎯ ᏄᏍᏛᎢ"
+
+msgid "Battery"
+msgstr "ᎠᎾᎦᎵᏍᎩ ᎠᏍᏆᏂᎪᏗᏍᏗ"
+
+msgid "Microphone"
+msgstr "ᎧᏁᎬᎢ ᎠᏴᏛ ᎠᏓᏅᏍᎩ"
+
+msgid "Mute"
+msgstr "ᎧᏁᎬᎢ ᎭᏍᏚᏩᎩᏍᏗ"
+
+msgid "Unmute"
+msgstr "ᎧᏁᎬᎢ ᎯᏍᏚᎢᏓ"
+
+msgid "Wired"
+msgstr "ᎤᏍᏗ ᎠᏍᏓᏩᏛᏍᏗ"
+
+msgid "Background"
+msgstr "ᎣᏂᏗᏢ ᎬᏙᏗ"
+
+msgid "Error"
+msgstr "ᎦᏎᎢ"
+
+msgid "Details"
+msgstr "ᎪᎯᏊ ᏄᏍᏗᏓᏁᎸᎢ"
+
+msgid "General"
+msgstr "ᏂᎦᏓ"
+
+msgid "Advanced"
+msgstr "ᎢᎬᏱ"
+
+msgid "Devices"
+msgstr "ᏗᎬᏔᏂᏙᎯ ᎬᏔᏂᏛᎢ"
+
+msgid "_Next"
+msgstr "_ᎣᏂᏴᎢ"
+
+msgid "_Done"
+msgstr "_ᎠᎵᏍᏆᏗ"
+
+msgid "Searching"
+msgstr "ᎠᏲᎲᏍᎬᎢ"
+
+msgid "No Results Found"
+msgstr "Ꮭ ᎪᎱᏍᏗ ᏱᎬᏩᏛᎲᎢ"
+
+msgid "Camera"
+msgstr "ᏗᏓᏟᎶᏍᏔᏅᎢ ᎬᏔᏂᏓᏍᏗ"
+
+msgid "Zoom"
+msgstr "ᎡᏆᏂ ᏗᏎᏍᏗ"
+
+msgid "Eject"
+msgstr "ᏗᏂᏁᏍᏗ"
+
+msgid "Workspaces"
+msgstr "ᏗᎦᎸᏫᏍᏓᏁᏗ"
+
+msgid "Memory"
+msgstr "ᎠᏓᏅᏖᏍᏗ"
+
+msgid "Processor"
+msgstr "ᏗᏂᎸᏫᏍᏓᏁᎯ"
+
+msgid "Graphics"
+msgstr "ᏗᏟᎶᏍᏔᏅᎢ"
+
+msgid "Keyboard Shortcuts"
+msgstr "ᏗᏐᏪᎳᏅᎯ ᏗᏑᏰᏍᏗ"
+
+msgid "Input Sources"
+msgstr "ᏗᏐᏪᎳᏅᎯ ᏄᏍᏗᏓᏁᎸᎢ"
+
+msgid "Screen Reader"
+msgstr "ᎠᎬᏂᎨᏍᏗ ᏗᎪᎵᏰᏗ"
+
+msgid "VPN"
+msgstr "VPN"
+
+msgid "Airplane Mode On"
+msgstr "ᎦᏃᎯᎵᏙᎯ ᏄᏍᏛᎢ ᎠᏍᏚᎢᏓ"
+
+msgid "Airplane Mode is On"
+msgstr "ᎦᏃᎯᎵᏙᎯ ᏄᏍᏛᎢ ᎠᏍᏚᎢᏓ"
+
+msgid "Alert Sound"
+msgstr "ᎠᏓᏙᎯᏍᏙᏗ ᎧᏁᎬᎢ"
+
+msgid "Output"
+msgstr "ᏄᏪᏅᏍᎩ"
+
+msgid "Input"
+msgstr "ᎠᏴᏛ ᎠᏓᏅᏍᎩ"
+
+msgid "Accent Color"
+msgstr "ᎤᏟ ᏗᏑᎶᎢᏍᏗ"
+
+msgid "Style"
+msgstr "ᏄᏍᏛᎢ"
+
+msgid "Screen Lock"
+msgstr "ᎠᎬᏂᎨᏍᏗ ᏍᏓᏯᏚᏗ"
+
+msgid "Change Password"
+msgstr "ᎪᏪᎳᏅᎯ ᎧᏁᎢᏍᏗ ᎯᏁᏟᏴᎾ"
+
+msgid "Add User"
+msgstr "ᏗᎬᏔᏂᏙᎯ ᎧᏁᎢᏍᏗ"
+
+msgid "_Administrator"
+msgstr "_ᎤᎬᏫᏳᎯ"
+
+msgid "Hardware Model"
+msgstr "ᎬᏔᏂᏛᎢ ᎢᏳᏍᏗ"
+
+msgid "Disk Capacity"
+msgstr "ᎠᏍᏆᏂᎪᏗᏍᏗ ᎠᏯᏔᏬᏗ ᎤᏔᎾ"
+
+msgid "OS Name"
+msgstr "ᏂᎦᏓ ᏄᏍᏛᎢ ᏚᏙᎥᎢ"
+
+msgid "OS Type"
+msgstr "ᏂᎦᏓ ᏄᏍᏛᎢ ᎢᏳᏍᏗ"
+
+msgid "GNOME Version"
+msgstr "GNOME ᎢᏧᎳ"
+
+msgid "Windowing System"
+msgstr "ᏦᎳᏂ ᏄᏍᏛᎢ"
+
+msgid "Charging"
+msgstr "ᎠᎾᎦᎵᏍᎩ ᎠᏓᏅᏍᎬᎢ"
+
+msgid "Fully charged"
+msgstr "ᎧᎵ ᎠᎾᎦᎵᏍᎩ"
+
+msgid "Saved Networks"
+msgstr "ᎦᏁᏉ ᎠᏏᎳᏕᏫᏒᎢ"
+
+msgid "Visible Networks"
+msgstr "ᎠᎪᏩᏛᏗ ᎠᏏᎳᏕᏫᏒᎢ"
+
+msgid "Choose Network"
+msgstr "ᎠᏏᎳᏕᏫᏒᎢ ᎯᏑᏰᎩ"
+
+msgid "Proxy"
+msgstr "Proxy"
+
+msgid "Primary Button"
+msgstr "ᎢᎬᏱ ᏍᏆᏂᏍᏙᏗ"
+
+msgid "Scrolling"
+msgstr "ᎠᏂᏴᏌᏗᏍᏗ"
+
+msgid "_Natural"
+msgstr "_ᎤᏩᏒᎢᏳᏍᏗ"
+
+msgid "_Touchpad"
+msgstr "_ᎠᏒᏂᏙᎯ"
+
+msgid "Typing"
+msgstr "ᏗᏐᏪᎳᏅᎯ"
+
+msgid "Compose Key"
+msgstr "Compose ᏍᏆᏂᏍᏙᏗ"
+
+msgid "Alternate Characters Key"
+msgstr "ᏐᎢ ᏗᎪᏪᎶᏗ ᏍᏆᏂᏍᏙᏗ"
+
+msgid "Special Character Entry"
+msgstr "ᎤᏓᏅᏘ ᏗᎪᏪᎶᏗ ᎠᏴᏛ ᎠᏓᏅᏍᎩ"
+
+msgid "Add Input Source"
+msgstr "ᏗᏐᏪᎳᏅᎯ ᏄᏍᏗᏓᏁᎸᎢ ᎧᏁᎢᏍᏗ"
+
+msgid "Select Language"
+msgstr "ᎦᏬᏂᎯᏍᏗ ᎯᏑᏰᎩ"
+
+msgid "Select Time Zone"
+msgstr "ᎠᏟᎢᎵᏙᎯ ᎢᎬᎾᏕᎾ ᎯᏑᏰᎩ"
+
+msgid "_24-hour"
+msgstr "_24-ᏑᏟᎶᏓ"
+
+msgid "Location Services"
+msgstr "ᏄᏩᏛᎢ ᏗᎦᎸᏫᏍᏓᏁᏗ"
+
+msgid "File History & Trash"
+msgstr "ᎪᏪᎵ ᎧᏃᎮᏛ & ᎤᏲᎢ"
+
+msgid "Thunderbolt"
+msgstr "Thunderbolt"
+
+msgid "Device Security"
+msgstr "ᎬᏔᏂᏛᎢ ᎠᎦᏎᏍᏗ"
+
+msgid "Diagnostics"
+msgstr "ᎦᏎᎢ ᎠᏩᏛᎲᏍᏗ"
+
+msgid "_Device Name"
+msgstr "_ᎬᏔᏂᏛᎢ ᏚᏙᎥᎢ"
+
+msgid "Wellbeing"
+msgstr "ᎣᏍᏓ ᎡᏙᎯ"
+
+msgid "Screen Time"
+msgstr "ᎠᎬᏂᎨᏍᏗ ᎠᏟᎢᎵᏙᎯ"
+
+msgid "_High Contrast"
+msgstr "_ᎤᏟ ᏧᏓᏁᏟᏴᎢ"
+
+msgid "_Sound Keys"
+msgstr "_ᎧᏁᎬᎢ ᏍᏆᏂᏍᏙᏗ"
+
+msgid "_Repeat Keys"
+msgstr "_ᏏᏊ ᏍᏆᏂᏍᏙᏗ"
+
+msgid "_Cursor Blinking"
+msgstr "_ᎠᏎᎯᏍᏙᏗ ᎠᏓᎭᏫᏍᏓᏗᏍᎩ"
+
+msgid "Bluetooth Turned Off"
+msgstr "Bluetooth ᎠᏍᏚᏩᎩᏍᏗ"
+
+msgid "App Notifications"
+msgstr "ᏗᎬᏩᎶᏗ ᎠᎦᏙᏢᏍᎩ"
+
+msgid "Automatic Suspend"
+msgstr "ᎤᏩᏌ ᎠᎴᏫᏍᏓ ᎯᏓ"
+
+msgid "Automatic Screen _Blank"
+msgstr "ᎤᏩᏌ ᎠᎬᏂᎨᏍᏗ _ᎤᏛᏌ"
+
+msgid "Automatic Screen _Lock"
+msgstr "ᎤᏩᏌ ᎠᎬᏂᎨᏍᏗ _ᏍᏓᏯᏚᏗ"
+
+msgid "Change _Wallpaper"
+msgstr "ᎣᏂᏗᏢ ᎬᏙᏗ ᎯᏁᏟᏴᎾ"
+
+msgid "Apply Changes?"
+msgstr "ᏗᏁᏟᏴᏍᏗ ᏩᏛᏁᏗ?"
+
+msgid "Confirm"
+msgstr "ᎭᏁᎬᎢ"
+
+msgid "Add Printer"
+msgstr "ᏗᎪᏪᎵ ᎠᏑᏴᏍᏗ ᎧᏁᎢᏍᏗ"
+
+msgid "Test Mouse & Touchpad"
+msgstr "ᏥᏍᏕᏥ & ᎠᏒᏂᏙᎯ ᎠᎦᏛᏛᏗ"
+
+msgid "Automatic _Date &amp; Time"
+msgstr "ᎤᏩᏌ _ᎢᎦ &amp; ᎠᏟᎢᎵᏙᎯ"
+
+msgid "Automatic Time _Zone"
+msgstr "ᎤᏩᏌ ᎠᏟᎢᎵᏙᎯ _ᎢᎬᎾᏕᎾ"

@@ -1,0 +1,443 @@
+# Cherokee (chr / ᏣᎳᎩ) translations for gtk40.
+# Ammonite language pack - curated high-visibility UI strings.
+# "World"/"Earth" is translated as ᎡᎶᎯ (Elohi).
+msgid ""
+msgstr ""
+"Project-Id-Version: ammonite-lang-chr 0.1.0\n"
+"Language: chr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Settings"
+msgstr "ᏗᎦᏅᏛᏍᏗ"
+
+msgid "Search"
+msgstr "ᎠᏲᎯ"
+
+msgid "Search…"
+msgstr "ᎠᏲᎯ…"
+
+msgid "Home"
+msgstr "ᎣᏪᏅᏒᎢ"
+
+msgid "Desktop"
+msgstr "ᎦᏂᎪᏗᏍᏗ"
+
+msgid "Computer"
+msgstr "ᎠᏍᏆᏂᎪᏗᏍᏗ"
+
+msgid "Trash"
+msgstr "ᎤᏲᎢ"
+
+msgid "File"
+msgstr "ᎪᏪᎵ"
+
+msgid "Recent"
+msgstr "ᎩᎳ ᎢᎬᏱ"
+
+msgid "Starred"
+msgstr "ᏃᏈᏏ ᎤᏩᏒ"
+
+msgid "Other Locations"
+msgstr "ᏐᎢ ᏚᏓᏂᎸᎢ"
+
+msgid "Yesterday"
+msgstr "ᏒᎯ"
+
+msgid "_Yes"
+msgstr "_ᎥᎥ"
+
+msgid "_No"
+msgstr "_ᎥᏝ"
+
+msgid "_Cancel"
+msgstr "_ᎠᏲᏍᏗ"
+
+msgid "Cance_l"
+msgstr "ᎠᏲᏍᏗ"
+
+msgid "Close"
+msgstr "ᏍᏚᎲᎦ"
+
+msgid "_Close"
+msgstr "_ᏍᏚᎲᎦ"
+
+msgid "_OK"
+msgstr "_ᎰᏩ"
+
+msgid "_Open"
+msgstr "_ᎯᏍᏚᎢᏗ"
+
+msgid "_Save"
+msgstr "_ᎡᏙᏓᏍᏗ"
+
+msgid "_Apply"
+msgstr "_ᏩᏛᏁᏗ"
+
+msgid "Delete"
+msgstr "ᎠᏲᎲᏍᏗ"
+
+msgid "_Delete"
+msgstr "_ᎠᏲᎲᏍᏗ"
+
+msgid "Preferences"
+msgstr "ᏗᏑᎵᏍᏗ"
+
+msgid "Copy"
+msgstr "ᎠᏩᏛᏗᏍᎩ"
+
+msgid "_Copy"
+msgstr "_ᎠᏩᏛᏗᏍᎩ"
+
+msgid "Cut"
+msgstr "ᎠᏍᏙᏯᏍᏗ"
+
+msgid "Cu_t"
+msgstr "ᎠᏍᏙᏯᏍᏗ"
+
+msgid "Paste"
+msgstr "ᎠᎧᏁᏍᏗ"
+
+msgid "_Paste"
+msgstr "_ᎠᎧᏁᏍᏗ"
+
+msgid "Select All"
+msgstr "ᏂᎦᏛ ᎯᏑᏰᎩ"
+
+msgid "Select _All"
+msgstr "ᏂᎦᏛ _ᎯᏑᏰᎩ"
+
+msgid "Undo"
+msgstr "ᎠᏎᏂᏍᏗ"
+
+msgid "_Undo"
+msgstr "_ᎠᏎᏂᏍᏗ"
+
+msgid "Redo"
+msgstr "ᏏᏊ ᎭᏛᏁᎵ"
+
+msgid "_Redo"
+msgstr "_ᏏᏊ ᎭᏛᏁᎵ"
+
+msgid "_Back"
+msgstr "_ᎣᏂᏗᏢ"
+
+msgid "Add"
+msgstr "ᎧᏁᎢᏍᏗ"
+
+msgid "_Remove"
+msgstr "_ᎠᎲᏍᏗ"
+
+msgid "_Edit"
+msgstr "_ᎠᏓᏁᏟᏴᏍᏗ"
+
+msgid "Print"
+msgstr "ᏗᎪᏪᎵ ᎠᏑᏴᏗ"
+
+msgid "_Print"
+msgstr "_ᏗᎪᏪᎵ ᎠᏑᏴᏗ"
+
+msgid "_Stop"
+msgstr "_ᎠᎴᏫᏍᏓ"
+
+msgid "_Replace"
+msgstr "_ᎠᏓᏁᏟᏴᏍᏗ"
+
+msgid "_Select"
+msgstr "_ᎯᏑᏰᎩ"
+
+msgid "_Rename"
+msgstr "_ᎢᏤ ᏚᏙᎥᎢ"
+
+msgid "Properties"
+msgstr "ᎢᏳᏍᏗ"
+
+msgid "About"
+msgstr "ᎧᏃᎮᏛ"
+
+msgid "_Connect"
+msgstr "_ᏍᏓᏯ ᎯᎬᏁᏗ"
+
+msgid "Co_nnect"
+msgstr "ᏍᏓᏯ ᎯᎬᏁᏗ"
+
+msgid "Disconnect"
+msgstr "ᎠᏓᎴᏅᎯᏍᏗ"
+
+msgid "_Disconnect"
+msgstr "_ᎠᏓᎴᏅᎯᏍᏗ"
+
+msgid "Enabled"
+msgstr "ᎠᏍᏚᎢᏓ"
+
+msgid "(None)"
+msgstr "(ᎥᏝ ᎪᎱᏍᏗ)"
+
+msgid "Default"
+msgstr "ᎤᏩᏒᎢᏳᏍᏗ"
+
+msgid "Custom"
+msgstr "ᎤᏩᏒ ᏄᏍᏗᏓᏍᏗ"
+
+msgid "Name"
+msgstr "ᏚᏙᎥᎢ"
+
+msgid "_Name"
+msgstr "_ᏚᏙᎥᎢ"
+
+msgid "_Name:"
+msgstr "_ᏚᏙᎥᎢ:"
+
+msgid "Name:"
+msgstr "ᏚᏙᎥᎢ:"
+
+msgid "Size"
+msgstr "ᎤᏔᎾ"
+
+msgid "Type"
+msgstr "ᎢᏳᏍᏗ"
+
+msgid "Type:"
+msgstr "ᎢᏳᏍᏗ:"
+
+msgid "Modified"
+msgstr "ᏄᏓᏁᏟᏴᎾ"
+
+msgid "Accessed"
+msgstr "ᎠᏴᏛ ᎬᏔᏂᏓᏍᏗ"
+
+msgid "Location"
+msgstr "ᏄᏩᏛᎢ"
+
+msgid "Password:"
+msgstr "ᎪᏪᎳᏅᎯ ᎧᏁᎢᏍᏗ:"
+
+msgid "_Password"
+msgstr "_ᎪᏪᎳᏅᎯ ᎧᏁᎢᏍᏗ"
+
+msgid "_Username"
+msgstr "_ᏗᎬᏔᏂᏙᎯ ᏚᏙᎥᎢ"
+
+msgid "Username:"
+msgstr "ᏗᎬᏔᏂᏙᎯ ᏚᏙᎥᎢ:"
+
+msgid "Display"
+msgstr "ᎠᎬᏂᎨᏍᏗ"
+
+msgid "System"
+msgstr "ᏂᎦᏓ ᏄᏍᏛᎢ"
+
+msgid "Accessibility"
+msgstr "ᎠᏴᏛ ᎬᏙᏗ"
+
+msgid "Language"
+msgstr "ᎦᏬᏂᎯᏍᏗ"
+
+msgid "Lock"
+msgstr "ᏍᏓᏯᏚᏗ"
+
+msgid "Unlock"
+msgstr "ᎯᏍᏚᎢᏗ ᏍᏓᏯᏚᏗ"
+
+msgid "Dark"
+msgstr "ᎤᎵᏏᎩ"
+
+msgid "Light"
+msgstr "ᎤᏗᏍᎦᎸᎢ"
+
+msgid "Create Folder"
+msgstr "ᎠᏯᏔᏬᏗ ᏔᏲᎲᏍᏗ"
+
+msgid "Folder Name"
+msgstr "ᎠᏯᏔᏬᏗ ᏚᏙᎥᎢ"
+
+msgid "Show _Hidden Files"
+msgstr "ᎠᏕᎳ ᎪᏪᎵ ᏂᎨᏒᎾ _ᏗᏎᏍᏗ"
+
+msgid "_Move to Trash"
+msgstr "_ᎤᏲᎢ ᎭᏫᏂᏏ"
+
+msgid "Minimize"
+msgstr "ᎤᏍᏗᎨᏍᏗ"
+
+msgid "Maximize"
+msgstr "ᎡᏆᏂᎩᏍᏗ"
+
+msgid "Restore"
+msgstr "ᏏᏊ ᎯᎬᏁᎵ"
+
+msgid "Information"
+msgstr "ᎧᏃᎮᏛ"
+
+msgid "Show Details"
+msgstr "ᎪᎯᏊ ᏄᏍᏗᏓᏁᎸᎢ ᏗᏎᏍᏗ"
+
+msgid "Color"
+msgstr "ᏗᏑᎶᎢᏍᏗ"
+
+msgid "Font"
+msgstr "ᏗᎪᏪᎶᏗ"
+
+msgid "General"
+msgstr "ᏂᎦᏓ"
+
+msgid "Advanced"
+msgstr "ᎢᎬᏱ"
+
+msgid "_Next"
+msgstr "_ᎣᏂᏴᎢ"
+
+msgid "Searching"
+msgstr "ᎠᏲᎲᏍᎬᎢ"
+
+msgid "No Results Found"
+msgstr "Ꮭ ᎪᎱᏍᏗ ᏱᎬᏩᏛᎲᎢ"
+
+msgid "No results found"
+msgstr "Ꮭ ᎪᎱᏍᏗ ᏱᎬᏩᏛᎲᎢ"
+
+msgid "List View"
+msgstr "ᏗᏎᏍᏗ ᎪᏪᎵ"
+
+msgid "Grid View"
+msgstr "ᏗᏟᎶᏍᏔᏅ ᏗᏎᏍᏗ"
+
+msgid "_Eject"
+msgstr "_ᏗᏂᏁᏍᏗ"
+
+msgid "Unmount"
+msgstr "ᎠᎲᏍᏗ"
+
+msgid "_Unmount"
+msgstr "_ᎠᎲᏍᏗ"
+
+msgid "_Mount"
+msgstr "_ᏍᏓᏯᎭ"
+
+msgid "_Add to Bookmarks"
+msgstr "ᏗᎪᏪᎵ ᏗᏍᏆᏂᎪᏙᏗ _ᎧᏁᎢᏍᏗ"
+
+msgid "_Copy Location"
+msgstr "_ᏄᏩᏛᎢ ᎠᏩᏛᏗᏍᎩ"
+
+msgid "_Visit File"
+msgstr "ᎪᏪᎵ _ᎯᏩᏛᏗ"
+
+msgid "Sort _Folders Before Files"
+msgstr "_ᏗᏯᏔᏬᏗ ᎢᎬᏱ ᎪᏪᎵ"
+
+msgid "Connect to _Server"
+msgstr "ᏧᎾᏕᎶᏆᏍᎩ _ᏍᏓᏯ ᎯᎬᏁᏗ"
+
+msgid "Pick a File"
+msgstr "ᎪᏪᎵ ᎯᏑᏰᎩ"
+
+msgid "Pick Files"
+msgstr "ᎪᏪᎵ ᎯᏑᏰᎩ"
+
+msgid "Select a Folder"
+msgstr "ᎠᏯᏔᏬᏗ ᎯᏑᏰᎩ"
+
+msgid "Select Folders"
+msgstr "ᏗᏯᏔᏬᏗ ᎯᏑᏰᎩ"
+
+msgid "Save a File"
+msgstr "ᎪᏪᎵ ᎡᏙᏓᏍᏗ"
+
+msgid "Type name of new folder"
+msgstr "ᎢᏤᎢ ᎠᏯᏔᏬᏗ ᏚᏙᎥᎢ ᎯᏐᏪᎳ"
+
+msgid "On This Computer"
+msgstr "ᎯᎠ ᎠᏍᏆᏂᎪᏗᏍᏗ"
+
+msgid "Caps Lock is on"
+msgstr "Caps Lock ᎠᏍᏚᎢᏓ"
+
+msgid "Insert Emoji"
+msgstr "Emoji ᎭᏁᏍᏗ"
+
+msgid "Insert _Emoji"
+msgstr "_Emoji ᎭᏁᏍᏗ"
+
+msgid "Open in New _Window"
+msgstr "ᎢᏤᎢ _ᏦᎳᏂ ᎯᏍᏚᎢᏗ"
+
+msgid "Open the trash"
+msgstr "ᎤᏲᎢ ᎯᏍᏚᎢᏗ"
+
+msgid "Show other locations"
+msgstr "ᏐᎢ ᏚᏓᏂᎸᎢ ᏗᏎᏍᏗ"
+
+msgid "_Safely Remove Drive"
+msgstr "_ᎣᏍᏓ ᎠᎲᏍᏗ ᎬᏔᏂᏛᎢ"
+
+msgid "_Hidden"
+msgstr "_ᎠᏕᎳ"
+
+msgid "_Create"
+msgstr "_ᏔᏲᎲᏍᏗ"
+
+msgid "Try a different search"
+msgstr "ᏐᎢ ᎯᏲᏏ"
+
+msgid "No applications found."
+msgstr "Ꮭ ᏗᎬᏩᎶᏗ ᏱᎬᏩᏛᎲᎢ"
+
+msgid "Shortcuts"
+msgstr "ᏗᏐᏪᎳᏅᎯ ᏗᏑᏰᏍᏗ"
+
+msgid "Menu"
+msgstr "ᏗᏑᏰᏍᏗ"
+
+msgid "_Window"
+msgstr "_ᏦᎳᏂ"
+
+msgid "Show"
+msgstr "ᏗᏎᏍᏗ"
+
+msgid "Reset"
+msgstr "ᏏᏊ ᎯᎬᏁᎵ"
+
+msgid "Play"
+msgstr "ᏗᏂᏲᏍᏗ"
+
+msgid "Starred files"
+msgstr "ᏃᏈᏏ ᎤᏩᏒ ᎪᏪᎵ"
+
+msgid "Recent files"
+msgstr "ᎩᎳ ᎢᎬᏱ ᎪᏪᎵ"
+
+msgid "Customize"
+msgstr "ᎤᏩᏒ ᏄᏍᏗᏓᏍᏗ"
+
+msgid "More"
+msgstr "ᎤᏔᏂ"
+
+msgid "Less"
+msgstr "ᎤᏍᏗᎩ"
+
+msgid "Expand"
+msgstr "ᎡᏆᏂᎩᏍᏗ"
+
+msgid "Full Volume"
+msgstr "ᎧᎵ ᎧᏃᎩᏍᎩ"
+
+msgid "Muted"
+msgstr "ᎧᏁᎬᎢ ᎠᏍᏚᏩᎩᏍᏗ"
+
+msgid "Clear Entry"
+msgstr "ᎪᏪᎳᏅᎯ ᎠᏍᎪᎸᏗᏍᏗ"
+
+msgid "Copy to clipboard"
+msgstr "ᎠᏩᏛᏗᏍᎩ ᎠᏯᏔᏬᏗ"
+
+msgid "Close the window"
+msgstr "ᏦᎳᏂ ᏍᏚᎲᎦ"
+
+msgid "Minimize the window"
+msgstr "ᏦᎳᏂ ᎤᏍᏗᎨᏍᏗ"
+
+msgid "Maximize the window"
+msgstr "ᏦᎳᏂ ᎡᏆᏂᎩᏍᏗ"

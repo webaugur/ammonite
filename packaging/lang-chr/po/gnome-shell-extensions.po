@@ -1,0 +1,122 @@
+# Cherokee (chr / ᏣᎳᎩ) translations for gnome-shell-extensions.
+# Ammonite language pack - curated high-visibility UI strings.
+# "World"/"Earth" is translated as ᎡᎶᎯ (Elohi).
+msgid ""
+msgstr ""
+"Project-Id-Version: ammonite-lang-chr 0.1.0\n"
+"Language: chr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Settings"
+msgstr "ᏗᎦᏅᏛᏍᏗ"
+
+msgid "Apps"
+msgstr "ᏗᎬᏩᎶᏗ"
+
+msgid "Places"
+msgstr "ᏚᏓᏂᎸᎢ"
+
+msgid "Home"
+msgstr "ᎣᏪᏅᏒᎢ"
+
+msgid "Network"
+msgstr "ᎠᏏᎳᏕᏫᏒᎢ"
+
+msgid "Trash"
+msgstr "ᎤᏲᎢ"
+
+msgid "Recent"
+msgstr "ᎩᎳ ᎢᎬᏱ"
+
+msgid "Starred"
+msgstr "ᏃᏈᏏ ᎤᏩᏒ"
+
+msgid "Close"
+msgstr "ᏍᏚᎲᎦ"
+
+msgid "Minimize"
+msgstr "ᎤᏍᏗᎨᏍᏗ"
+
+msgid "Maximize"
+msgstr "ᎡᏆᏂᎩᏍᏗ"
+
+msgid "Workspaces"
+msgstr "ᏗᎦᎸᏫᏍᏓᏁᏗ"
+
+msgid "Memory"
+msgstr "ᎠᏓᏅᏖᏍᏗ"
+
+msgid "Favorites"
+msgstr "ᎠᏓᏨᏍᏗ"
+
+msgid "Removable devices"
+msgstr "ᎠᎲᏍᏗ ᎬᏔᏂᏛᎢ"
+
+msgid "Open Files"
+msgstr "ᎪᏪᎵ ᎯᏍᏚᎢᏗ"
+
+msgid "Open System Monitor"
+msgstr "ᏂᎦᏓ ᏄᏍᏛᎢ ᎠᎦᏘᏴᎯ ᎯᏍᏚᎢᏗ"
+
+msgid "Window List"
+msgstr "ᏦᎳᏂ ᏗᏎᏍᏗ"
+
+msgid "Close all"
+msgstr "ᏂᎦᏛ ᏍᏚᎲᎦ"
+
+msgid "Minimize all"
+msgstr "ᏂᎦᏛ ᎤᏍᏗᎨᏍᏗ"
+
+msgid "Maximize all"
+msgstr "ᏂᎦᏛ ᎡᏆᏂᎩᏍᏗ"
+
+msgid "Unmaximize"
+msgstr "ᎡᏆᏂᎩᏍᏗ ᎠᏎᏂᏍᏗ"
+
+msgid "Unminimize"
+msgstr "ᎤᏍᏗᎨᏍᏗ ᎠᏎᏂᏍᏗ"
+
+msgid "Workspace Indicator"
+msgstr "ᏗᎦᎸᏫᏍᏓᏁᏗ ᎠᏎᎯᏍᏙᏗ"
+
+msgid "Number of Workspaces"
+msgstr "ᏗᎦᎸᏫᏍᏓᏁᏗ ᎢᏳᏓᎵ"
+
+msgid "Show"
+msgstr "ᏗᏎᏍᏗ"
+
+msgid "Behavior"
+msgstr "ᏄᎵᏍᏔᏅᎯ"
+
+msgid "Workspace Name"
+msgstr "ᏗᎦᎸᏫᏍᏓᏁᏗ ᏚᏙᎥᎢ"
+
+msgid "Workspace Rules"
+msgstr "ᏗᎦᎸᏫᏍᏓᏁᏗ ᏗᎧᏁᎢᏍᏗ"
+
+msgid "Theme name"
+msgstr "ᏄᏍᏛᎢ ᏚᏙᎥᎢ"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "Swap"
+msgstr "ᎠᏓᏁᏟᏴᏍᏗ ᎠᏓᏅᏖᏍᏗ"
+
+msgid "Download"
+msgstr "ᎡᎳᏗᏍᎩ"
+
+msgid "Upload"
+msgstr "ᎦᎸᎳᏗᏢ ᏩᏚᎵᏏ"
+
+msgid "Indicator"
+msgstr "ᎠᏎᎯᏍᏙᏗ"
+
+msgid "Previews"
+msgstr "ᎢᎬᏱ ᎠᎪᏩᏛᏗ"
+
+msgid "System stats"
+msgstr "ᏂᎦᏓ ᏄᏍᏛᎢ ᏗᏎᏍᏗ"

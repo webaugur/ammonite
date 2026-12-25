@@ -332,3 +332,8 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
 - 0.1.2-1: version bump plus changelog entry recording that nothing under /etc/sanoid is shipped or created; no /etc/ammonite/snapshot.conf either (no file conflict with ammonite-snapshot).
 - Deliberately no dpkg-maintscript-helper rm_conffile and no postinst removal: ammonite-snapshot still falls back to /etc/sanoid/sanoid.conf when /etc/ammonite/snapshot.conf lists no datasets, so a leftover legacy config is left for the administrator to delete. The stale "obsolete" dpkg conffile record is harmless bookkeeping.
 - ammonite-time-slider itself never reads /etc/sanoid or any config; it only lists .zfs/snapshot entries.
+
+### 2026-12-25 14:25 EST — ammonite-lang-chr 0.1.2-1: supported.d entries written as two columns (ammonite#51)
+- Live ISO respin (13:56) showed locale-gen "error: Bad entry 'UTF-8 '", "'chr_US.UTF-8 '", "'de_DE.UTF-8 '" during Setting up locales. Cause: ammonite-lang-chr postinst wrote /var/lib/locales/supported.d/ammonite-lang-chr with printf '%s\n' <locale> UTF-8 ..., putting each locale and its charmap on separate lines.
+- Fix: printf '%s %s\n' ... so each entry is one "locale UTF-8" line (4 lines). No other line in the package writes supported.d entries; the /etc/locale.gen sed already uses two columns.
+- The ammonite-lang-chr source lived only in the local, remote-less checkout ~/Documents/Grok_Automation/ammonite-lang-chr (main c4c4a07, 0.1.1-1). Its tracked tree is vendored into packaging/lang-chr/ (pyc caches dropped) so the fix is committed and pushed to webaugur/ammonite ammonite-main before building; build with packaging/lang-chr/build-deb.sh.

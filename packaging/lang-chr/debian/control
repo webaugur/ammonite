@@ -1,0 +1,17 @@
+Package: ammonite-lang-chr
+Version: 0.1.2-1
+Section: localization
+Priority: optional
+Architecture: all
+Depends: locales, language-pack-en, language-pack-gnome-en, language-pack-de, language-pack-gnome-de, language-pack-fr, language-pack-gnome-fr, ammonite-fonts-noto
+Recommends: ibus-m17n, m17n-db
+Maintainer: David L Norris <ammonite@webaugur.com>
+Description: Cherokee (ᏣᎳᎩ) desktop translations plus English, German and French
+ Cherokee syllabary translations for GNOME Shell, GNOME Shell extensions
+ (Applications and Places menus), the Applications-menu category names (gnome-menus-3.0), GNOME Settings, Files (Nautilus), GTK 3 and
+ GTK 4 dialogs, and ISO 639 language names, installed under
+ /usr/share/locale-langpack/chr/LC_MESSAGES.
+ .
+ Also pulls in the English, German and French (incl. Canadian French fr_CA)
+ language packs, locales and Noto fonts, and generates the en_US, fr_CA,
+ de_DE and chr_US UTF-8 locales.

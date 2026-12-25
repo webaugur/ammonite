@@ -1,0 +1,559 @@
+# Cherokee (chr / ᏣᎳᎩ) translations for gnome-shell.
+# Ammonite language pack - curated high-visibility UI strings.
+# "World"/"Earth" is translated as ᎡᎶᎯ (Elohi).
+msgid ""
+msgstr ""
+"Project-Id-Version: ammonite-lang-chr 0.1.0\n"
+"Language: chr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Settings"
+msgstr "ᏗᎦᏅᏛᏍᏗ"
+
+msgid "_Settings"
+msgstr "_ᏗᎦᏅᏛᏍᏗ"
+
+msgid "Search"
+msgstr "ᎠᏲᎯ"
+
+msgid "Activities"
+msgstr "ᏗᎦᎸᏫᏍᏓᏁᏗ"
+
+msgid "Apps"
+msgstr "ᏗᎬᏩᎶᏗ"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Wi–Fi"
+msgstr "Wi–Fi"
+
+msgid "Volume"
+msgstr "ᎧᏃᎩᏍᎩ"
+
+msgid "Today"
+msgstr "ᎪᎯ ᎢᎦ"
+
+msgid "Yesterday"
+msgstr "ᏒᎯ"
+
+msgid "Tomorrow"
+msgstr "ᏌᎾᎴᎢ"
+
+msgid "Clear"
+msgstr "ᎠᏍᎪᎸᏗᏍᏗ"
+
+msgid "Yes"
+msgstr "ᎥᎥ"
+
+msgid "No"
+msgstr "ᎥᏝ"
+
+msgid "Cancel"
+msgstr "ᎠᏲᏍᏗ"
+
+msgid "_Cancel"
+msgstr "_ᎠᏲᏍᏗ"
+
+msgid "Close"
+msgstr "ᏍᏚᎲᎦ"
+
+msgid "Quit"
+msgstr "ᎠᏂᎩᏍᏗ"
+
+msgid "Copy"
+msgstr "ᎠᏩᏛᏗᏍᎩ"
+
+msgid "Paste"
+msgstr "ᎠᎧᏁᏍᏗ"
+
+msgid "Undo"
+msgstr "ᎠᏎᏂᏍᏗ"
+
+msgid "_Remove"
+msgstr "_ᎠᎲᏍᏗ"
+
+msgid "_Remove…"
+msgstr "_ᎠᎲᏍᏗ…"
+
+msgid "Connect"
+msgstr "ᏍᏓᏯ ᎯᎬᏁᏗ"
+
+msgid "Disconnect"
+msgstr "ᎠᏓᎴᏅᎯᏍᏗ"
+
+msgid "Off"
+msgstr "ᎠᏍᏚᏩᎩᏍᏗ"
+
+msgid "Turn On"
+msgstr "ᎯᏍᏚᎢᏓ"
+
+msgid "Turn Off"
+msgstr "ᎭᏍᏚᏩᎩᏍᏗ"
+
+msgid "Enabled"
+msgstr "ᎠᏍᏚᎢᏓ"
+
+msgid "Disabled"
+msgstr "ᎠᏍᏚᏩᎩᏍᏗ"
+
+msgid "Active"
+msgstr "ᏚᎸᏫᏍᏓᏁᎭ"
+
+msgid "None"
+msgstr "ᎥᏝ ᎪᎱᏍᏗ"
+
+msgid "Name"
+msgstr "ᏚᏙᎥᎢ"
+
+msgid "Location"
+msgstr "ᏄᏩᏛᎢ"
+
+msgid "Password"
+msgstr "ᎪᏪᎳᏅᎯ ᎧᏁᎢᏍᏗ"
+
+msgid "Username"
+msgstr "ᏗᎬᏔᏂᏙᎯ ᏚᏙᎥᎢ"
+
+msgid "Keyboard"
+msgstr "ᏗᏐᏪᎸᏍᏗ"
+
+msgid "System"
+msgstr "ᏂᎦᏓ ᏄᏍᏛᎢ"
+
+msgid "Accessibility"
+msgstr "ᎠᏴᏛ ᎬᏙᏗ"
+
+msgid "Sound Settings"
+msgstr "ᎧᏁᎬᎢ ᏗᎦᏅᏛᏍᏗ"
+
+msgid "Sound Output"
+msgstr "ᎧᏁᎬᎢ ᏄᏪᏅᏍᎩ"
+
+msgid "Sound Input"
+msgstr "ᎧᏁᎬᎢ ᎠᏴᏛ ᎠᏓᏅᏍᎩ"
+
+msgid "System Sounds"
+msgstr "ᏂᎦᏓ ᏄᏍᏛᎢ ᏗᎧᏃᎩᏍᏗ"
+
+msgid "Power Settings"
+msgstr "ᎠᎾᎦᎵᏍᎩ ᏗᎦᏅᏛᏍᏗ"
+
+msgid "Power Off…"
+msgstr "ᎭᏍᏚᏩᎩᏍᏗ…"
+
+msgid "Power Off Menu"
+msgstr "ᎠᏍᏚᏩᎩᏍᏙᏗ ᎠᏍᏆᏂᎪᏗᏍᏗ"
+
+msgid "Restart…"
+msgstr "ᎠᏤᎢ ᎠᏂᎩᏍᏗ…"
+
+msgid "Suspend"
+msgstr "ᎠᎴᏫᏍᏓ ᎯᏓ"
+
+msgid "Log Out…"
+msgstr "ᏂᏚᎪᏢᎦ…"
+
+msgid "_Log Out…"
+msgstr "_ᏂᏚᎪᏢᎦ…"
+
+msgid "Unlock"
+msgstr "ᎯᏍᏚᎢᏗ ᏍᏓᏯᏚᏗ"
+
+msgid "Screen"
+msgstr "ᎠᎬᏂᎨᏍᏗ"
+
+msgid "Screenshots"
+msgstr "ᎠᎬᏂᎨᏍᏗ ᏗᏓᏟᎶᏍᏔᏅᎢ"
+
+msgid "Night Light"
+msgstr "ᏒᏃᏱ ᎠᏨᏍᏗ"
+
+msgid "Dark Style"
+msgstr "ᎤᎵᏏᎩ ᏄᏍᏛᎢ"
+
+msgid "Do Not Disturb"
+msgstr "Ꮭ ᏱᏍᎩᏲᏍᏙᏗ"
+
+msgid "World Clocks"
+msgstr "ᎡᎶᎯ ᎠᏟᎢᎵᏙᎯ"
+
+msgid "Add World Clocks…"
+msgstr "ᎡᎶᎯ ᎠᏟᎢᎵᏙᎯ ᎧᏁᎢᏍᏗ…"
+
+msgid "Airplane Mode"
+msgstr "ᎦᏃᎯᎵᏙᎯ ᏄᏍᏛᎢ"
+
+msgid "Brightness"
+msgstr "ᎤᏗᏍᎦᎸᎢ"
+
+msgid "Microphone"
+msgstr "ᎧᏁᎬᎢ ᎠᏴᏛ ᎠᏓᏅᏍᎩ"
+
+msgid "Headphones"
+msgstr "ᎠᏛᎩᏍᏗ"
+
+msgid "Mute"
+msgstr "ᎧᏁᎬᎢ ᎭᏍᏚᏩᎩᏍᏗ"
+
+msgid "Unmute"
+msgstr "ᎧᏁᎬᎢ ᎯᏍᏚᎢᏓ"
+
+msgid "Wired Connections"
+msgstr "ᎤᏍᏗ ᎠᏍᏓᏩᏛᏍᏗ"
+
+msgid "Extensions"
+msgstr "ᏗᎧᏁᏨᏗ"
+
+msgid "_Extensions"
+msgstr "_ᏗᎧᏁᏨᏗ"
+
+msgid "Maximize"
+msgstr "ᎡᏆᏂᎩᏍᏗ"
+
+msgid "Restore"
+msgstr "ᏏᏊ ᎯᎬᏁᎵ"
+
+msgid "Resize"
+msgstr "ᎠᏟᏴ ᎤᏔᎾ"
+
+msgid "Move"
+msgstr "ᎯᏫᏂᏏ"
+
+msgid "Always on Top"
+msgstr "ᏂᎪᎯᎸᎢ ᎦᎸᎳᏗ"
+
+msgid "Always on Visible Workspace"
+msgstr "ᏂᎪᎯᎸᎢ ᎠᎬᏂᎨᏍᏗ ᏗᎦᎸᏫᏍᏓᏁᏗ"
+
+msgid "Error"
+msgstr "ᎦᏎᎢ"
+
+msgid "Done"
+msgstr "ᎠᎵᏍᏆᏗ"
+
+msgid "Skip"
+msgstr "ᏗᎴᏍᎩ"
+
+msgid "Loading…"
+msgstr "ᎠᏲᏟᏍᏗ…"
+
+msgid "Searching"
+msgstr "ᎠᏲᎲᏍᎬᎢ"
+
+msgid "No Results Found"
+msgstr "Ꮭ ᎪᎱᏍᏗ ᏱᎬᏩᏛᎲᎢ"
+
+msgid "No results"
+msgstr "Ꮭ ᎪᎱᏍᏗ ᏱᎬᏩᏛᎲᎢ"
+
+msgid "Zoom"
+msgstr "ᎡᏆᏂ ᏗᏎᏍᏗ"
+
+msgid "Window"
+msgstr "ᏦᎳᏂ"
+
+msgid "Windows"
+msgstr "ᏦᎳᏂ"
+
+msgid "Administrator"
+msgstr "ᎤᎬᏫᏳᎯ"
+
+msgid "Keyboard Shortcuts"
+msgstr "ᏗᏐᏪᎳᏅᎯ ᏗᏑᏰᏍᏗ"
+
+msgid "Screen Reader"
+msgstr "ᎠᎬᏂᎨᏍᏗ ᏗᎪᎵᏰᏗ"
+
+msgid "Large Text"
+msgstr "ᎡᏆ ᏗᎪᏪᎶᏗ"
+
+msgid "High Contrast"
+msgstr "ᎤᏟ ᏧᏓᏁᏟᏴᎢ"
+
+msgid "Weather"
+msgstr "ᏄᎵᏍᏔᏅ"
+
+msgid "Overview"
+msgstr "ᏂᎦᏓ ᎠᎪᏩᏛᏗ"
+
+msgid "VPN"
+msgstr "VPN"
+
+msgid "Type to search"
+msgstr "ᎯᏐᏪᎳ ᎠᏲᎯ"
+
+msgid "Show Apps"
+msgstr "ᏗᎬᏩᎶᏗ ᏗᏎᏍᏗ"
+
+msgid "Show all apps"
+msgstr "ᏂᎦᏛ ᏗᎬᏩᎶᏗ ᏗᏎᏍᏗ"
+
+msgid "Search Results"
+msgstr "ᎠᏲᎯ ᏄᏩᏛᏒᎢ"
+
+msgid "Try a different search"
+msgstr "ᏐᎢ ᎯᏲᏏ"
+
+msgid "No Notifications"
+msgstr "Ꮭ ᎠᎦᏙᏢᏍᎩ"
+
+msgctxt "action"
+msgid "Clear all notifications"
+msgstr "ᏂᎦᏛ ᎠᎦᏙᏢᏍᎩ ᎠᏍᎪᎸᏗᏍᏗ"
+
+msgctxt "action"
+msgid "Lock Screen"
+msgstr "ᏍᏓᏯᏚᏗ ᎠᎬᏂᎨᏍᏗ"
+
+msgid "Switch User…"
+msgstr "ᏗᎬᏔᏂᏙᎯ ᎯᏁᏟᏴᎾ…"
+
+msgid "Log in as another user"
+msgstr "ᏐᎢ ᏗᎬᏔᏂᏙᎯ ᎭᏴᎳᏛ"
+
+msgid "Click or press a key to unlock"
+msgstr "ᎯᏍᏆᏂᏍᏙᏗ ᎠᎴ ᎯᏐᏪᎸᏍᏗ ᎯᏍᏚᎢᏗ"
+
+msgid "Swipe up to unlock"
+msgstr "ᎦᎸᎳᏗᏢ ᎯᏂᏴᏂ ᎯᏍᏚᎢᏗ"
+
+msgid "Screen Lock disabled"
+msgstr "ᎠᎬᏂᎨᏍᏗ ᏍᏓᏯᏚᏗ ᎠᏍᏚᏩᎩᏍᏗ"
+
+msgid "Take Screenshot"
+msgstr "ᎠᎬᏂᎨᏍᏗ ᏗᏓᏟᎶᏍᏔᏅᎢ ᎯᎩᏍᏗ"
+
+msgctxt "window-menu"
+msgid "Take Screenshot"
+msgstr "ᎠᎬᏂᎨᏍᏗ ᏗᏓᏟᎶᏍᏔᏅᎢ ᎯᎩᏍᏗ"
+
+msgid "Record Screen"
+msgstr "ᎠᎬᏂᎨᏍᏗ ᏗᏓᏴᎳᏛᏍᎩ"
+
+msgid "Screen Capture"
+msgstr "ᎠᎬᏂᎨᏍᏗ ᎠᏰᏌᏗ"
+
+msgid "Capture"
+msgstr "ᎠᏰᏌᏗ"
+
+msgid "Selection"
+msgstr "ᏄᏑᏰᏒᎢ"
+
+msgid "Area Selection"
+msgstr "ᎢᎬᎾᏕᎾ ᏄᏑᏰᏒᎢ"
+
+msgid "Window Selection"
+msgstr "ᏦᎳᏂ ᏄᏑᏰᏒᎢ"
+
+msgid "Screen Selection"
+msgstr "ᎠᎬᏂᎨᏍᏗ ᏄᏑᏰᏒᎢ"
+
+msgid "Show Pointer"
+msgstr "ᎠᏎᎯᏍᏙᏗ ᏗᏎᏍᏗ"
+
+msgid "Previous month"
+msgstr "ᎧᏬᏂ ᏏᏅᏙ"
+
+msgid "Next month"
+msgstr "ᎣᏂᏴᎢ ᏏᏅᏙ"
+
+msgid "No Events"
+msgstr "Ꮭ ᏄᏍᏗᏓᏁᎸᎢ"
+
+msgid "Select Audio Device"
+msgstr "ᎧᏁᎬᎢ ᎬᏔᏂᏛᎢ ᎯᏑᏰᎩ"
+
+msgid "Wired Settings"
+msgstr "ᎤᏍᏗ ᎠᏍᏓᏩᏛᏍᏗ ᏗᎦᏅᏛᏍᏗ"
+
+msgid "Bluetooth Settings"
+msgstr "Bluetooth ᏗᎦᏅᏛᏍᏗ"
+
+msgid "Turn on Bluetooth to connect to devices"
+msgstr "Bluetooth ᎯᏍᏚᎢᏓ ᏍᏓᏯ ᏧᏂᎬᏁᏗ"
+
+msgid "No available or connected devices"
+msgstr "Ꮭ ᎬᏔᏂᏛᎢ ᏱᎬᏩᏛᎲᎢ"
+
+msgid "Keyboard Settings"
+msgstr "ᏗᏐᏪᎸᏍᏗ ᏗᎦᏅᏛᏍᏗ"
+
+msgid "Display Settings"
+msgstr "ᏗᎬᏂᎨᏍᏗ ᏗᎦᏅᏛᏍᏗ"
+
+msgid "Mobile Broadband Settings"
+msgstr "ᎠᏰᎵ ᎠᏏᎳᏕᏫᏒᎢ ᏗᎦᏅᏛᏍᏗ"
+
+msgid "Accessibility Settings"
+msgstr "ᎠᏴᏛ ᎬᏙᏗ ᏗᎦᏅᏛᏍᏗ"
+
+msgid "VPN Settings"
+msgstr "VPN ᏗᎦᏅᏛᏍᏗ"
+
+msgid "All Networks"
+msgstr "ᏂᎦᏛ ᎠᏏᎳᏕᏫᏒᎢ"
+
+msgid "Network name"
+msgstr "ᎠᏏᎳᏕᏫᏒᎢ ᏚᏙᎥᎢ"
+
+msgid "Connection failed"
+msgstr "Ꮭ ᏍᏓᏯ ᏱᎬᎧᏁᎸᎢ"
+
+msgctxt "Power profile"
+msgid "Balanced"
+msgstr "ᏚᏟᎶᏍᏔᏅᎢ"
+
+msgctxt "Power profile"
+msgid "Performance"
+msgstr "ᎤᎵᏍᏔᏅᎯ"
+
+msgctxt "Power profile"
+msgid "Power Saver"
+msgstr "ᎠᎾᎦᎵᏍᎩ ᎠᎦᏎᏗ"
+
+msgctxt "Power profile"
+msgid "Custom"
+msgstr "ᎤᏩᏒ ᏄᏍᏗᏓᏍᏗ"
+
+msgctxt "Quick settings button title"
+msgid "Power Mode"
+msgstr "ᎠᎾᎦᎵᏍᎩ ᏄᏍᏛᎢ"
+
+msgctxt "Quick settings menu header"
+msgid "Power Mode"
+msgstr "ᎠᎾᎦᎵᏍᎩ ᏄᏍᏛᎢ"
+
+msgid "Screen Keyboard"
+msgstr "ᎠᎬᏂᎨᏍᏗ ᏗᏐᏪᎸᏍᏗ"
+
+msgid "Visual Alerts"
+msgstr "ᎠᎪᏩᏛᏗ ᎠᏓᏙᎯᏍᏙᏗ"
+
+msgid "Auto Rotate"
+msgstr "ᎤᏩᏌ ᎠᏗᏔᏲᎯᏍᏗ"
+
+msgid "Caps lock is on"
+msgstr "Caps lock ᎠᏍᏚᎢᏓ"
+
+msgid "Change Background…"
+msgstr "ᎣᏂᏗᏢ ᎬᏙᏗ ᎯᏁᏟᏴᎾ…"
+
+msgid "The locations to show in world clocks"
+msgstr "ᎡᎶᎯ ᎠᏟᎢᎵᏙᎯ ᏧᏂᏩᏛᎢ ᏗᏎᏍᏗ"
+
+msgctxt "search-result"
+msgid "Lock Screen"
+msgstr "ᏍᏓᏯᏚᏗ ᎠᎬᏂᎨᏍᏗ"
+
+msgctxt "search-result"
+msgid "Log Out"
+msgstr "ᏂᏚᎪᏢᎦ"
+
+msgctxt "search-result"
+msgid "Power Off"
+msgstr "ᎭᏍᏚᏩᎩᏍᏗ"
+
+msgctxt "search-result"
+msgid "Restart"
+msgstr "ᎠᏤᎢ ᎠᏂᎩᏍᏗ"
+
+msgctxt "search-result"
+msgid "Suspend"
+msgstr "ᎠᎴᏫᏍᏓ ᎯᏓ"
+
+msgctxt "search-result"
+msgid "Switch User"
+msgstr "ᏗᎬᏔᏂᏙᎯ ᎯᏁᏟᏴᎾ"
+
+msgctxt "search-result"
+msgid "Take a Screenshot"
+msgstr "ᎠᎬᏂᎨᏍᏗ ᏗᏓᏟᎶᏍᏔᏅᎢ ᎯᎩᏍᏗ"
+
+msgctxt "title"
+msgid "Log Out"
+msgstr "ᏂᏚᎪᏢᎦ"
+
+msgctxt "title"
+msgid "Power Off"
+msgstr "ᎭᏍᏚᏩᎩᏍᏗ"
+
+msgctxt "title"
+msgid "Restart"
+msgstr "ᎠᏤᎢ ᎠᏂᎩᏍᏗ"
+
+msgctxt "button"
+msgid "Log Out"
+msgstr "ᏂᏚᎪᏢᎦ"
+
+msgctxt "button"
+msgid "Power Off"
+msgstr "ᎭᏍᏚᏩᎩᏍᏗ"
+
+msgctxt "button"
+msgid "Restart"
+msgstr "ᎠᏤᎢ ᎠᏂᎩᏍᏗ"
+
+msgctxt "System menu in the top bar"
+msgid "System"
+msgstr "ᏂᎦᏓ ᏄᏍᏛᎢ"
+
+msgid "Pin to Dash"
+msgstr "ᎠᏍᏓᏴᎳᏛᏗᏍᎩ ᎯᎧᏁᎢ"
+
+msgid "Unpin"
+msgstr "ᎠᏍᏓᏴᎳᏛᏗᏍᎩ ᎠᎲᏍᏗ"
+
+msgid "New Window"
+msgstr "ᎢᏤᎢ ᏦᎳᏂ"
+
+msgid "App Details"
+msgstr "ᎬᏩᎶᏗ ᎪᎯᏊ ᏄᏍᏗᏓᏁᎸᎢ"
+
+msgid "Show in Files"
+msgstr "ᎪᏪᎵ ᎯᎪᏩᏛᏗ"
+
+msgid "Force Quit"
+msgstr "ᎠᏂᎩᏍᏗ ᎠᏍᏓᏩᏛᏍᏗ"
+
+msgid "Deny"
+msgstr "Ꮭ"
+
+msgid "Allow"
+msgstr "ᎥᎥ ᎭᏛᏁᏗ"
+
+msgid "Authentication Required"
+msgstr "ᎠᏓᏅᏖᏗ ᎤᏚᎵ"
+
+msgid "Password cannot be blank"
+msgstr "ᎪᏪᎳᏅᎯ ᎧᏁᎢᏍᏗ Ꮭ ᎤᏛᏌᏁᏗ"
+
+msgid "Please try again"
+msgstr "ᏏᏊ ᎭᏛᏁᎵ"
+
+msgid "Just now"
+msgstr "ᏃᏊ"
+
+msgid "Weather Information Unavailable"
+msgstr "ᏄᎵᏍᏔᏅ ᎧᏃᎮᏛ Ꮭ ᏱᎬᏩᏛᎲᎢ"
+
+msgid "Unknown title"
+msgstr "Ꮭ ᎬᏔᏯ"
+
+msgid "Unknown artist"
+msgstr "Ꮭ ᎬᏔᏯ"
+
+msgid "Dash"
+msgstr "ᎠᏍᏓᏴᎳᏛᏗᏍᎩ"
+
+msgid "Open the quick settings menu"
+msgstr "ᎤᏍᏗ ᏗᎦᏅᏛᏍᏗ ᎯᏍᏚᎢᏗ"
+
+msgid "Show the notification list"
+msgstr "ᎠᎦᏙᏢᏍᎩ ᏗᏎᏍᏗ"
+
+msgid "Show the overview"
+msgstr "ᏂᎦᏓ ᎠᎪᏩᏛᏗ ᏗᏎᏍᏗ"

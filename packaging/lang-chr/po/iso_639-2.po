@@ -1,0 +1,125 @@
+# Cherokee (chr / ᏣᎳᎩ) translations for iso_639-2.
+# Ammonite language pack - curated high-visibility UI strings.
+# "World"/"Earth" is translated as ᎡᎶᎯ (Elohi).
+msgid ""
+msgstr ""
+"Project-Id-Version: ammonite-lang-chr 0.1.0\n"
+"Language: chr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Cherokee"
+msgstr "ᏣᎳᎩ"
+
+msgid "English"
+msgstr "ᎩᎵᏏ"
+
+msgid "German"
+msgstr "ᎠᏂᏛᏥ"
+
+msgid "French"
+msgstr "ᎠᏂᎦᎸᏥ"
+
+msgid "Italian"
+msgstr "ᎢᏔᎵᏂ"
+
+msgid "Portuguese"
+msgstr "ᏉᏥᎨᏏ"
+
+msgid "Russian"
+msgstr "ᏲᏂᏱ"
+
+msgid "Chinese"
+msgstr "ᏓᎶᏂᎨ"
+
+msgid "Japanese"
+msgstr "ᏣᏩᏂᏏ"
+
+msgid "Korean"
+msgstr "ᎪᎵᎠ"
+
+msgid "Arabic"
+msgstr "ᎡᎵᏈ"
+
+msgid "Hebrew"
+msgstr "ᎠᏂᎩᎷᏏ"
+
+msgid "Latin"
+msgstr "ᎳᏘᏂ"
+
+msgid "Hindi"
+msgstr "ᎯᏂᏗ"
+
+msgid "Polish"
+msgstr "ᏉᎳᏂᏱ"
+
+msgid "Turkish"
+msgstr "ᎬᏃ"
+
+msgid "Ukrainian"
+msgstr "ᏳᎧᎴᏂᎢ"
+
+msgid "Swedish"
+msgstr "ᏍᏫᏕᏂ"
+
+msgid "Norwegian"
+msgstr "ᏃᏪ"
+
+msgid "Danish"
+msgstr "ᏕᏂᏍ"
+
+msgid "Finnish"
+msgstr "ᏫᏂᏍ"
+
+msgid "Irish"
+msgstr "ᎠᏲᎳᏂ"
+
+msgid "Welsh"
+msgstr "ᏪᎵᏏ"
+
+msgid "Choctaw"
+msgstr "ᏣᏔ"
+
+msgid "Creek"
+msgstr "ᎠᎫᏌ"
+
+msgid "Inuktitut"
+msgstr "ᎢᏄᎩᑐᑦ"
+
+msgid "Hawaiian"
+msgstr "ᎭᏩᎢ"
+
+msgid "Vietnamese"
+msgstr "ᏫᎡᏘᎾᎻ"
+
+msgid "Persian"
+msgstr "ᏇᏏᎠᏂ"
+
+msgid "Czech"
+msgstr "ᏤᎩ"
+
+msgid "Hungarian"
+msgstr "ᎲᏂᎦᎵᏂ"
+
+msgid "Bulgarian"
+msgstr "ᏊᎵᎨᎵᏯ"
+
+msgid "Serbian"
+msgstr "ᏒᏈᏯ"
+
+msgid "Croatian"
+msgstr "ᎧᎶᎡᏏᏯ"
+
+msgid "Thai"
+msgstr "ᏔᏯᎴᏂ"
+
+msgid "Indonesian"
+msgstr "ᎢᏂᏙᏂᏏᏯ"
+
+msgid "Swahili"
+msgstr "ᏍᏩᎯᎵ"
+
+msgid "Bengali"
+msgstr "ᏇᏂᎦᎵ"

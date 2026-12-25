@@ -1,0 +1,34 @@
+#!/bin/sh
+# ammonite-lang-chr: make sure English, Canadian French, German and Cherokee
+# UTF-8 locales exist. Safe on installed systems and in chroots/live builds.
+set -e
+
+LOCALES="en_US.UTF-8 fr_CA.UTF-8 de_DE.UTF-8 chr_US.UTF-8"
+
+case "$1" in
+  configure)
+    if command -v locale-gen >/dev/null 2>&1; then
+      # Ubuntu keeps generated locales listed in /var/lib/locales/supported.d;
+      # add ours there so later locale-gen runs keep them.
+      if [ -d /var/lib/locales/supported.d ]; then
+        printf '%s %s\n' en_US.UTF-8 UTF-8 fr_CA.UTF-8 UTF-8 de_DE.UTF-8 UTF-8 chr_US.UTF-8 UTF-8 > /var/lib/locales/supported.d/ammonite-lang-chr
+      fi
+      if [ -f /etc/locale.gen ]; then
+        for l in $LOCALES; do
+          sed -i "s/^# *$l UTF-8/$l UTF-8/" /etc/locale.gen
+        done
+      fi
+      # locale-gen accepts locale names; generate the four explicitly.
+      # shellcheck disable=SC2086
+      locale-gen $LOCALES >/dev/null 2>&1 || locale-gen >/dev/null 2>&1 || true
+    fi
+    ;;
+  abort-upgrade|abort-remove|abort-deconfigure)
+    ;;
+  *)
+    echo "postinst called with unknown argument '$1'" >&2
+    exit 1
+    ;;
+esac
+
+exit 0

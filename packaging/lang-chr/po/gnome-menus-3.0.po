@@ -1,0 +1,76 @@
+# Cherokee (chr / ᏣᎳᎩ) translations for gnome-menus-3.0 (Applications menu categories).
+# Machine-drafted; needs native-speaker review.
+msgid ""
+msgstr ""
+"Project-Id-Version: ammonite-lang-chr 0.1.1\n"
+"Language: chr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Sound & Video"
+msgstr "ᎧᏁᎬᎢ & ᏗᏓᏴᎳᏛᏍᎩ"
+
+msgid "Programming"
+msgstr "ᎠᏍᏆᏂᎪᏗᏍᏗ ᎪᏪᎵ"
+
+msgid "Education"
+msgstr "ᏗᏕᏲᏗ"
+
+msgid "Electronics"
+msgstr "ᎠᎾᎦᎵᏍᎩ"
+
+msgid "Games"
+msgstr "ᏗᏂᏲᏍᏗ"
+
+msgid "Science"
+msgstr "ᎠᎦᏙᎥᎯᏍᏗ"
+
+msgid "Graphics"
+msgstr "ᏗᏟᎶᏍᏔᏅᎢ"
+
+msgid "Internet"
+msgstr "ᎠᏏᎳᏕᏫᏒᎢ"
+
+msgid "Office"
+msgstr "ᎪᏪᎵ"
+
+msgid "Personal"
+msgstr "ᎤᏩᏒ"
+
+msgid "Administration"
+msgstr "ᏂᎦᏓ ᏄᏍᏛᎢ ᏗᎦᏅᏛᏍᏗ"
+
+msgid "Preferences"
+msgstr "ᏗᏑᎵᏍᏗ"
+
+msgid "System Tools"
+msgstr "ᏂᎦᏓ ᏄᏍᏛᎢ ᏗᏓᏍᏕᎵᏍᎩ"
+
+msgid "System"
+msgstr "ᏂᎦᏓ ᏄᏍᏛᎢ"
+
+msgid "Universal Access"
+msgstr "ᎠᏴᏛ ᎬᏙᏗ"
+
+msgid "Accessories"
+msgstr "ᏗᏓᏍᏕᎵᏍᎩ"
+
+msgid "Applications"
+msgstr "ᏗᎬᏩᎶᏗ"
+
+msgid "Other"
+msgstr "ᏐᎢ"
+
+msgid "Utilities"
+msgstr "ᏗᏓᏍᏕᎵᏍᎩ"
+
+msgid "Sundry"
+msgstr "ᏐᎢ"
+
+msgid "System Settings"
+msgstr "ᏂᎦᏓ ᏄᏍᏛᎢ ᏗᎦᏅᏛᏍᏗ"
+
+msgid "Web Applications"
+msgstr "ᎠᏏᎳᏕᏫᏒᎢ ᏗᎬᏩᎶᏗ"
