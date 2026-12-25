@@ -78,13 +78,13 @@
   padding-bottom: 0;
 }
 
-/* Compact panel slider beside the TV icon, matching the panel volume slider */
-.ammonite-tv-panel-slider-button {
+/* TV icon and compact panel slider share ONE panel button (ammonite#55) */
+.ammonite-tv-button {
   padding: 0 6px;
 }
 
-.ammonite-tv-panel-slider-box {
-  spacing: 4px;
+.ammonite-tv-panel-box {
+  spacing: 6px;
 }
 
 .ammonite-tv-panel-slider {

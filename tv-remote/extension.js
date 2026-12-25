@@ -45,30 +45,23 @@ function scrollDirection(event) {
 
 const TvIndicator = GObject.registerClass(
 class TvIndicator extends PanelMenu.Button {
+    // One status-area widget holding the TV icon and the compact TV volume
+    // slider side by side (ammonite#55). Two separate status-area widgets let
+    // ubuntu-appindicators insert icons (Grok Bot) between them.
     _init(owner) {
         super._init(0.5, 'TV Remote');
         this._owner = owner;
         this.add_style_class_name('ammonite-tv-button');
+        const box = new St.BoxLayout({
+            style_class: 'ammonite-tv-panel-box',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
         this._icon = new St.Icon({
             icon_name: 'video-display-symbolic',
             style_class: 'system-status-icon',
         });
-        this.add_child(this._icon);
-        this.connect('scroll-event', (_a, event) => owner.onScroll(event));
-    }
-});
+        box.add_child(this._icon);
 
-const TvPanelSlider = GObject.registerClass(
-class TvPanelSlider extends PanelMenu.Button {
-    _init(owner) {
-        super._init(0.0, 'TV Volume', true);
-        this._owner = owner;
-        this.add_style_class_name('ammonite-tv-panel-slider-button');
-        const box = new St.BoxLayout({
-            style_class: 'ammonite-tv-panel-slider-box',
-            y_align: Clutter.ActorAlign.CENTER,
-            reactive: true,
-        });
         this._slider = new Slider.Slider(0);
         this._slider.add_style_class_name('ammonite-tv-panel-slider');
         this._slider.width = PANEL_SLIDER_WIDTH;
@@ -76,8 +69,31 @@ class TvPanelSlider extends PanelMenu.Button {
         this._slider.accessible_name = 'TV Volume';
         box.add_child(this._slider);
         this.add_child(box);
+
+        // The button's click gesture toggles the menu on any press inside it.
+        // Presses that land on the slider must only drag the slider, so gate
+        // the gesture in the capture phase before it sees the press.
+        this.connect('captured-event', (_a, event) => {
+            const type = event.type();
+            if (type === Clutter.EventType.BUTTON_PRESS ||
+                type === Clutter.EventType.TOUCH_BEGIN ||
+                type === Clutter.EventType.BUTTON_RELEASE ||
+                type === Clutter.EventType.TOUCH_END) {
+                const src = event.get_source();
+                const onSlider = Boolean(this._slider.visible && src &&
+                    (src === this._slider || this._slider.contains(src)));
+                if (this.menu)
+                    this._clickGesture.set_enabled(!onSlider);
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
+
         this.connect('scroll-event', (_a, event) => owner.onScroll(event));
         box.connect('scroll-event', (_a, event) => owner.onScroll(event));
+    }
+
+    setSliderVisible(visible) {
+        this._slider.visible = visible;
     }
 });
 
@@ -102,14 +118,11 @@ export default class SamsungTvRemoteExtension extends Extension {
         Main.panel.addToStatusArea(this.uuid, this._indicator, 1, 'right');
         this._buildMenu();
 
-        this._panelSlider = new TvPanelSlider(this);
-        Main.panel.addToStatusArea(`${this.uuid}-volume`, this._panelSlider, 1, 'right');
-        this._panelSlider._slider.connect('notify::value', () => {
+        this._indicator._slider.connect('notify::value', () => {
             if (this._syncing)
                 return;
-            this._onSliderMoved(Math.round(this._panelSlider._slider.value * 100));
+            this._onSliderMoved(Math.round(this._indicator._slider.value * 100));
         });
-        this._placeSliderNextToIndicator();
         this._applyPanelSliderVisibility();
 
         this._menuOpenId = this._indicator.menu.connect('open-state-changed', (_m, open) => {
@@ -147,8 +160,6 @@ export default class SamsungTvRemoteExtension extends Extension {
         }
         this._client?.destroy();
         this._client = null;
-        this._panelSlider?.destroy();
-        this._panelSlider = null;
         this._indicator?.destroy();
         this._indicator = null;
         this._settings = null;
@@ -177,17 +188,9 @@ export default class SamsungTvRemoteExtension extends Extension {
         };
     }
 
-    _placeSliderNextToIndicator() {
-        const parent = this._indicator.container.get_parent();
-        if (!parent || this._panelSlider.container.get_parent() !== parent)
-            return;
-        const idx = parent.get_children().indexOf(this._indicator.container);
-        parent.set_child_at_index(this._panelSlider.container, idx + 1);
-    }
-
     _applyPanelSliderVisibility() {
-        if (this._panelSlider)
-            this._panelSlider.visible = this._settings.get_boolean('show-panel-slider');
+        if (this._indicator)
+            this._indicator.setSliderVisible(this._settings.get_boolean('show-panel-slider'));
     }
 
     // ---------- menu construction ----------
@@ -399,8 +402,8 @@ export default class SamsungTvRemoteExtension extends Extension {
         this._syncing = true;
         try {
             const v = this._volume / 100;
-            if (this._panelSlider)
-                this._panelSlider._slider.value = v;
+            if (this._indicator)
+                this._indicator._slider.value = v;
             if (this._menuSlider)
                 this._menuSlider.value = v;
         } finally {
@@ -413,11 +416,11 @@ export default class SamsungTvRemoteExtension extends Extension {
                 ? 'audio-volume-low-symbolic'
                 : this._volume < 50 ? 'audio-volume-medium-symbolic' : 'audio-volume-high-symbolic';
         this._muteIcon.icon_name = icon;
-        if (this._panelSlider) {
+        if (this._indicator) {
             if (this._muted)
-                this._panelSlider._slider.add_style_class_name('ammonite-tv-muted');
+                this._indicator._slider.add_style_class_name('ammonite-tv-muted');
             else
-                this._panelSlider._slider.remove_style_class_name('ammonite-tv-muted');
+                this._indicator._slider.remove_style_class_name('ammonite-tv-muted');
         }
     }
 

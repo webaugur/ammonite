@@ -17,7 +17,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/tv-remote"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-tv-remote
-DEBVER="${AMMONITE_DEBVER:-0.1.1-1}"
+DEBVER="${AMMONITE_DEBVER:-0.1.2-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 EXT=ammonite-tv-remote@webaugur.com
 SCHEMA=org.gnome.shell.extensions.ammonite-tv-remote.gschema.xml
@@ -45,6 +45,16 @@ glib-compile-schemas --strict "$EXTDIR/schemas"
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
 $PKG ($DEBVER) stable; urgency=medium
+
+  * Put the TV icon and the compact TV volume slider inside ONE panel button
+    (one status-area widget). They were two separate status-area widgets both
+    added at index 1, so ubuntu-appindicators inserted icons such as Grok Bot
+    between them (#55). Clicking the TV icon toggles the remote menu; dragging
+    or scrolling the slider changes TV volume without opening the menu (presses
+    on the slider disable the button click gesture in the capture phase). The
+    "Show volume slider in the panel" preference hides only the slider. The
+    combined button drops one set of button paddings, so it is narrower than
+    the two separate widgets.
 
   * Rename the extension UUID from samsung-tv-remote@webaugur.com to
     ammonite-tv-remote@webaugur.com and the GSettings schema from
