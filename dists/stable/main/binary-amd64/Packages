@@ -1729,6 +1729,29 @@ Description: Ammonite Top Menubar: unified Applications, Favorites, and global a
  (ammonite-menubar-daemon).
 
 Package: ammonite-top-menubar
+Version: 2.2-10
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 2636
+Depends: gnome-shell (>= 50), libc6
+Conflicts: gnome-shell-extension-top-menubar
+Replaces: gnome-shell-extension-top-menubar
+Provides: gnome-shell-extension-top-menubar
+Filename: pool/main/a/ammonite-top-menubar/ammonite-top-menubar_2.2-10_amd64.deb
+Size: 939504
+MD5sum: 36ca93493a851fdc2a9530d466b94039
+SHA1: b84bb4383fd82d7a85ec44fc82222d039baee25b
+SHA256: 8385774da94865df246c8586afa55b0024d00c7c1b9ad61cd23092cdb600870b
+Section: gnome
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-top-menubar
+Description: Ammonite Top Menubar: unified Applications, Favorites, and global app menus
+ top-menubar@webaugur.com integrates the Ammonite Favorites (Places) icon at
+ 0px left, Applications menu, and the focused GTK application's exported
+ menubar (org.gtk.Menus / org.gtk.Actions) on a shared Rust D-Bus backend
+ (ammonite-menubar-daemon).
+
+Package: ammonite-top-menubar
 Version: 2.2-2
 Architecture: amd64
 Maintainer: David L Norris <dave@webaugur.com>
