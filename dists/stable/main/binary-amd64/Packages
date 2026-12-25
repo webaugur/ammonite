@@ -780,6 +780,25 @@ Description: Ammonite OS Live ISO ZFS-root installer
  pools, boot environments, Time Slider, zram, and direct-EFI UKI boot.
  Intended for Live ISO images rather than installed systems.
 
+Package: ammonite-installer
+Version: 0.1.3-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 440
+Depends: zfsutils-linux, dosfstools, gdisk, efibootmgr, systemd-ukify, systemd-boot-efi, rsync, debootstrap
+Filename: pool/main/a/ammonite-installer_0.1.3-1_all.deb
+Size: 372516
+MD5sum: 894f64b7f798d0e4d2fa232b1567526e
+SHA1: eaff4fb84bde5e94bbe00c8d8e696bfe4d387201
+SHA256: 6ab6e2bbe5f5f405dc9a8bee34d9c9aefb818027d13769e0148c560abd90ee35
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite OS Live ISO ZFS-root installer
+ Whole-disk ZFS-root installer for Ammonite OS Live media, setting up ZFS
+ pools, boot environments, Time Slider, zram, and direct-EFI UKI boot.
+ Intended for Live ISO images rather than installed systems.
+
 Package: ammonite-lang-chr
 Version: 0.1.0-1
 Architecture: all
@@ -982,6 +1001,28 @@ Description: Graphical universal recovery root and ZFS snapshot selector
  btrfs, xfs, LUKS, LVM, mdraid), and supports modal-confirmed kexec boot
  (with Live ISO kernel fallback), ZFS snapshot cloning/promotion, and
  read-only-by-default recovery mounts.
+
+Package: ammonite-recovery
+Version: 0.1.1-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 8660
+Depends: libc6 (>= 2.43), libgcc-s1 (>= 4.2), util-linux, zfsutils-linux, kexec-tools, gparted, gnome-disk-utility, testdisk, gddrescue, gdisk, parted, dosfstools, ntfs-3g, exfatprogs, btrfs-progs, xfsprogs, f2fs-tools, cryptsetup, lvm2, mdadm, nvme-cli, hdparm, dmidecode, efibootmgr, smartmontools, chntpw
+Filename: pool/main/a/ammonite-recovery/ammonite-recovery_0.1.1-1_amd64.deb
+Size: 2707736
+MD5sum: 6d3cb305eaff161ed0555713212df95b
+SHA1: 61ec7328a754a1c816261cd1dfdc0f40dad5fd9d
+SHA256: e7d583960bc2a4e7271a6c956317c00a04df309fd80d07168fe86fa37801792b
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Graphical universal recovery root, ZFS snapshot selector, and disk recovery toolkit
+ Rust + egui recovery tool for Ammonite OS Live media and installed systems.
+ Discovers imported and unimported ZFS pools, boot environments, snapshots,
+ Linux roots, and EFI/FAT/NTFS/exFAT/HFS+/ISO volumes via a validated root
+ helper while keeping the GUI on Wayland, and pulls in disk recovery and
+ formatting tools (GParted, GNOME Disks, TestDisk/PhotoRec, GNU ddrescue,
+ gdisk, parted, filesystem utilities, LUKS/LVM/mdraid, SMART/NVMe tools).
 
 Package: ammonite-replace-nautilus
 Version: 0.4.1-1

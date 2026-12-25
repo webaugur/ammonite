@@ -1,27 +1,27 @@
 -----BEGIN PGP SIGNED MESSAGE-----
-Hash: SHA512
+Hash: SHA256
 
 Origin: Ammonite
 Label: Ammonite
 Suite: stable
 Codename: stable
-Date: Fri, 25 Dec 2026 19:21:29 GMT
+Date: Fri, 25 Dec 2026 20:35:41 GMT
 Architectures: amd64
 Components: main
 Description: Ammonite OS APT Repository
 MD5Sum:
- 6e159ad8201b7bcfcaedd6ccf2aa097a    98875 main/binary-amd64/Packages
- 7364dc163b189ddcdd22327c4a742156    21044 main/binary-amd64/Packages.gz
+ 30b5cadd249315be39b178636a8c9a8f   101004 main/binary-amd64/Packages
+ 4edd37dd64b95d1cbcc3022e875d0e35    21597 main/binary-amd64/Packages.gz
 SHA256:
- 4f49aa6cceb2f15218956b3786e246735e0d05eb1c2886cd8ef68c3136f31e94    98875 main/binary-amd64/Packages
- 3b769748efb22bc9941a335ca71fb35e48e9c33e685dbe06d36320b9ef3e02d0    21044 main/binary-amd64/Packages.gz
+ 1df2627036f0e6ed523b4df8911c9d176e68c38e452067c395c184b663d3424c   101004 main/binary-amd64/Packages
+ 33dda0d0f575179f60ce2d821fb2167ed315e5f514b952a2194566719400f535    21597 main/binary-amd64/Packages.gz
 SHA512:
- a29eff8b8c7ac3d5e17cd6d55e7a29e878e4b31689c6752aa60d23599a3a4819139cf38cb89e58660643bd62b498dae02c3e44b6aa43c7cbea1f6591f1bfe783    98875 main/binary-amd64/Packages
- 580abc487020c501a7dbcc585df5bad3503f1db834c37c4ecc4bb37c9c3c83f3e72d5c0cccf1019a29f08a4afd8c7924c8e612115117627afa3129ff4a5aa9e2    21044 main/binary-amd64/Packages.gz
+ a006a83408be78aad30f3d0b05f2b4e378718070960bcc3bc7d2456421f93746e752866cddb25a2cc4f75981d8ac4bdd2e6a0fd89420d278082d203e7c586a90   101004 main/binary-amd64/Packages
+ 881c350a31ece7a51290531dabfd6d4dac3149417a6c23f65fed1221afd06d607c432ebd5b4aaae61b6d4831bd57c747af60fcd88bd7fbe28065071f6b4068de    21597 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCay7COQAKCRClnaRgsZWL
-9tfdAQCRcYTAi6cWIL/0F+XozeKC2zNp9bUqHdUysPgM9tLv1AEAu5qUuUulD2UC
-7gZbGtAbN2VAgkJRcebW6LS82AJO+Qc=
-=PYFE
+iHUEARYIAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCay7TnQAKCRClnaRgsZWL
+9hb7AQCaWWbzBmFflvkF3xMRdI7qFzOkP9t8hDAOkxwgImAqSgEAhkInM5qHho1q
+ONaL+866uWgiHjkGlDX7n9ba8umNZAU=
+=nYqA
 -----END PGP SIGNATURE-----
