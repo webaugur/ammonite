@@ -10,7 +10,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/recovery"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-recovery
-DEBVER="${AMMONITE_DEBVER:-0.1.1-1}"
+DEBVER="${AMMONITE_DEBVER:-0.1.2-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 RUN_BUILD="${RUN_BUILD:-/home/user/Documents/IndianaDell/bin/run-build}"
 
@@ -75,6 +75,10 @@ $PKG ($DEBVER) stable; urgency=medium
     exfatprogs, btrfs-progs, xfsprogs, f2fs-tools, cryptsetup, lvm2, mdadm,
     nvme-cli, hdparm, dmidecode, efibootmgr, smartmontools, chntpw,
     kexec-tools, zfsutils-linux) (webaugur/ammonite#52).
+  * Add firmware flashing, hardware diagnostics, benchmarks, and SAS/SCSI
+    tools: fwupd, flashrom, efivar, mokutil, sbsigntool, tpm2-tools,
+    pciutils, usbutils, lshw, lm-sensors, memtester, stress-ng, ipmitool,
+    fio, iperf3, sysbench, ioping, lsscsi, sg3-utils, ledmon.
 
  -- David L Norris <dave@webaugur.com>  $(date -R)
 EOF
@@ -111,7 +115,7 @@ Version: $DEBVER
 Architecture: amd64
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: $SHLIBS, util-linux, zfsutils-linux, kexec-tools, gparted, gnome-disk-utility, testdisk, gddrescue, gdisk, parted, dosfstools, ntfs-3g, exfatprogs, btrfs-progs, xfsprogs, f2fs-tools, cryptsetup, lvm2, mdadm, nvme-cli, hdparm, dmidecode, efibootmgr, smartmontools, chntpw
+Depends: $SHLIBS, util-linux, zfsutils-linux, kexec-tools, gparted, gnome-disk-utility, testdisk, gddrescue, gdisk, parted, dosfstools, ntfs-3g, exfatprogs, btrfs-progs, xfsprogs, f2fs-tools, cryptsetup, lvm2, mdadm, nvme-cli, hdparm, dmidecode, efibootmgr, smartmontools, chntpw, fwupd, flashrom, efivar, mokutil, sbsigntool, tpm2-tools, pciutils, usbutils, lshw, lm-sensors, memtester, stress-ng, ipmitool, fio, iperf3, sysbench, ioping, lsscsi, sg3-utils, ledmon
 Section: admin
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite
@@ -121,7 +125,9 @@ Description: Graphical universal recovery root, ZFS snapshot selector, and disk 
  Linux roots, and EFI/FAT/NTFS/exFAT/HFS+/ISO volumes via a validated root
  helper while keeping the GUI on Wayland, and pulls in disk recovery and
  formatting tools (GParted, GNOME Disks, TestDisk/PhotoRec, GNU ddrescue,
- gdisk, parted, filesystem utilities, LUKS/LVM/mdraid, SMART/NVMe tools).
+ gdisk, parted, filesystem utilities, LUKS/LVM/mdraid, SMART/NVMe tools),
+ plus firmware flashing (fwupd, flashrom), Secure Boot/TPM tools, hardware
+ diagnostics, simple benchmarks, and SAS/SCSI tools (lsscsi, sg3-utils, ledmon).
 EOF
 
 mkdir -p "$OUT"
