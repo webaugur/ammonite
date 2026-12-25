@@ -291,6 +291,7 @@ pub fn build_config<F: Fn(&str) -> Vec<String>>(text: &str, children_of: F) -> C
             c.path = child.clone();
             c.recursion = Recursion::None;
             c.skip_children = false;
+            c.process_children_only = false;
             c.explicit = false;
             if parent.recursion == Recursion::Zfs {
                 c.policy.autosnap = false; // covered by the parent's zfs -r snapshot

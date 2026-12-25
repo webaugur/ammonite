@@ -190,6 +190,6 @@ fn pruning_keeps_minimum_count_and_zero_retention_prunes_all() {
     let snaps: Vec<Snap> = (0..3).map(|i| { let t = now - (30 + i) * 86400; snap("Library", &snapshot_name(t, "daily"), t) }).collect();
     assert!(prune_candidates(lib, &snaps, "Library", now).is_empty());
     // Library hourly = 0 -> all hourly autosnaps pruned
-    let hs: Vec<Snap> = (0..3).map(|i| { let t = now - i * 3600; snap("Library", &snapshot_name(t, "hourly"), t) }).collect();
+    let hs: Vec<Snap> = (0..3).map(|i| { let t = now - (i + 1) * 3600; snap("Library", &snapshot_name(t, "hourly"), t) }).collect();
     assert_eq!(prune_candidates(lib, &hs, "Library", now).len(), 3);
 }
