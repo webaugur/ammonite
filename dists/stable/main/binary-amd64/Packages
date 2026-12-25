@@ -1844,6 +1844,29 @@ Description: Ammonite Top Menubar: unified Applications, Favorites, and global a
  menubar (org.gtk.Menus / org.gtk.Actions) on a shared Rust D-Bus backend
  (ammonite-menubar-daemon).
 
+Package: ammonite-top-menubar
+Version: 2.2-8
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 2628
+Depends: gnome-shell (>= 50), libc6
+Conflicts: gnome-shell-extension-top-menubar
+Replaces: gnome-shell-extension-top-menubar
+Provides: gnome-shell-extension-top-menubar
+Filename: pool/main/a/ammonite-top-menubar/ammonite-top-menubar_2.2-8_amd64.deb
+Size: 938344
+MD5sum: e133228040301faf50522ddd2450783d
+SHA1: 9b856eb17572b6d38c49d74606a8dd3f14532eb2
+SHA256: 16a7517e521c6bead450c9cf9dc37052d431ed3105d22521e53c1f69cb458e9d
+Section: gnome
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-top-menubar
+Description: Ammonite Top Menubar: unified Applications, Favorites, and global app menus
+ top-menubar@webaugur.com integrates the Ammonite Favorites (Places) icon at
+ 0px left, Applications menu, and the focused GTK application's exported
+ menubar (org.gtk.Menus / org.gtk.Actions) on a shared Rust D-Bus backend
+ (ammonite-menubar-daemon).
+
 Package: ammonite-tracker-schemas
 Version: 0.1.0-1
 Architecture: all
@@ -1905,6 +1928,34 @@ Size: 24332
 MD5sum: a04fc2e1ff826cf4c1e83e80e71ec7a3
 SHA1: 1037073707927e819aacd97400a6508f98317554
 SHA256: 30f47f44399f8c0ca4ff27cdcf8644d7892c74942de0b257ac91508a0974aaef
+Section: gnome
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Samsung TV IP remote for the Ammonite top panel
+ Adds a TV remote to the GNOME Shell top panel
+ (ammonite-tv-remote@webaugur.com) for a Samsung Tizen TV on the LAN, such as
+ the Samsung UN32M4500. A compact horizontal volume slider sits beside the
+ TV icon; the drop-down menu shows TV name and online/standby status, volume
+ slider with mute, power, Wake-on-LAN, source and HDMI inputs, D-pad,
+ channel and media keys, and launchers for YouTube, Prime Video, Disney+
+ and Clocky.
+ .
+ Keys use the secure WebSocket remote (port 8002) with the pairing token
+ shared with the samsungtv CLI (~/.config/indianadell/samsungtv.token);
+ volume and mute use UPnP (port 9197); status and app launch use REST
+ (port 8001).
+
+Package: ammonite-tv-remote
+Version: 0.1.2-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 104
+Depends: gnome-shell (>= 48), libglib2.0-bin, gir1.2-soup-3.0, libadwaita-1-0
+Filename: pool/main/a/ammonite-tv-remote/ammonite-tv-remote_0.1.2-1_all.deb
+Size: 24824
+MD5sum: 63213739911f2538bd16c5d21f3b6583
+SHA1: 0fbe72ab1df1fc9e1197ad75b821ab96bf92fb52
+SHA256: 6e97b5d86066737e546e601fa2360d128412e83d647aa21bcaf909f5e417fc8b
 Section: gnome
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite
