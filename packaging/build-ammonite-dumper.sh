@@ -17,7 +17,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/packaging/dumper"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-dumper
-DEBVER="${AMMONITE_DEBVER:-0.1.0-1}"
+DEBVER="${AMMONITE_DEBVER:-0.2.0-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 EXT=ammonite-dumper@webaugur.com
 
@@ -39,11 +39,24 @@ cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
 $PKG ($DEBVER) stable; urgency=medium
 
+  * Add read-only priority/cgroup v2 snapshot (priority.txt) to process
+    snapshot, live core dump, GPU/shell snapshot, and shell-abort bundles
+    (webaugur/ammonite#37).
+  * Guard against compositor self-starvation: lower ammonite-dump's own
+    nice/ionice and launch heavy captures in background.slice via
+    systemd-run --user --scope when available.
+  * Show focused window's cgroup slice and nice value in the Dumper menu
+    header on open (no background polling).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG (0.1.0-1) stable; urgency=medium
+
   * Initial release: top-bar Dumper menu and ammonite-dump helper CLI.
     Saves process snapshots, open files/sockets, focused-window screenshots,
     live core dumps (gcore) and SIGABRT core dumps under ~/Dumps.
 
- -- David L Norris <dave@webaugur.com>  $(date -R)
+ -- David L Norris <dave@webaugur.com>  Thu, 25 Dec 2026 02:43:00 -0500
 EOC
 gzip -9n -f "$ROOT/usr/share/doc/$PKG/changelog.Debian"
 

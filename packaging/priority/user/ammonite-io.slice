@@ -1,0 +1,13 @@
+# ammonite-priority (webaugur/ammonite#37): Tier 2 interactive storage/file-op
+# slice (disk I/O prioritized behind session.slice GUI, ahead of general
+# app.slice and background.slice workloads).
+#
+# Example usage:
+#   systemd-run --user --scope --slice=ammonite-io.slice -- <file-or-sync-cmd>
+[Unit]
+Description=Ammonite Interactive Disk I/O Slice (Tier 2)
+Documentation=https://github.com/webaugur/ammonite/issues/37
+
+[Slice]
+CPUWeight=100
+IOWeight=250

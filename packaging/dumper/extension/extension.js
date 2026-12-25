@@ -26,14 +26,39 @@ function notify(title, body) {
     Main.notify('Dumper: ' + title, body ?? '');
 }
 
+const BACKGROUND_SUBCOMMANDS = new Set(['snapshot', 'files', 'gcore', 'gpu-shell', 'shell-abort']);
+
+async function execSubprocess(argv) {
+    const proc = Gio.Subprocess.new(
+        argv,
+        Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
+    const [stdout, stderr] = await proc.communicate_utf8_async(null, null);
+    return [proc.get_successful(), (stdout ?? '').trim(), (stderr ?? '').trim()];
+}
+
 // Run ammonite-dump; resolves to [ok, stdout, stderr].
+// Heavy capture subcommands run in background.slice via systemd-run when available,
+// falling back cleanly to running DUMP_BIN directly.
 async function runDump(args) {
+    const strArgs = args.map(a => String(a));
+    const directArgv = [DUMP_BIN, ...strArgs];
+    if (BACKGROUND_SUBCOMMANDS.has(strArgs[0])) {
+        const sdRun = GLib.find_program_in_path('systemd-run');
+        if (sdRun) {
+            try {
+                const [ok, out, err] = await execSubprocess([
+                    sdRun, '--user', '--scope', '--quiet', '--collect',
+                    '--slice=background.slice', '--', ...directArgv,
+                ]);
+                if (ok || !/Failed to (connect to bus|start transient scope)|systemd-run/i.test(err))
+                    return [ok, out, err];
+            } catch (_e) {
+                // fall through to direct invocation
+            }
+        }
+    }
     try {
-        const proc = Gio.Subprocess.new(
-            [DUMP_BIN, ...args.map(a => String(a))],
-            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
-        const [stdout, stderr] = await proc.communicate_utf8_async(null, null);
-        return [proc.get_successful(), (stdout ?? '').trim(), (stderr ?? '').trim()];
+        return await execSubprocess(directArgv);
     } catch (e) {
         return [false, '', String(e.message)];
     }
@@ -159,9 +184,19 @@ class DumperIndicator extends PanelMenu.Button {
             runDump(['info', t.pid]).then(([ok, out]) => {
                 if (!ok || this._target !== t)
                     return;
-                const kib = parseInt(out.split('\t')[1], 10);
-                if (kib > 0)
-                    this._header.label.text = base + '  ·  RSS ' + (kib / 1024).toFixed(1) + ' MiB';
+                const parts = out.split('\t');
+                const kib = parseInt(parts[1], 10);
+                const slice = parts[2] && parts[2] !== '-' ? parts[2] : '';
+                const ni = parts[3] && parts[3] !== '-' ? parts[3] : '';
+                let text = kib > 0
+                    ? base + '  ·  RSS ' + (kib / 1024).toFixed(1) + ' MiB'
+                    : base;
+                if (slice || ni) {
+                    const tier = [slice ? 'Slice: ' + slice : '', ni ? 'nice ' + ni : '']
+                        .filter(Boolean).join('  ·  ');
+                    text += '\n' + tier;
+                }
+                this._header.label.text = text;
             });
         }
     }

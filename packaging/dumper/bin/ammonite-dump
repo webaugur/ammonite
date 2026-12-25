@@ -20,7 +20,87 @@
 set -uo pipefail
 umask 077
 
-VERSION="0.1.0"
+VERSION="0.2.0"
+
+lower_own_priority() {
+  renice -n 15 "$" >/dev/null 2>&1 || true
+  if command -v ionice >/dev/null 2>&1; then
+    ionice -c 3 -p "$" >/dev/null 2>&1 || true
+  fi
+}
+
+proc_slice() {
+  local pid="$1" cg seg slice="-"
+  [ -r "/proc/$pid/cgroup" ] || { printf "%s" "$slice"; return 0; }
+  cg="$(head -n1 "/proc/$pid/cgroup" 2>/dev/null || true)"
+  IFS="/" read -r -a seg <<< "$cg"
+  local s
+  for s in "${seg[@]}"; do
+    case "$s" in
+      session.slice|app.slice|background.slice|ammonite-io.slice) slice="$s" ;;
+    esac
+  done
+  printf "%s" "$slice"
+}
+
+proc_unit() {
+  local pid="$1" cg base=""
+  [ -r "/proc/$pid/cgroup" ] || return 0
+  cg="$(head -n1 "/proc/$pid/cgroup" 2>/dev/null || true)"
+  base="${cg##*/}"
+  case "$base" in
+    *.service|*.scope|*.slice) printf "%s" "$base" ;;
+  esac
+}
+
+dump_pid_priority() {
+  local label="$1" pid="$2"
+  echo "== $label (PID $pid) =="
+  if [ ! -d "/proc/$pid" ]; then
+    echo "(process not running)"
+    return 0
+  fi
+  ps -p "$pid" -o pid,ni,pri,cls,rtprio,psr,comm 2>/dev/null || echo "ps: <unreadable>"
+  echo "cgroup: $(cat "/proc/$pid/cgroup" 2>/dev/null || echo "<unreadable>")"
+  if command -v ionice >/dev/null 2>&1; then
+    echo "ionice: $(ionice -p "$pid" 2>/dev/null || echo "<unreadable>")"
+  else
+    echo "ionice: <not installed>"
+  fi
+  grep -E "^Cpus_allowed_list:" "/proc/$pid/status" 2>/dev/null || echo "Cpus_allowed_list: <unreadable>"
+  local unit; unit="$(proc_unit "$pid")"
+  if [ -n "$unit" ] && command -v systemctl >/dev/null 2>&1; then
+    echo "unit ($unit):"
+    systemctl --user show "$unit" -p Slice,CPUWeight,IOWeight,MemoryLow,AllowedCPUs 2>/dev/null | sed "s/^/  /" || true
+  fi
+}
+
+write_priority_info() {
+  local out="$1" target_pid="${2:-}" uid shell_pid
+  uid="$(id -u)"
+  {
+    echo "# Ammonite priority / cgroup v2 read-only snapshot (webaugur/ammonite#37)"
+    echo "user_cgroup_controllers: $(cat "/sys/fs/cgroup/user.slice/user-$uid.slice/user@$uid.service/cgroup.controllers" 2>/dev/null || echo "<unreadable>")"
+    echo "user_subtree_control:    $(cat "/sys/fs/cgroup/user.slice/user-$uid.slice/user@$uid.service/cgroup.subtree_control" 2>/dev/null || echo "<unreadable>")"
+    echo
+    if [ -n "$target_pid" ] && [[ "$target_pid" =~ ^[0-9]+$ ]] && [ "$target_pid" != 0 ]; then
+      dump_pid_priority "target" "$target_pid"
+      echo
+    fi
+    shell_pid="$(pgrep -u "$USER" -x gnome-shell 2>/dev/null | head -n1 || true)"
+    if [ -n "$shell_pid" ] && [ "$shell_pid" != "$target_pid" ]; then
+      dump_pid_priority "gnome-shell" "$shell_pid"
+      echo
+    fi
+    if command -v systemctl >/dev/null 2>&1; then
+      echo "== user slices =="
+      for s in session.slice ammonite-io.slice app.slice background.slice; do
+        echo "--- $s ---"
+        systemctl --user show "$s" -p LoadState,ActiveState,CPUWeight,IOWeight,MemoryLow,AllowedCPUs 2>/dev/null || true
+      done
+    fi
+  } > "$out" 2>&1 || true
+}
 DUMPS="${AMMONITE_DUMP_DIR:-$HOME/Dumps}"
 
 usage() {
@@ -144,6 +224,7 @@ done_msg() {
 }
 
 cmd_snapshot() {
+  lower_own_priority
   local pid="${1:-}"; [ -n "$pid" ] || fail "usage: ammonite-dump snapshot <pid>"
   check_pid "$pid"
   local comm dir; comm="$(proc_comm "$pid")"
@@ -176,12 +257,14 @@ cmd_snapshot() {
   else
     echo "gdb is not installed (apt install gdb) - no backtrace captured." > "$dir/gdb-backtrace.txt"
   fi
+  write_priority_info "$dir/priority.txt" "$pid"
   summary_head "$dir" "process snapshot" "$pid"
   summary_files "$dir"
   done_msg "$dir" "Process snapshot"
 }
 
 cmd_files() {
+  lower_own_priority
   local pid="${1:-}"; [ -n "$pid" ] || fail "usage: ammonite-dump files <pid>"
   check_pid "$pid"
   local comm dir; comm="$(proc_comm "$pid")"
@@ -203,12 +286,14 @@ cmd_files() {
 }
 
 cmd_gcore() {
+  lower_own_priority
   local pid="${1:-}"; [ -n "$pid" ] || fail "usage: ammonite-dump gcore <pid>"
   check_pid "$pid"
   owned_by_me "$pid" || fail "PID $pid is not owned by $USER"
   command -v gcore >/dev/null 2>&1 || fail "gcore is not installed. Install it with: sudo apt install gdb"
   local comm dir; comm="$(proc_comm "$pid")"
   dir="$(new_bundle "$comm" "$pid")"
+  write_priority_info "$dir/priority.txt" "$pid"
   gcore -o "$dir/core" "$pid" > "$dir/gcore.log" 2>&1
   if [ -n "$(find "$dir" -maxdepth 1 -name 'core*' ! -name gcore.log -size +0 -print -quit)" ]; then
     summary_head "$dir" "live core dump (process kept running)" "$pid"
@@ -329,7 +414,9 @@ gpu_shell_bundle() {
 }
 
 cmd_gpu_shell() {
+  lower_own_priority
   local dir; dir="$(new_bundle gpu-shell 0)"
+  write_priority_info "$dir/priority.txt"
   gpu_shell_bundle "$dir"
   summary_head "$dir" "GPU / display / shell snapshot"
   summary_files "$dir"
@@ -344,10 +431,12 @@ cmd_recent_cores() {
 }
 
 cmd_shell_abort() {
+  lower_own_priority
   local pid dir
   pid="$(pgrep -u "$USER" -x gnome-shell | head -1)"
   [ -n "$pid" ] || fail "no gnome-shell process found for $USER"
   dir="$(new_bundle gnome-shell "$pid")"
+  write_priority_info "$dir/priority.txt" "$pid"
   gpu_shell_bundle "$dir"
   summary_head "$dir" "gnome-shell snapshot before SIGABRT" "$pid"
   summary_files "$dir"
@@ -368,11 +457,14 @@ cmd_open_dir() {
 
 cmd_info() {
   local pid="${1:-}"
-  [[ "$pid" =~ ^[0-9]+$ ]] && [ -r "/proc/$pid/statm" ] || { printf 'unknown\t0\n'; exit 0; }
-  local rss pages
+  [[ "$pid" =~ ^[0-9]+$ ]] && [ -r "/proc/$pid/statm" ] || { printf 'unknown\t0\t-\t-\n'; exit 0; }
+  local rss pages slice ni
   pages="$(awk '{print $2}' "/proc/$pid/statm" 2>/dev/null || echo 0)"
   rss=$(( pages * $(getconf PAGESIZE) / 1024 ))
-  printf '%s\t%s\n' "$(proc_comm "$pid")" "$rss"
+  slice="$(proc_slice "$pid")"
+  ni="$(ps -p "$pid" -o ni= 2>/dev/null | tr -d " " || true)"
+  [ -n "$ni" ] || ni="-"
+  printf '%s\t%s\t%s\t%s\n' "$(proc_comm "$pid")" "$rss" "$slice" "$ni"
 }
 
 cmd="${1:-}"; shift || true
