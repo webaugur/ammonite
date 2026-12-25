@@ -6,6 +6,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Deserialize;
 
+use crate::helper_client::{
+    current_is_root, detect_elevation_method, run_privileged_helper, ElevationMethod,
+};
 use crate::model::{
     ContainerKind, DiscoveryReport, EfiBootEntry, KernelImage, KernelSource, LinuxRoot,
     ZfsBootEnv, ZfsPool, ZfsSnapshot, format_epoch_utc,
@@ -60,10 +63,15 @@ fn collect_lsblk_dev(dev: &LsblkDev, parent_path: Option<&str>, out: &mut Vec<Li
     let dev_type = dev.dev_type.as_deref().unwrap_or("");
     let fstype = dev.fstype.as_deref().unwrap_or("");
 
-    let is_interesting_fs = matches!(
+    let is_linux_fs = matches!(
         fstype,
         "ext4" | "ext3" | "btrfs" | "xfs" | "f2fs" | "crypto_LUKS" | "linux_raid_member"
     );
+    let is_other_volume_fs = matches!(
+        fstype,
+        "vfat" | "ntfs" | "exfat" | "hfsplus" | "iso9660" | "zfs_member"
+    );
+    let is_interesting_fs = is_linux_fs || is_other_volume_fs;
     let is_lvm_lv = dev_type == "lvm";
     let is_md_array = dev_type.starts_with("raid");
 
@@ -84,7 +92,7 @@ fn collect_lsblk_dev(dev: &LsblkDev, parent_path: Option<&str>, out: &mut Vec<Li
             .filter(|s| !s.trim().is_empty())
             .or_else(|| dev.partlabel.as_deref().filter(|s| !s.trim().is_empty()))
             .or(dev.name.as_deref())
-            .unwrap_or("Linux Volume")
+            .unwrap_or("Volume")
             .to_string();
 
         let backing = dev
@@ -94,20 +102,67 @@ fn collect_lsblk_dev(dev: &LsblkDev, parent_path: Option<&str>, out: &mut Vec<Li
             .or_else(|| parent_path.map(str::to_string));
 
         let mut notes = Vec::new();
-        if fstype == "crypto_LUKS" {
-            notes.push("Encrypted LUKS container — unlock required before mounting".to_string());
-        } else if fstype == "linux_raid_member" {
-            notes.push("mdraid member — assemble array or select /dev/md* device".to_string());
+        match fstype {
+            "crypto_LUKS" => {
+                notes.push("Encrypted LUKS container — unlock required before mounting".to_string());
+            }
+            "linux_raid_member" => {
+                notes.push("mdraid member — assemble array or select /dev/md* device".to_string());
+            }
+            "vfat" => {
+                let part_upper = dev
+                    .partlabel
+                    .as_deref()
+                    .unwrap_or("")
+                    .to_ascii_uppercase();
+                let lbl_upper = label.to_ascii_uppercase();
+                if part_upper.contains("EFI")
+                    || part_upper.contains("ESP")
+                    || lbl_upper.contains("EFI")
+                    || lbl_upper.contains("ESP")
+                {
+                    notes.push(
+                        "EFI System / FAT boot volume — mount to inspect or repair bootloaders"
+                            .to_string(),
+                    );
+                } else {
+                    notes.push(
+                        "FAT / DOS volume — mount to inspect or copy files".to_string(),
+                    );
+                }
+            }
+            "ntfs" => {
+                notes.push("Windows NTFS volume — mount to inspect or recover files".to_string());
+            }
+            "exfat" => {
+                notes.push("exFAT storage volume — mount to inspect or copy files".to_string());
+            }
+            "hfsplus" => {
+                notes.push("macOS HFS+ volume — mount read-only to inspect files".to_string());
+            }
+            "iso9660" => {
+                notes.push("ISO 9660 read-only image / optical volume".to_string());
+            }
+            "zfs_member" => {
+                notes.push(
+                    "ZFS pool member partition — manage via ZFS Pools & Boot Environments above"
+                        .to_string(),
+                );
+            }
+            _ => {}
         }
         if let Some(mp) = dev.mountpoint.as_deref().filter(|s| !s.is_empty()) {
             notes.push(format!("Currently mounted at {}", mp));
         }
 
-        let kernel = dev
-            .mountpoint
-            .as_deref()
-            .and_then(probe_mounted_boot_kernel);
-        let needs_fallback = kernel.is_none();
+        let kernel = if is_linux_fs {
+            dev.mountpoint
+                .as_deref()
+                .and_then(probe_mounted_boot_kernel)
+        } else {
+            None
+        };
+        let needs_fallback = is_linux_fs && kernel.is_none();
 
         out.push(LinuxRoot {
             id: format!("linux:{}", path),
@@ -396,25 +451,25 @@ fn run_cmd(program: &str, args: &[&str]) -> Result<String, String> {
     }
 }
 
-fn current_is_root() -> bool {
-    fs::read_to_string("/proc/self/status")
-        .ok()
-        .and_then(|s| {
-            s.lines()
-                .find(|l| l.starts_with("Uid:"))
-                .and_then(|l| l.split_whitespace().nth(2))
-                .map(|euid| euid == "0")
-        })
-        .unwrap_or(false)
-}
-
 pub fn discover_system() -> DiscoveryReport {
     let is_root = current_is_root();
+    let elevation = detect_elevation_method();
+    let can_probe_privileged =
+        is_root || elevation == ElevationMethod::SudoNoPass;
+
     let mut warnings = Vec::new();
-    if !is_root {
-        warnings.push(
-            "Running without root privileges: discovery is read-only and unimported pools, LUKS headers, or kexec/mount actions require root.".to_string(),
-        );
+    match elevation {
+        ElevationMethod::DirectRoot | ElevationMethod::SudoNoPass => {}
+        ElevationMethod::Pkexec => {
+            warnings.push(
+                "Running as standard user: recovery actions will authenticate via polkit (pkexec). Unimported ZFS pool probing requires passwordless sudo (Live ISO) or root.".to_string(),
+            );
+        }
+        ElevationMethod::None => {
+            warnings.push(
+                "Running without root privileges or elevation helper: discovery is read-only and unimported ZFS pools or mount/kexec actions require root.".to_string(),
+            );
+        }
     }
 
     let now_epoch = SystemTime::now()
@@ -424,6 +479,43 @@ pub fn discover_system() -> DiscoveryReport {
     let generated_at = format_epoch_utc(now_epoch);
 
     let live_kernel = detect_live_kernel();
+
+    // Probe unimported ZFS pools FIRST via helper (which also loads zfs.ko if absent).
+    let mut unimported_pools: Vec<ZfsPool> = Vec::new();
+    if can_probe_privileged {
+        let probe_res = if is_root {
+            if !Path::new("/sys/module/zfs").exists() {
+                let _ = Command::new("modprobe").arg("zfs").status();
+            }
+            run_cmd("zpool", &["import"])
+        } else {
+            match run_privileged_helper(&["probe-zfs-import".to_string()], false) {
+                Ok(out) => {
+                    if out.status.success() {
+                        Ok(String::from_utf8_lossy(&out.stdout).to_string())
+                    } else {
+                        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+                        Err(format!(
+                            "zpool import exited with {}: {}",
+                            out.status,
+                            if stderr.is_empty() { "no details" } else { &stderr }
+                        ))
+                    }
+                }
+                Err(e) => Err(e),
+            }
+        };
+        match probe_res {
+            Ok(txt) => {
+                unimported_pools = parse_zpool_import_probe(&txt);
+            }
+            Err(e) => {
+                if !e.contains("no pools available to import") {
+                    warnings.push(format!("zpool import probe: {}", e));
+                }
+            }
+        }
+    }
 
     let linux_roots = match run_cmd(
         "lsblk",
@@ -452,25 +544,16 @@ pub fn discover_system() -> DiscoveryReport {
     ) {
         Ok(txt) => parse_zpool_list(&txt),
         Err(e) => {
-            warnings.push(format!("zpool list: {}", e));
+            if !e.contains("no pools available") {
+                warnings.push(format!("zpool list: {}", e));
+            }
             Vec::new()
         }
     };
 
-    if is_root {
-        match run_cmd("zpool", &["import"]) {
-            Ok(txt) => {
-                for p in parse_zpool_import_probe(&txt) {
-                    if !zfs_pools.iter().any(|existing| existing.name == p.name) {
-                        zfs_pools.push(p);
-                    }
-                }
-            }
-            Err(e) => {
-                if !e.contains("no pools available to import") {
-                    warnings.push(format!("zpool import probe: {}", e));
-                }
-            }
+    for p in unimported_pools {
+        if !zfs_pools.iter().any(|existing| existing.name == p.name) {
+            zfs_pools.push(p);
         }
     }
 
@@ -488,7 +571,9 @@ pub fn discover_system() -> DiscoveryReport {
     ) {
         Ok(txt) => parse_zfs_list(&txt),
         Err(e) => {
-            warnings.push(format!("zfs list: {}", e));
+            if !e.contains("no datasets available") {
+                warnings.push(format!("zfs list: {}", e));
+            }
             Vec::new()
         }
     };
@@ -503,7 +588,7 @@ pub fn discover_system() -> DiscoveryReport {
 
     DiscoveryReport {
         generated_at,
-        is_root,
+        is_root: is_root || elevation == ElevationMethod::SudoNoPass,
         live_kernel,
         warnings,
         zfs_pools,

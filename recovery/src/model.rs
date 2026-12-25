@@ -87,6 +87,41 @@ pub struct LinuxRoot {
     pub notes: Vec<String>,
 }
 
+impl LinuxRoot {
+    pub fn is_linux_bootable(&self) -> bool {
+        matches!(
+            self.fstype.as_str(),
+            "ext4" | "ext3" | "btrfs" | "xfs" | "f2fs" | "crypto_LUKS" | "linux_raid_member"
+        )
+    }
+
+    pub fn is_mountable(&self) -> bool {
+        !matches!(self.fstype.as_str(), "zfs_member" | "linux_raid_member")
+    }
+
+    pub fn volume_badge(&self) -> &'static str {
+        match self.fstype.as_str() {
+            "vfat" => {
+                let upper = self.label.to_ascii_uppercase();
+                let notes_efi = self.notes.iter().any(|n| n.to_ascii_uppercase().contains("EFI"));
+                if upper.contains("EFI") || upper.contains("ESP") || notes_efi {
+                    "EFI / FAT"
+                } else {
+                    "FAT / DOS"
+                }
+            }
+            "ntfs" => "Windows / NTFS",
+            "exfat" => "exFAT",
+            "hfsplus" => "macOS / HFS+",
+            "iso9660" => "ISO / Optical",
+            "zfs_member" => "ZFS member",
+            "crypto_LUKS" => "LUKS",
+            "linux_raid_member" => "mdraid",
+            _ => "Linux",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EfiBootEntry {
     pub boot_num: String,

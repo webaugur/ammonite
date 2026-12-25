@@ -275,21 +275,21 @@ impl RecoveryApp {
 
                         ui.add_space(10.0);
                         ui.label(
-                            egui::RichText::new("OTHER LINUX ROOTS (ext4 / btrfs / xfs / LUKS / LVM / mdraid)")
+                            egui::RichText::new("VOLUMES & LINUX ROOTS")
                                 .strong()
                                 .size(12.0),
                         );
                         ui.separator();
 
                         if self.report.linux_roots.is_empty() {
-                            ui.label(egui::RichText::new("No non-ZFS Linux filesystems detected.").weak());
+                            ui.label(egui::RichText::new("No block volumes detected.").weak());
                         } else {
                             for (idx, root) in self.report.linux_roots.iter().enumerate() {
                                 let selected = self.selection == Some(Selection::LinuxRoot(idx));
                                 ui.group(|ui| {
                                     ui.set_min_width(ui.available_width());
                                     ui.horizontal(|ui| {
-                                        let label = format!("{}  ({})", root.label, root.fstype);
+                                        let label = format!("{}  [{}]", root.label, root.volume_badge());
                                         if ui.selectable_label(selected, label).clicked() {
                                             self.selection = Some(Selection::LinuxRoot(idx));
                                             self.last_error = None;
@@ -298,9 +298,10 @@ impl RecoveryApp {
                                     ui.horizontal(|ui| {
                                         ui.label(
                                             egui::RichText::new(format!(
-                                                "{} • {} • {}",
+                                                "{} • {} • {} ({})",
                                                 root.device,
                                                 root.size,
+                                                root.fstype,
                                                 root.container.label()
                                             ))
                                             .size(11.0)
@@ -661,12 +662,18 @@ impl RecoveryApp {
                     ui.horizontal(|ui| {
                         ui.heading(&root.label);
                         ui.label(
+                            egui::RichText::new(format!(" {} ", root.volume_badge()))
+                                .strong()
+                                .background_color(egui::Color32::from_rgb(40, 128, 108))
+                                .color(egui::Color32::WHITE),
+                        );
+                        ui.label(
                             egui::RichText::new(format!(" {} ", root.fstype))
                                 .strong()
                                 .background_color(egui::Color32::from_rgb(66, 110, 168))
                                 .color(egui::Color32::WHITE),
                         );
-                        if root.needs_live_kernel_fallback {
+                        if root.is_linux_bootable() && root.needs_live_kernel_fallback {
                             ui.label(
                                 egui::RichText::new(" LIVE KERNEL FALLBACK ")
                                     .strong()
@@ -696,25 +703,27 @@ impl RecoveryApp {
                             );
                             ui.end_row();
 
-                            ui.label(egui::RichText::new("Kernel:").strong());
-                            if let Some(k) = &root.kernel {
-                                let src = match k.source {
-                                    KernelSource::LocalBoot => "local /boot",
-                                    KernelSource::LiveIsoFallback => "Live ISO fallback",
-                                };
-                                ui.label(format!("{} ({})", k.version, src));
-                            } else if let Some(lk) = &self.report.live_kernel {
-                                ui.label(
-                                    egui::RichText::new(format!(
-                                        "{} — Live ISO kernel fallback",
-                                        lk.version
-                                    ))
-                                    .color(amber),
-                                );
-                            } else {
-                                ui.label(egui::RichText::new("No kernel image available").color(amber));
+                            if root.is_linux_bootable() {
+                                ui.label(egui::RichText::new("Kernel:").strong());
+                                if let Some(k) = &root.kernel {
+                                    let src = match k.source {
+                                        KernelSource::LocalBoot => "local /boot",
+                                        KernelSource::LiveIsoFallback => "Live ISO fallback",
+                                    };
+                                    ui.label(format!("{} ({})", k.version, src));
+                                } else if let Some(lk) = &self.report.live_kernel {
+                                    ui.label(
+                                        egui::RichText::new(format!(
+                                            "{} — Live ISO kernel fallback",
+                                            lk.version
+                                        ))
+                                        .color(amber),
+                                    );
+                                } else {
+                                    ui.label(egui::RichText::new("No kernel image available").color(amber));
+                                }
+                                ui.end_row();
                             }
-                            ui.end_row();
                         });
 
                     if !root.notes.is_empty() {
@@ -728,60 +737,82 @@ impl RecoveryApp {
                     ui.separator();
 
                     let mp = default_mountpoint_for(&root.label);
-                    egui::Grid::new("linux_action_opts")
-                        .num_columns(2)
-                        .spacing([12.0, 6.0])
-                        .show(ui, |ui| {
-                            ui.label("Extra kernel cmdline:");
-                            ui.add(
-                                egui::TextEdit::singleline(&mut self.extra_cmdline)
-                                    .hint_text("e.g. systemd.unit=rescue.target")
-                                    .desired_width(360.0),
-                            );
-                            ui.end_row();
+                    if root.is_linux_bootable() || root.is_mountable() {
+                        egui::Grid::new("linux_action_opts")
+                            .num_columns(2)
+                            .spacing([12.0, 6.0])
+                            .show(ui, |ui| {
+                                if root.is_linux_bootable() {
+                                    ui.label("Extra kernel cmdline:");
+                                    ui.add(
+                                        egui::TextEdit::singleline(&mut self.extra_cmdline)
+                                            .hint_text("e.g. systemd.unit=rescue.target")
+                                            .desired_width(360.0),
+                                    );
+                                    ui.end_row();
+                                }
 
-                            ui.label("Mount options:");
-                            ui.horizontal(|ui| {
-                                ui.checkbox(
-                                    &mut self.mount_read_write,
-                                    "Mount Read-Write (default: Read-Only)",
-                                );
-                                ui.label(egui::RichText::new(format!("→ {}", mp)).monospace().weak());
+                                if root.is_mountable() {
+                                    ui.label("Mount options:");
+                                    ui.horizontal(|ui| {
+                                        if root.fstype != "iso9660" {
+                                            ui.checkbox(
+                                                &mut self.mount_read_write,
+                                                "Mount Read-Write (default: Read-Only)",
+                                            );
+                                        } else {
+                                            ui.label(egui::RichText::new("Read-Only (ISO 9660)").weak());
+                                        }
+                                        ui.label(egui::RichText::new(format!("→ {}", mp)).monospace().weak());
+                                    });
+                                    ui.end_row();
+                                }
                             });
-                            ui.end_row();
+
+                        ui.add_space(10.0);
+                        ui.horizontal(|ui| {
+                            if root.is_linux_bootable()
+                                && ui.button(egui::RichText::new("Boot Root (kexec)…").strong()).clicked()
+                            {
+                                match plan_kexec_linux_root(
+                                    &root,
+                                    self.report.live_kernel.as_ref(),
+                                    &self.extra_cmdline,
+                                ) {
+                                    Ok(plan) => {
+                                        self.pending_plan = Some(plan);
+                                        self.last_error = None;
+                                    }
+                                    Err(e) => self.last_error = Some(e),
+                                }
+                            }
+
+                            if root.is_mountable() {
+                                let eff_rw = self.mount_read_write && root.fstype != "iso9660";
+                                let mount_lbl = if eff_rw {
+                                    "Mount Read-Write…"
+                                } else {
+                                    "Mount Read-Only…"
+                                };
+                                if ui.button(mount_lbl).clicked() {
+                                    match plan_mount_linux_root(&root, &mp, eff_rw) {
+                                        Ok(plan) => {
+                                            self.pending_plan = Some(plan);
+                                            self.last_error = None;
+                                        }
+                                        Err(e) => self.last_error = Some(e),
+                                    }
+                                }
+                            }
                         });
-
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        if ui.button(egui::RichText::new("Boot Root (kexec)…").strong()).clicked() {
-                            match plan_kexec_linux_root(
-                                &root,
-                                self.report.live_kernel.as_ref(),
-                                &self.extra_cmdline,
-                            ) {
-                                Ok(plan) => {
-                                    self.pending_plan = Some(plan);
-                                    self.last_error = None;
-                                }
-                                Err(e) => self.last_error = Some(e),
-                            }
-                        }
-
-                        let mount_lbl = if self.mount_read_write {
-                            "Mount Read-Write…"
-                        } else {
-                            "Mount Read-Only…"
-                        };
-                        if ui.button(mount_lbl).clicked() {
-                            match plan_mount_linux_root(&root, &mp, self.mount_read_write) {
-                                Ok(plan) => {
-                                    self.pending_plan = Some(plan);
-                                    self.last_error = None;
-                                }
-                                Err(e) => self.last_error = Some(e),
-                            }
-                        }
-                    });
+                    } else {
+                        ui.label(
+                            egui::RichText::new(
+                                "This partition is a pool/array member — select its ZFS pool above to import or mount datasets.",
+                            )
+                            .weak(),
+                        );
+                    }
                 }
 
                 _ => {

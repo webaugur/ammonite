@@ -102,26 +102,61 @@ pub fn validate_mountpoint(path: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub fn validate_cmdline_fragment(s: &str) -> Result<(), String> {
-    if s.bytes().any(|b| matches!(b, 0 | 10 | 13 | 96 | b';' | b'|' | b'&' | b'$')) {
-        return Err("Kernel command line contains disallowed control or shell metacharacters".into());
+pub fn validate_luks_mapper_name(name: &str) -> Result<(), String> {
+    if !name.starts_with("ammonite-luks-") || name.len() <= 14 || name.len() > 128 {
+        return Err(format!(
+            "LUKS mapper name must start with 'ammonite-luks-': '{}'",
+            name
+        ));
+    }
+    if !name
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+    {
+        return Err(format!("Disallowed characters in LUKS mapper name: '{}'", name));
     }
     Ok(())
 }
 
-pub fn sanitize_mount_slug(input: &str) -> String {
-    let mut out = String::with_capacity(input.len());
-    for ch in input.chars() {
-        if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' || ch == '.' {
-            out.push(ch);
+pub fn validate_kernel_path(path: &str) -> Result<(), String> {
+    if !path.starts_with('/') || path.len() <= 1 || path.len() > 255 {
+        return Err(format!("Kernel/initrd path must be absolute: '{}'", path));
+    }
+    if path.contains("..") || path.contains("//") || path.ends_with('/') {
+        return Err(format!("Invalid kernel/initrd path: '{}'", path));
+    }
+    if !path
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'-' | b'_' | b'.' | b'+'))
+    {
+        return Err(format!("Disallowed characters in kernel/initrd path: '{}'", path));
+    }
+    Ok(())
+}
+
+pub fn validate_cmdline_fragment(s: &str) -> Result<(), String> {
+    if s.bytes().any(|b| matches!(b, 0 | 10 | 13 | 96 | b';' | b'|' | b'&' | b'$')) {
+        return Err("Kernel command line contains disallowed control or shell metacharacters".into());
+    }
+    if s.len() > 2048 {
+        return Err("Kernel command line fragment exceeds 2048 bytes".into());
+    }
+    Ok(())
+}
+
+pub fn sanitize_mount_slug(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    for b in name.bytes() {
+        if b.is_ascii_alphanumeric() || b == b'-' || b == b'_' {
+            out.push(b as char);
         } else {
             out.push('_');
         }
     }
-    let trimmed = out.trim_matches(|c| c == '_' || c == '.' || c == '-');
+    let trimmed = out.trim_matches('_');
     if trimmed.is_empty() {
         "target".to_string()
     } else {
-        trimmed.chars().take(80).collect()
+        trimmed.chars().take(64).collect()
     }
 }

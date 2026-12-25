@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Build ammonite-recovery (Architecture: amd64): Rust + egui graphical universal
-# recovery root and ZFS snapshot selector (webaugur/ammonite#41).
+# recovery root and ZFS snapshot selector, validated root helper, ZFS userspace
+# autoload config, Live desktop icon, and disk recovery/formatting toolkit
+# (webaugur/ammonite#41, webaugur/ammonite#52).
 # Usage: packaging/build-ammonite-recovery.sh [outdir]
 set -euo pipefail
 
@@ -8,7 +10,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/recovery"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-recovery
-DEBVER="${AMMONITE_DEBVER:-0.1.0-1}"
+DEBVER="${AMMONITE_DEBVER:-0.1.1-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 RUN_BUILD="${RUN_BUILD:-/home/user/Documents/IndianaDell/bin/run-build}"
 
@@ -19,27 +21,60 @@ else
 fi
 
 BIN="$SRC/target/release/ammonite-recovery"
+HELPER="$SRC/target/release/ammonite-recovery-helper"
+ICON="$SRC/ammonite-recovery.png"
 [ -x "$BIN" ] || { echo "ERROR: release binary missing: $BIN" >&2; exit 1; }
+[ -x "$HELPER" ] || { echo "ERROR: release helper missing: $HELPER" >&2; exit 1; }
+[ -f "$ICON" ] || { echo "ERROR: icon missing: $ICON" >&2; exit 1; }
 
 rm -rf "$ROOT"
 mkdir -p "$ROOT/DEBIAN" \
   "$ROOT/usr/bin" \
+  "$ROOT/usr/libexec" \
   "$ROOT/usr/share/applications" \
-  "$ROOT/usr/share/doc/$PKG"
+  "$ROOT/usr/share/pixmaps" \
+  "$ROOT/usr/share/doc/$PKG" \
+  "$ROOT/etc/skel/Desktop" \
+  "$ROOT/etc/modules-load.d"
 chmod 755 "$ROOT" "$ROOT/DEBIAN"
 
 install -m 755 "$BIN" "$ROOT/usr/bin/ammonite-recovery"
-strip --strip-unneeded "$ROOT/usr/bin/ammonite-recovery" 2>/dev/null || true
+install -m 755 "$HELPER" "$ROOT/usr/libexec/ammonite-recovery-helper"
+strip --strip-unneeded "$ROOT/usr/bin/ammonite-recovery" "$ROOT/usr/libexec/ammonite-recovery-helper" 2>/dev/null || true
+install -m 644 "$ICON" "$ROOT/usr/share/pixmaps/ammonite-recovery.png"
 install -m 644 "$SRC/ammonite-recovery.desktop" "$ROOT/usr/share/applications/ammonite-recovery.desktop"
+install -m 755 "$SRC/ammonite-recovery.desktop" "$ROOT/etc/skel/Desktop/Ammonite Recovery.desktop"
 install -m 644 "$SRC/README.md" "$ROOT/usr/share/doc/$PKG/README.md"
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
+
+cat > "$ROOT/etc/modules-load.d/zfs.conf" <<'EOF'
+# Ensure zfs.ko is loaded in userspace without auto-importing host pools
+# (webaugur/ammonite#52).
+zfs
+EOF
+chmod 644 "$ROOT/etc/modules-load.d/zfs.conf"
+
+cat > "$ROOT/DEBIAN/conffiles" <<'EOF'
+/etc/modules-load.d/zfs.conf
+EOF
 
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
 $PKG ($DEBVER) stable; urgency=medium
 
-  * Initial release: Rust + egui graphical universal recovery root and ZFS
-    snapshot selector with kexec boot, ZFS snapshot clone/promote, read-only
-    default mount, and Live ISO kernel fallback (webaugur/ammonite#41).
+  * Keep GUI running as normal Wayland user and delegate hardware/ZFS/mount/
+    kexec operations to validated /usr/libexec/ammonite-recovery-helper via
+    sudo -n (Live ISO) with pkexec fallback (installed desktops).
+  * Widen volume discovery to include vfat/EFI, ntfs, exfat, hfsplus,
+    iso9660, and zfs_member partitions alongside ZFS pools and Linux roots.
+  * Ship /etc/modules-load.d/zfs.conf so zfs.ko loads in userspace without
+    auto-importing host pools.
+  * Ship /usr/share/pixmaps/ammonite-recovery.png and trusted Live desktop
+    launcher /etc/skel/Desktop/Ammonite Recovery.desktop.
+  * Pull in the disk recovery and formatting toolkit (gparted, gnome-disks,
+    testdisk/photorec, gddrescue, gdisk, parted, dosfstools, ntfs-3g,
+    exfatprogs, btrfs-progs, xfsprogs, f2fs-tools, cryptsetup, lvm2, mdadm,
+    nvme-cli, hdparm, dmidecode, efibootmgr, smartmontools, chntpw,
+    kexec-tools, zfsutils-linux) (webaugur/ammonite#52).
 
  -- David L Norris <dave@webaugur.com>  $(date -R)
 EOF
@@ -59,34 +94,34 @@ Package: $PKG
 Architecture: amd64
 Description: placeholder
 CTRL
-  if ( cd "$TMPD" && dpkg-shlibdeps -O "$ROOT/usr/bin/ammonite-recovery" > "$TMPD/substvars" 2>/dev/null ); then
+  if ( cd "$TMPD" && dpkg-shlibdeps -O "$ROOT/usr/bin/ammonite-recovery" "$ROOT/usr/libexec/ammonite-recovery-helper" > "$TMPD/substvars" 2>/dev/null ); then
     VAL="$(sed -n 's/^shlibs:Depends=//p' "$TMPD/substvars")"
     [ -n "$VAL" ] && SHLIBS="$VAL"
   fi
   rm -rf "$TMPD"
 fi
 
-find "$ROOT/usr" -type d -exec chmod 755 {} +
-( cd "$ROOT" && find usr -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum > DEBIAN/md5sums )
+find "$ROOT/usr" "$ROOT/etc" -type d -exec chmod 755 {} +
+( cd "$ROOT" && find usr etc -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum > DEBIAN/md5sums )
 
-SIZE="$(du -ks "$ROOT/usr" | cut -f1)"
+SIZE="$(du -ks "$ROOT/usr" "$ROOT/etc" | awk '{s+=$1} END{print s}')"
 cat > "$ROOT/DEBIAN/control" <<EOF
 Package: $PKG
 Version: $DEBVER
 Architecture: amd64
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: $SHLIBS, util-linux
-Recommends: zfsutils-linux, kexec-tools, cryptsetup-bin, lvm2, mdadm, efibootmgr
+Depends: $SHLIBS, util-linux, zfsutils-linux, kexec-tools, gparted, gnome-disk-utility, testdisk, gddrescue, gdisk, parted, dosfstools, ntfs-3g, exfatprogs, btrfs-progs, xfsprogs, f2fs-tools, cryptsetup, lvm2, mdadm, nvme-cli, hdparm, dmidecode, efibootmgr, smartmontools, chntpw
 Section: admin
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite
-Description: Graphical universal recovery root and ZFS snapshot selector
+Description: Graphical universal recovery root, ZFS snapshot selector, and disk recovery toolkit
  Rust + egui recovery tool for Ammonite OS Live media and installed systems.
- Discovers ZFS pools, boot environments, snapshots, and Linux roots (ext4,
- btrfs, xfs, LUKS, LVM, mdraid), and supports modal-confirmed kexec boot
- (with Live ISO kernel fallback), ZFS snapshot cloning/promotion, and
- read-only-by-default recovery mounts.
+ Discovers imported and unimported ZFS pools, boot environments, snapshots,
+ Linux roots, and EFI/FAT/NTFS/exFAT/HFS+/ISO volumes via a validated root
+ helper while keeping the GUI on Wayland, and pulls in disk recovery and
+ formatting tools (GParted, GNOME Disks, TestDisk/PhotoRec, GNU ddrescue,
+ gdisk, parted, filesystem utilities, LUKS/LVM/mdraid, SMART/NVMe tools).
 EOF
 
 mkdir -p "$OUT"

@@ -4,6 +4,7 @@ use std::process::ExitCode;
 
 use ammonite_recovery::discover::discover_system;
 use ammonite_recovery::fixture::builtin_mock_fixture;
+use ammonite_recovery::helper_client::current_is_root;
 use ammonite_recovery::model::{DiscoveryReport, format_bytes};
 use ammonite_recovery::ui::RecoveryApp;
 
@@ -28,7 +29,14 @@ fn print_help() {
 
 fn print_summary(report: &DiscoveryReport) {
     println!("Ammonite Recovery Discovery ({})", report.generated_at);
-    println!("Root privileges: {}", if report.is_root { "yes" } else { "no (read-only)" });
+    println!(
+        "Hardware/ZFS privileges: {}",
+        if report.is_root {
+            "yes (root or helper)"
+        } else {
+            "no (read-only / pkexec on action)"
+        }
+    );
     if let Some(lk) = &report.live_kernel {
         println!("Live fallback kernel: {} ({})", lk.version, lk.vmlinuz);
     }
@@ -53,11 +61,12 @@ fn print_summary(report: &DiscoveryReport) {
             be.snapshots.len()
         );
     }
-    println!("\nLinux Roots ({}):", report.linux_roots.len());
+    println!("\nVolumes & Linux Roots ({}):", report.linux_roots.len());
     for r in &report.linux_roots {
         println!(
-            "  - {} [{} / {}] {} ({}){}",
+            "  - {} [{} | {} / {}] {} ({}){}",
             r.device,
+            r.volume_badge(),
             r.fstype,
             r.container.label(),
             r.label,
@@ -148,6 +157,32 @@ fn main() -> ExitCode {
     if list_mode {
         print_summary(&report);
         return ExitCode::SUCCESS;
+    }
+
+    let has_wayland = env::var("WAYLAND_DISPLAY")
+        .map(|v| !v.trim().is_empty())
+        .unwrap_or(false);
+    let has_x11 = env::var("DISPLAY")
+        .map(|v| !v.trim().is_empty())
+        .unwrap_or(false);
+
+    if current_is_root() && !has_wayland {
+        eprintln!(
+            "ammonite-recovery: please run as your normal desktop user, not with sudo.\n\
+             Running under sudo strips WAYLAND_DISPLAY and breaks Wayland GUI launch.\n\
+             The GUI stays unprivileged on Wayland and automatically elevates hardware/ZFS\n\
+             operations through /usr/libexec/ammonite-recovery-helper.\n\
+             For headless/root CLI inspection, run: ammonite-recovery --list"
+        );
+        return ExitCode::FAILURE;
+    }
+
+    if !has_wayland && !has_x11 {
+        eprintln!(
+            "ammonite-recovery: no graphical display found (WAYLAND_DISPLAY and DISPLAY are unset).\n\
+             For CLI inspection, run: ammonite-recovery --list"
+        );
+        return ExitCode::FAILURE;
     }
 
     let options = eframe::NativeOptions {

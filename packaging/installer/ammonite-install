@@ -434,7 +434,8 @@ EOF
 step "remove live-only bits; casper + initramfs-tools -> dracut + zfs-dracut (offline .debs)"
 rm -f "$TARGET/etc/casper.conf" "$TARGET/etc/systemd/system/casper-md5check.service" \
       "$TARGET/etc/initramfs-tools/hooks/ammonite-verity" "$TARGET/usr/share/initramfs-tools/scripts/ammonite-verity-functions" \
-      "$TARGET/usr/share/applications/ammonite-install.desktop" "$TARGET/etc/skel/Desktop/Install Ammonite OS.desktop"
+      "$TARGET/usr/share/applications/ammonite-install.desktop" "$TARGET/etc/skel/Desktop/Install Ammonite OS.desktop" \
+      "$TARGET/etc/skel/Desktop/Ammonite Recovery.desktop"
 rmdir "$TARGET/etc/skel/Desktop" 2>/dev/null || true
 mkdir -p "$TARGET/tmp/ammonite-debs"; cp "$SHARE"/debs/*.deb "$TARGET/tmp/ammonite-debs/"
 # apt-get install of local .debs fails offline ("Pathname to install is not absolute": the same systemd-cryptsetup

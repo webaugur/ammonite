@@ -1,5 +1,6 @@
 use std::process::Command;
 
+use crate::helper_client::{current_is_root, run_privileged_helper};
 use crate::model::{
     ActionPlan, ContainerKind, ExecutionResult, KernelImage, KernelSource, LinuxRoot,
     PlannedCommand, ZfsBootEnv, ZfsSnapshot,
@@ -81,9 +82,7 @@ pub fn plan_kexec_zfs_be(
         KernelSource::LiveIsoFallback => "Live ISO kernel fallback",
     };
     let kernel_info = format!(
-        "{} ({})
-  vmlinuz: {}
-  initrd:  {}",
+        "{} ({})\n  vmlinuz: {}\n  initrd:  {}",
         kernel.version,
         source_label,
         kernel.vmlinuz,
@@ -108,6 +107,12 @@ pub fn plan_kexec_linux_root(
     live_kernel: Option<&KernelImage>,
     extra_cmdline: &str,
 ) -> Result<ActionPlan, String> {
+    if !root.is_linux_bootable() {
+        return Err(format!(
+            "Volume '{}' ({}) is not a Linux root filesystem and cannot be booted via Linux kexec",
+            root.label, root.fstype
+        ));
+    }
     validate_device_path(&root.device)?;
     validate_cmdline_fragment(extra_cmdline)?;
     let kernel = pick_kernel(root.kernel.as_ref(), live_kernel)?;
@@ -135,9 +140,7 @@ pub fn plan_kexec_linux_root(
         KernelSource::LiveIsoFallback => "Live ISO kernel fallback",
     };
     let kernel_info = format!(
-        "{} ({})
-  vmlinuz: {}
-  initrd:  {}",
+        "{} ({})\n  vmlinuz: {}\n  initrd:  {}",
         kernel.version,
         source_label,
         kernel.vmlinuz,
@@ -304,14 +307,21 @@ pub fn plan_mount_linux_root(
     mountpoint: &str,
     read_write: bool,
 ) -> Result<ActionPlan, String> {
+    if !root.is_mountable() {
+        return Err(format!(
+            "Volume '{}' ({}) cannot be mounted directly; use the ZFS Pools or mdraid tools instead",
+            root.label, root.fstype
+        ));
+    }
     validate_device_path(&root.device)?;
     validate_mountpoint(mountpoint)?;
 
+    let effective_rw = read_write && root.fstype != "iso9660";
     let mut commands = Vec::new();
     let mount_dev = if root.container == ContainerKind::Luks {
         let mapper_name = format!("ammonite-luks-{}", sanitize_mount_slug(&root.label));
         let mut args = vec!["open".into()];
-        if !read_write {
+        if !effective_rw {
             args.push("--readonly".into());
         }
         args.push(root.device.clone());
@@ -332,7 +342,7 @@ pub fn plan_mount_linux_root(
         format!("Create mount directory {}", mountpoint),
     ));
 
-    let mode = if read_write { "rw" } else { "ro" };
+    let mode = if effective_rw { "rw" } else { "ro" };
     commands.push(PlannedCommand::new(
         "mount",
         vec!["-o".into(), mode.into(), mount_dev.clone(), mountpoint.to_string()],
@@ -340,7 +350,7 @@ pub fn plan_mount_linux_root(
             "Mount {} at {} ({})",
             mount_dev,
             mountpoint,
-            if read_write { "READ-WRITE" } else { "read-only" }
+            if effective_rw { "READ-WRITE" } else { "read-only" }
         ),
     ));
 
@@ -348,28 +358,113 @@ pub fn plan_mount_linux_root(
         title: format!(
             "Mount {} ({})",
             root.label,
-            if read_write { "Read-Write" } else { "Read-Only" }
+            if effective_rw { "Read-Write" } else { "Read-Only" }
         ),
         summary: format!("Mounts {} at {}.", root.device, mountpoint),
         kernel_info: None,
         cmdline: None,
         commands,
-        dangerous: read_write,
+        dangerous: effective_rw,
     })
+}
+
+/// Translate a PlannedCommand into validated `ammonite-recovery-helper` arguments
+/// so the GUI never needs to run as root.
+pub fn planned_command_to_helper_args(cmd: &PlannedCommand) -> Result<Vec<String>, String> {
+    let args: Vec<&str> = cmd.args.iter().map(String::as_str).collect();
+    match (cmd.program.as_str(), args.as_slice()) {
+        ("zpool", ["import", "-N", "-R", MOUNT_BASE, pool]) => {
+            Ok(vec!["zpool-import".into(), (*pool).into()])
+        }
+        ("zpool", ["import", "-N", "-R", MOUNT_BASE, "-o", "readonly=on", pool]) => Ok(vec![
+            "zpool-import".into(),
+            (*pool).into(),
+            "--readonly".into(),
+        ]),
+        ("zpool", ["export", pool]) => Ok(vec!["zpool-export".into(), (*pool).into()]),
+        ("zfs", ["clone", "-o", "mountpoint=/", "-o", "canmount=noauto", snap, target]) => Ok(vec![
+            "zfs-clone".into(),
+            (*snap).into(),
+            (*target).into(),
+        ]),
+        ("zfs", ["promote", ds]) => Ok(vec!["zfs-promote".into(), (*ds).into()]),
+        ("zfs", ["set", "org.zfsbootmenu:active=on", ds]) => {
+            Ok(vec!["zfs-set-active".into(), (*ds).into()])
+        }
+        ("mkdir", ["-p", mp]) => Ok(vec!["mkdir".into(), (*mp).into()]),
+        ("mount", ["-t", "zfs", "-o", mode, target, mp]) => {
+            let short = match *mode {
+                "ro,zfsutil" => "ro",
+                "rw,zfsutil" => "rw",
+                other => return Err(format!("Unsupported ZFS mount options: {}", other)),
+            };
+            Ok(vec![
+                "mount-zfs".into(),
+                (*target).into(),
+                (*mp).into(),
+                short.into(),
+            ])
+        }
+        ("mount", ["-o", mode, dev, mp]) if *mode == "ro" || *mode == "rw" => Ok(vec![
+            "mount-dev".into(),
+            (*dev).into(),
+            (*mp).into(),
+            (*mode).into(),
+        ]),
+        ("umount", [mp]) => Ok(vec!["umount".into(), (*mp).into()]),
+        ("cryptsetup", ["open", dev, mapper]) => Ok(vec![
+            "cryptsetup-open".into(),
+            (*dev).into(),
+            (*mapper).into(),
+        ]),
+        ("cryptsetup", ["open", "--readonly", dev, mapper]) => Ok(vec![
+            "cryptsetup-open".into(),
+            (*dev).into(),
+            (*mapper).into(),
+            "--readonly".into(),
+        ]),
+        ("kexec", ["-l", vmlinuz, cmdline_arg]) => {
+            let cmdline = cmdline_arg
+                .strip_prefix("--command-line=")
+                .ok_or_else(|| format!("Unexpected kexec argument: {}", cmdline_arg))?;
+            Ok(vec![
+                "kexec-load".into(),
+                (*vmlinuz).into(),
+                cmdline.into(),
+            ])
+        }
+        ("kexec", ["-l", vmlinuz, initrd_arg, cmdline_arg]) => {
+            let initrd = initrd_arg
+                .strip_prefix("--initrd=")
+                .ok_or_else(|| format!("Unexpected kexec initrd argument: {}", initrd_arg))?;
+            let cmdline = cmdline_arg
+                .strip_prefix("--command-line=")
+                .ok_or_else(|| format!("Unexpected kexec cmdline argument: {}", cmdline_arg))?;
+            Ok(vec![
+                "kexec-load".into(),
+                (*vmlinuz).into(),
+                cmdline.into(),
+                "--initrd".into(),
+                initrd.into(),
+            ])
+        }
+        ("kexec", ["-e"]) => Ok(vec!["kexec-exec".into()]),
+        ("sync", []) => Ok(vec!["sync".into()]),
+        _ => Err(format!(
+            "Command '{}' is not allowlisted for ammonite-recovery-helper",
+            cmd.to_display_string()
+        )),
+    }
 }
 
 pub fn execute_plan(plan: &ActionPlan, dry_run: bool) -> ExecutionResult {
     let mut log = String::new();
-    log.push_str(&format!("=== {} ===
-", plan.title));
+    log.push_str(&format!("=== {} ===\n", plan.title));
     if dry_run {
-        log.push_str("[DRY-RUN] No commands were executed.
-");
+        log.push_str("[DRY-RUN] No commands were executed.\n");
         for (i, cmd) in plan.commands.iter().enumerate() {
             log.push_str(&format!(
-                "  {}. # {}
-     {}
-",
+                "  {}. # {}\n     {}\n",
                 i + 1,
                 cmd.description,
                 cmd.to_display_string()
@@ -382,13 +477,22 @@ pub fn execute_plan(plan: &ActionPlan, dry_run: bool) -> ExecutionResult {
         };
     }
 
+    let is_root = current_is_root();
     for (i, cmd) in plan.commands.iter().enumerate() {
-        log.push_str(&format!(
-            "$ {}
-",
-            cmd.to_display_string()
-        ));
-        match Command::new(&cmd.program).args(&cmd.args).output() {
+        log.push_str(&format!("$ {}\n", cmd.to_display_string()));
+        let output_res = if is_root {
+            Command::new(&cmd.program)
+                .args(&cmd.args)
+                .output()
+                .map_err(|e| format!("Failed to spawn '{}': {}", cmd.program, e))
+        } else {
+            match planned_command_to_helper_args(cmd) {
+                Ok(helper_args) => run_privileged_helper(&helper_args, true),
+                Err(e) => Err(e),
+            }
+        };
+
+        match output_res {
             Ok(out) => {
                 if !out.stdout.is_empty() {
                     log.push_str(&String::from_utf8_lossy(&out.stdout));
@@ -404,8 +508,7 @@ pub fn execute_plan(plan: &ActionPlan, dry_run: bool) -> ExecutionResult {
                 }
                 if !out.status.success() {
                     log.push_str(&format!(
-                        "[ERROR] Step {} ({}) exited with status {}.
-",
+                        "[ERROR] Step {} ({}) exited with status {}.\n",
                         i + 1,
                         cmd.program,
                         out.status
@@ -418,11 +521,7 @@ pub fn execute_plan(plan: &ActionPlan, dry_run: bool) -> ExecutionResult {
                 }
             }
             Err(e) => {
-                log.push_str(&format!(
-                    "[ERROR] Failed to spawn '{}': {}
-",
-                    cmd.program, e
-                ));
+                log.push_str(&format!("[ERROR] {}\n", e));
                 return ExecutionResult {
                     ok: false,
                     dry_run: false,
@@ -432,8 +531,7 @@ pub fn execute_plan(plan: &ActionPlan, dry_run: bool) -> ExecutionResult {
         }
     }
 
-    log.push_str("[OK] All steps completed.
-");
+    log.push_str("[OK] All steps completed.\n");
     ExecutionResult {
         ok: true,
         dry_run: false,

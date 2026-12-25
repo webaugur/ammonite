@@ -221,3 +221,155 @@ fn test_command_builders_and_dry_run() {
     assert_eq!(mount_luks.commands[0].program, "cryptsetup");
     assert!(mount_luks.commands[0].args.contains(&"--readonly".to_string()));
 }
+
+#[test]
+fn widened_lsblk_volumes_and_badges() {
+    let sample = r#"{
+        "blockdevices": [
+            {
+                "name": "sdd",
+                "path": "/dev/sdd",
+                "type": "disk",
+                "size": "1.5T",
+                "children": [
+                    {
+                        "name": "sdd1",
+                        "path": "/dev/sdd1",
+                        "fstype": "vfat",
+                        "uuid": "53DC-4D24",
+                        "label": "EFI",
+                        "partlabel": "EFI System Partition",
+                        "size": "4G",
+                        "type": "part",
+                        "pkname": "sdd"
+                    },
+                    {
+                        "name": "sdd4",
+                        "path": "/dev/sdd4",
+                        "fstype": "zfs_member",
+                        "uuid": "111122223333",
+                        "label": "rpool",
+                        "size": "1.4T",
+                        "type": "part",
+                        "pkname": "sdd"
+                    }
+                ]
+            },
+            {
+                "name": "sde",
+                "path": "/dev/sde",
+                "type": "disk",
+                "size": "120G",
+                "children": [
+                    {
+                        "name": "sde1",
+                        "path": "/dev/sde1",
+                        "fstype": "ntfs",
+                        "uuid": "AABBCCDD",
+                        "label": "Windows",
+                        "size": "80G",
+                        "type": "part",
+                        "pkname": "sde"
+                    },
+                    {
+                        "name": "sde2",
+                        "path": "/dev/sde2",
+                        "fstype": "vfat",
+                        "uuid": "1234-5678",
+                        "label": "DOSBOOT",
+                        "size": "4G",
+                        "type": "part",
+                        "pkname": "sde"
+                    },
+                    {
+                        "name": "sde3",
+                        "path": "/dev/sde3",
+                        "fstype": "exfat",
+                        "uuid": "9999-AAAA",
+                        "label": "Transfer",
+                        "size": "32G",
+                        "type": "part",
+                        "pkname": "sde"
+                    },
+                    {
+                        "name": "sde4",
+                        "path": "/dev/sde4",
+                        "fstype": "iso9660",
+                        "uuid": "2026-12-25",
+                        "label": "AMMONITE_2604",
+                        "size": "1.8G",
+                        "type": "part",
+                        "pkname": "sde"
+                    }
+                ]
+            }
+        ]
+    }"#;
+
+    let vols = parse_lsblk_json(sample).expect("parse widened lsblk");
+    assert_eq!(vols.len(), 6);
+
+    assert_eq!(vols[0].volume_badge(), "EFI / FAT");
+    assert!(!vols[0].is_linux_bootable());
+    assert!(vols[0].is_mountable());
+    assert!(!vols[0].needs_live_kernel_fallback);
+
+    assert_eq!(vols[1].volume_badge(), "ZFS member");
+    assert!(!vols[1].is_linux_bootable());
+    assert!(!vols[1].is_mountable());
+
+    assert_eq!(vols[2].volume_badge(), "Windows / NTFS");
+    assert!(vols[2].is_mountable());
+
+    assert_eq!(vols[3].volume_badge(), "FAT / DOS");
+    assert_eq!(vols[4].volume_badge(), "exFAT");
+    assert_eq!(vols[5].volume_badge(), "ISO / Optical");
+
+    // Non-Linux volumes reject kexec cleanly
+    let report = builtin_mock_fixture();
+    let live = report.live_kernel.as_ref();
+    assert!(plan_kexec_linux_root(&vols[0], live, "").is_err());
+    assert!(plan_kexec_linux_root(&vols[1], live, "").is_err());
+    assert!(plan_kexec_linux_root(&vols[2], live, "").is_err());
+
+    // ZFS member rejects direct mount; ISO 9660 forces read-only mount
+    let mp = default_mountpoint_for("testvol");
+    assert!(plan_mount_linux_root(&vols[1], &mp, false).is_err());
+    let iso_plan = plan_mount_linux_root(&vols[5], &mp, true).expect("iso9660 mount");
+    assert!(!iso_plan.dangerous);
+    assert!(iso_plan.commands.last().unwrap().args.contains(&"ro".to_string()));
+}
+
+#[test]
+fn helper_arg_translation_and_validators() {
+    use ammonite_recovery::commands::planned_command_to_helper_args;
+    use ammonite_recovery::validate::{validate_kernel_path, validate_luks_mapper_name};
+
+    assert!(validate_luks_mapper_name("ammonite-luks-Fedora_Root").is_ok());
+    assert!(validate_luks_mapper_name("arbitrary-name").is_err());
+    assert!(validate_luks_mapper_name("ammonite-luks-bad/name").is_err());
+
+    assert!(validate_kernel_path("/boot/vmlinuz-7.0.0-56-generic").is_ok());
+    assert!(validate_kernel_path("relative/vmlinuz").is_err());
+    assert!(validate_kernel_path("/boot/../etc/shadow").is_err());
+
+    let report = builtin_mock_fixture();
+    let live = report.live_kernel.as_ref();
+    let be0 = &report.zfs_boot_envs[0];
+
+    let plans = vec![
+        plan_kexec_zfs_be(be0, None, live, "").unwrap(),
+        plan_kexec_linux_root(&report.linux_roots[0], live, "").unwrap(),
+        plan_clone_snapshot(&be0.snapshots[0], "rpool/ROOT/ammonite-recovery", true).unwrap(),
+        plan_mount_zfs("tank", false, "tank/ROOT/sys", &default_mountpoint_for("tank"), false).unwrap(),
+        plan_mount_linux_root(&report.linux_roots[2], &default_mountpoint_for("luks"), false).unwrap(),
+    ];
+
+    for plan in &plans {
+        for cmd in &plan.commands {
+            let hargs = planned_command_to_helper_args(cmd)
+                .unwrap_or_else(|e| panic!("failed to map '{}': {}", cmd.to_display_string(), e));
+            assert!(!hargs.is_empty());
+        }
+    }
+}
