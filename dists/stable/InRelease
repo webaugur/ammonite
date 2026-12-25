@@ -7,21 +7,21 @@ Suite: stable
 Codename: stable
 Architectures: amd64
 Components: main
-Date: Fri, 25 Dec 2026 08:18:30 GMT
+Date: Fri, 25 Dec 2026 08:29:36 UTC
 Description: Ammonite APT repository (ammonite-shell, ammonite-replace-nautilus, ammonite-purge-nautilus, ammonite-desktop, ammonite-recent-nanny, ammonite-shell-all, ammonite-chrome, ammonite-themes-unix, ammonite-top-menubar, ammonite-dumper)
 MD5Sum:
- 3ce95a33a026c84e3da109ec59508202    74155 main/binary-amd64/Packages
- d024dd6d9eb8d288c14ef2dacea1083d    16195 main/binary-amd64/Packages.gz
+ ed09df1b91ac35e06495c408ca8bb5b3    75292 main/binary-amd64/Packages
+ 140412f9268ad8ab4ffb97865e74b590    16312 main/binary-amd64/Packages.gz
 SHA256:
- dc514dde294690925681ad10e66b78ae4bdde8f6864681585b9c2b3f79575902    74155 main/binary-amd64/Packages
- 71cbd097fe532f80ae6275ad5e8cc5276a4137b00ce49dff4e40f4ac4e91a23e    16195 main/binary-amd64/Packages.gz
+ 576a855f6f129747e13c9b5abebc633fd135ebd3db1a9a080a91c3740a7d9863    75292 main/binary-amd64/Packages
+ 618253a62d42cbc7f2a608c2dc069d77f340d638e9096bf37b997fbafd721ddc    16312 main/binary-amd64/Packages.gz
 SHA512:
- e12bb041b87672b953889cfe833c2154c5a8c0cd7ae936d9669454fb93544853590a754da9f219dc14d90aa00dabd4dcd3d5c9c8963f8adaead26dc22e67839d    74155 main/binary-amd64/Packages
- fdda4c7b459e55a03acb7313d968db5a49a678ce5ccfe79a5667c0dfeabfe05973da1aa8468f6b60261710e2bff2d07c90c4684ede64323a02db371c29edfa91    16195 main/binary-amd64/Packages.gz
+ 6d8d0eec2bfa3691ae1b7e110cc04725b23585b22fc6210973731ec8dbd17d65d175310fc1369f10a5ca911b39d7beb7d8a3521d483f7baad3f7ddfc443a46ab    75292 main/binary-amd64/Packages
+ 5521926524c0aeb7103802172c23a01a91d23bb42c070e1b43e26a2d1fa4290679b5c47f8fe53bed7e618cfa527c5ba92b97c811d9749c97f77d29f118a83fa0    16312 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCay4m1gAKCRClnaRgsZWL
-9no4AP0QKSLnmslKxt+jgD5IrLNInyp6uGNfQ1zxtQfPmEQQ0gEAh6dJ8JNpbLcN
-27vJTvO8x6PeAutVLaD23/BCO1rbYAQ=
-=kWGG
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCay4pcAAKCRClnaRgsZWL
+9jp4AQDD+Audi4FS513OoFOPp0xiDu/Hjh4dJDtdJz1kQFA8AwEA1UA0x/o9NwcF
+W3hBlx+B+1m+rEsFYGSimx5Q9hM2ogg=
+=FUq7
 -----END PGP SIGNATURE-----
