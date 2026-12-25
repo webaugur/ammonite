@@ -2,16 +2,16 @@ Origin: Ammonite
 Label: Ammonite
 Suite: stable
 Codename: stable
-Date: Fri, 25 Dec 2026 11:13:05 GMT
+Date: Fri, 25 Dec 2026 11:33:40 GMT
 Architectures: amd64
 Components: main
 Description: Ammonite OS APT Repository
 MD5Sum:
- ba10e9f9fd986dd72781aa2c7d9ac592    90172 main/binary-amd64/Packages
- 6633ac62fb488fe4ef3f8c717214fa62    19510 main/binary-amd64/Packages.gz
+ 185fa71a279242373b37b609f97e0b44    91182 main/binary-amd64/Packages
+ 0ea2b7c2f5271ec3bcaf67afc472bb28    19846 main/binary-amd64/Packages.gz
 SHA256:
- d75db6f12eb001ab3d24539c9c5e49f27c2d7b729586112789775b9761c7db71    90172 main/binary-amd64/Packages
- 8377279a8336e71855eb8f94c926592d6164512dc04568dfe37bed964823508c    19510 main/binary-amd64/Packages.gz
+ ef1b6e80c55fb1960b3951d7e30da6bc279911afb7202f4e47e5b8f0c97a0a30    91182 main/binary-amd64/Packages
+ 951e3e80a3b54fa7646731dcfbbd19164df963f3b8aae4335415bb8600e75637    19846 main/binary-amd64/Packages.gz
 SHA512:
- 15ba61c592919f2b637bdbf3c9e8d6cda8a3c64e328a4328563457c55602933d774d38ae892a94768b4c36b1db2910963ed835302fa6516dc05051ce1080e5a2    90172 main/binary-amd64/Packages
- 7786b92ae16690b2e4bc6152f590050f8443c3898549d51b4b064c2126866845734c81719b45b801d18bc4db954fdf24f00f3ba3000c6dee2e873eb2fc609298    19510 main/binary-amd64/Packages.gz
+ 8d8db5cf2c35d56741d190ed70415f65372cd5e25fad75eee66a3b4f8fb340ab7e13f6355b7ba27787adcc8c8c4c5b129cb634b11ba6a57f1e31f34d91049e7e    91182 main/binary-amd64/Packages
+ e9dd22bf6eead1a1c277ffa16dac0f5e2e5442c399c88c2ef5650fa33898e2689ec4bc8b748d898be65dc574a3a7b656e34af693f3209f3aa982159206cc87e1    19846 main/binary-amd64/Packages.gz

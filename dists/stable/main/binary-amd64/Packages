@@ -896,6 +896,28 @@ Description: Keep GTK Recent Files clean and trimmed (Ammonite addon)
  rewritten only when something changed, atomically and with mode 0600.
  Settings go in ~/.config/ammonite/recent-nanny.conf.
 
+Package: ammonite-recovery
+Version: 0.1.0-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 7912
+Depends: libc6 (>= 2.43), libgcc-s1 (>= 4.2), util-linux
+Recommends: zfsutils-linux, kexec-tools, cryptsetup-bin, lvm2, mdadm, efibootmgr
+Filename: pool/main/a/ammonite-recovery/ammonite-recovery_0.1.0-1_amd64.deb
+Size: 2596332
+MD5sum: e76ac970e293969c0f8d9ba4db28a45e
+SHA1: 442e03a371af56b3ac48439bbf5da321de081693
+SHA256: 13f42a50355afdb351883dc2b6cb68d799c033dce118c84ac3f9675b68514c7a
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Graphical universal recovery root and ZFS snapshot selector
+ Rust + egui recovery tool for Ammonite OS Live media and installed systems.
+ Discovers ZFS pools, boot environments, snapshots, and Linux roots (ext4,
+ btrfs, xfs, LUKS, LVM, mdraid), and supports modal-confirmed kexec boot
+ (with Live ISO kernel fallback), ZFS snapshot cloning/promotion, and
+ read-only-by-default recovery mounts.
+
 Package: ammonite-replace-nautilus
 Version: 0.4.1-1
 Architecture: all
