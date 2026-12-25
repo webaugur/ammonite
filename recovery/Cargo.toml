@@ -1,0 +1,20 @@
+[package]
+name = "ammonite-recovery"
+version = "0.1.0"
+edition = "2021"
+description = "Graphical universal recovery root and ZFS snapshot selector for Ammonite OS"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "ammonite_recovery"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ammonite-recovery"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.31", default-features = false, features = ["glow", "x11", "wayland", "default_fonts"] }
+egui = "0.31"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Ammonite Recovery
+GenericName=Universal Recovery Root & ZFS Snapshot Selector
+Comment=Discover, mount, clone, or kexec-boot ZFS boot environments, snapshots, and Linux roots
+Exec=ammonite-recovery
+Icon=drive-harddisk-system
+Terminal=false
+Categories=System;Utility;
+Keywords=recovery;zfs;snapshot;kexec;boot;rescue;luks;lvm;btrfs;
