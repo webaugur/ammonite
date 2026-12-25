@@ -16,18 +16,12 @@ python3 -m py_compile "$SRC/ammonite-time-slider"
 sh -n "$SRC/nautilus-script-time-slider"
 
 rm -rf "$ROOT"
-mkdir -p "$ROOT/DEBIAN"   "$ROOT/usr/bin"   "$ROOT/usr/share/applications"   "$ROOT/usr/share/doc/$PKG"   "$ROOT/etc/skel/.local/share/nautilus/scripts"   "$ROOT/etc/ammonite"
+mkdir -p "$ROOT/DEBIAN"   "$ROOT/usr/bin"   "$ROOT/usr/share/applications"   "$ROOT/usr/share/doc/$PKG"   "$ROOT/etc/skel/.local/share/nautilus/scripts"
 chmod 755 "$ROOT" "$ROOT/DEBIAN"
 
 install -m 755 "$SRC/ammonite-time-slider" "$ROOT/usr/bin/ammonite-time-slider"
 install -m 644 "$SRC/com.webaugur.Ammonite.TimeSlider.desktop"   "$ROOT/usr/share/applications/com.webaugur.Ammonite.TimeSlider.desktop"
 install -m 755 "$SRC/nautilus-script-time-slider"   "$ROOT/etc/skel/.local/share/nautilus/scripts/Time Slider"
-install -m 644 "$SRC/snapshot.conf" "$ROOT/etc/ammonite/snapshot.conf"
-
-cat > "$ROOT/DEBIAN/conffiles" <<'EOC'
-/etc/ammonite/snapshot.conf
-EOC
-
 cat > "$ROOT/DEBIAN/postinst" <<'EOS'
 #!/bin/sh
 set -e
@@ -51,7 +45,7 @@ cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
 $PKG (0.1.1-1) stable; urgency=medium
 
   * Use ammonite-snapshot instead of sanoid: depend on ammonite-snapshot,
-    ship the templates as /etc/ammonite/snapshot.conf, and enable
+    leave the templates to ammonite-snapshot (/etc/ammonite/snapshot.conf), and enable
     ammonite-snapshot.timer instead of sanoid.timer.
 
  -- David L Norris <dave@webaugur.com>  $(date -R)
@@ -82,8 +76,8 @@ Homepage: https://github.com/webaugur/ammonite
 Description: ZFS snapshot Time Slider browser for Ammonite OS
  OpenSolaris-inspired Time Slider GUI for browsing, comparing, and restoring
  earlier versions of files and folders from ZFS snapshots (.zfs/snapshot).
- Ships the desktop launcher, Files right-click Scripts entry, and template
- /etc/ammonite/snapshot.conf configuration.
+ Ships the desktop launcher and Files right-click Scripts entry. The snapshot templates live in
+ ammonite-snapshot (/etc/ammonite/snapshot.conf).
 EOC
 
 mkdir -p "$OUT"
