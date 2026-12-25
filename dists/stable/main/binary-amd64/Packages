@@ -434,6 +434,28 @@ Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
  windows. DING is not disabled automatically; switch with gnome-extensions.
 
 Package: ammonite-desktop
+Version: 0.4.21-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 80
+Depends: ammonite-shell (>= 0.4.16-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-5), ammonite-splash (>= 0.1.14-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs, dracut, ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Enhances: ammonite-shell
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.21-1_all.deb
+Size: 28316
+MD5sum: 0617805cd960f9fc3ad792235fdf98cd
+SHA1: 4cd32b6fdc8bd311ec1b87a6ffda48c7ea546bea
+SHA256: 5df4565cae4b948bfcbc24f8f8e48d46c9834cbc4de79800a87b2af9ee4778a7
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-desktop
 Version: 0.4.7-1
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
@@ -731,6 +753,25 @@ Size: 372468
 MD5sum: 6bb959cdff0c743c9495151d22247b69
 SHA1: 440df7f7ffcb366c6aa7172fd21752222fbfadc9
 SHA256: 5b8d54a12c211b0539a6a374573341dad6d442fe6003f9075550063b66fe660b
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite OS Live ISO ZFS-root installer
+ Whole-disk ZFS-root installer for Ammonite OS Live media, setting up ZFS
+ pools, boot environments, Time Slider, zram, and direct-EFI UKI boot.
+ Intended for Live ISO images rather than installed systems.
+
+Package: ammonite-installer
+Version: 0.1.2-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 440
+Depends: zfsutils-linux, dosfstools, gdisk, efibootmgr, systemd-ukify, systemd-boot-efi, rsync, debootstrap
+Filename: pool/main/a/ammonite-installer/ammonite-installer_0.1.2-1_all.deb
+Size: 372484
+MD5sum: 07836c9583ea7bfe1dff42fd53298a17
+SHA1: 90ad8780cbd4de8d6e42b99de7a8ad008a55cffe
+SHA256: 6b99133bb2697b03aaf62169c5e05a783a2a0cc42e82bd31d8b49fb317c3e16b
 Section: admin
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite
@@ -1154,6 +1195,32 @@ Description: live folder metadata for the Ammonite spatial file manager
  annotations live in a per-volume SQLite database (<mount>/.ammonite-meta.db)
  so they travel with the disk. Ammonite's Properties window reads both.
 
+Package: ammonite-snapshot
+Version: 0.1.0-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 548
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), zfsutils-linux, systemd
+Conflicts: sanoid
+Replaces: sanoid
+Filename: pool/main/a/ammonite-snapshot/ammonite-snapshot_0.1.0-1_amd64.deb
+Size: 214832
+MD5sum: 9fea324761c4751b2a14ac10d91b5fce
+SHA1: 97867d272b756a98ac1da7b38760d751152bfbb2
+SHA256: 3b75988938e8d5801c449e56d01111c0d9a7b881cf1c896a331b4198d4846f6e
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Minimal Rust ZFS snapshot manager for Ammonite OS
+ Policy-driven ZFS snapshot manager that replaces sanoid for Ammonite Time
+ Slider rolling snapshots without Perl or cron. Creates and prunes snapshots
+ named autosnap_YYYY-MM-DD_HH:MM:SS_<tier> (UTC), the same names sanoid uses,
+ so ammonite-time-slider keeps finding them. Reads
+ /etc/ammonite/snapshot.conf (sanoid.conf syntax) and falls back to
+ /etc/sanoid/sanoid.conf when the new file lists no datasets. Only autosnap_*
+ snapshots are managed; beadm, nanny, ZFSBootMenu and manual snapshots are
+ never touched. Runs from ammonite-snapshot.timer every 15 minutes.
+
 Package: ammonite-sound-nanny
 Version: 0.1.0-1
 Architecture: all
@@ -1345,6 +1412,26 @@ Description: ZFS snapshot Time Slider browser for Ammonite OS
  earlier versions of files and folders from ZFS snapshots (.zfs/snapshot).
  Ships the desktop launcher, Files right-click Scripts entry, and template
  /etc/sanoid/sanoid.conf configuration.
+
+Package: ammonite-time-slider
+Version: 0.1.1-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 64
+Depends: ammonite-snapshot, python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1
+Filename: pool/main/a/ammonite-time-slider/ammonite-time-slider_0.1.1-1_all.deb
+Size: 18020
+MD5sum: 539e48cb2073a3cfd420828bf3c5f492
+SHA1: e074e2fe683c45c7d2fd4bcfb6278d9159e523be
+SHA256: 034ee9e9ce8e73f859fc7c89a111c2d5609e485b5e1ba5f6ab4f3eda84011e9d
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: ZFS snapshot Time Slider browser for Ammonite OS
+ OpenSolaris-inspired Time Slider GUI for browsing, comparing, and restoring
+ earlier versions of files and folders from ZFS snapshots (.zfs/snapshot).
+ Ships the desktop launcher and Files right-click Scripts entry. The snapshot templates live in
+ ammonite-snapshot (/etc/ammonite/snapshot.conf).
 
 Package: ammonite-top-menubar
 Version: 2.0-1
