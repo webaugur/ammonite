@@ -73,15 +73,19 @@ fn test_parse_lsblk_json_variants() {
     }"#;
 
     let roots = parse_lsblk_json(sample).expect("parse lsblk");
-    assert_eq!(roots.len(), 4);
-    assert_eq!(roots[0].fstype, "ext4");
+    assert_eq!(roots.len(), 5);
+    assert_eq!(roots[0].fstype, "vfat");
     assert_eq!(roots[0].container, ContainerKind::Direct);
-    assert_eq!(roots[1].fstype, "crypto_LUKS");
-    assert_eq!(roots[1].container, ContainerKind::Luks);
-    assert_eq!(roots[2].fstype, "xfs");
-    assert_eq!(roots[2].container, ContainerKind::Lvm);
-    assert_eq!(roots[3].fstype, "btrfs");
-    assert_eq!(roots[3].container, ContainerKind::MdRaid);
+    assert!(!roots[0].is_linux_bootable());
+    assert!(roots[0].is_mountable());
+    assert_eq!(roots[1].fstype, "ext4");
+    assert_eq!(roots[1].container, ContainerKind::Direct);
+    assert_eq!(roots[2].fstype, "crypto_LUKS");
+    assert_eq!(roots[2].container, ContainerKind::Luks);
+    assert_eq!(roots[3].fstype, "xfs");
+    assert_eq!(roots[3].container, ContainerKind::Lvm);
+    assert_eq!(roots[4].fstype, "btrfs");
+    assert_eq!(roots[4].container, ContainerKind::MdRaid);
 }
 
 #[test]
