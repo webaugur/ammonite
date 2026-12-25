@@ -3,7 +3,7 @@
 
 Scrub through the ZFS snapshots of any file or folder (the read-only copies under <dataset>/.zfs/snapshot),
 see what changed against now, open an old version, compare text files, or restore a copy next to the
-original (never overwrites anything). Snapshots come from sanoid (autosnap_*), beadm, or anything else.
+original (never overwrites anything). Snapshots come from ammonite-snapshot or sanoid (autosnap_*), beadm, or anything else.
 
   ammonite-time-slider [PATH|file:///URI]        (no argument: current directory)
   ammonite-time-slider --list PATH               print the versions as text (no GUI)
@@ -19,7 +19,7 @@ import urllib.parse
 
 APP_ID = "com.webaugur.Ammonite.TimeSlider"
 _NAME_PATTERNS = [
-    (re.compile(r"(\d{4})-(\d{2})-(\d{2})_(\d{2}):(\d{2}):(\d{2})"), True),   # sanoid autosnap_2026-12-12_23:15:00_hourly
+    (re.compile(r"(\d{4})-(\d{2})-(\d{2})_(\d{2}):(\d{2}):(\d{2})"), True),   # autosnap_2026-12-12_23:15:00_hourly (ammonite-snapshot / sanoid)
     (re.compile(r"(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})"), True),        # beadm-apt-20261212-231500
     (re.compile(r"(\d{4})-(\d{2})-(\d{2})"), False),                           # nanny-weekly-2026-12-12
 ]
@@ -285,7 +285,7 @@ def run_gui(path):
         def show_version(self):
             v = self.cur()
             if v is None:
-                self.when.set_text("No snapshots of this path (is it on ZFS, and is Time Slider / sanoid running?)")
+                self.when.set_text("No snapshots of this path (is it on ZFS, and is Time Slider / ammonite-snapshot running?)")
                 self.say("")
                 return
             i = self.versions.index(v)

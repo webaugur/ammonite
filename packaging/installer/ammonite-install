@@ -1,6 +1,6 @@
 #!/bin/bash
 # ammonite-install - install Ammonite OS from the running Live ISO onto a whole disk with a ZFS root,
-# Project Indiana boot environments (beadm), Time Slider snapshots (sanoid), dynamic zram swap,
+# Project Indiana boot environments (beadm), Time Slider snapshots (ammonite-snapshot), dynamic zram swap,
 # direct-EFI Unified Kernel Image boot (no GRUB) and ammonite-splash on boot and shutdown.
 #
 # Layout (the one beadm, 90indiana-be and setup-boot-environments.sh expect; DS_PREFIX is empty):
@@ -13,7 +13,7 @@
 #                      rpool/ROOT            none  canmount=off
 #                      rpool/ROOT/ammonite   /     canmount=noauto  (bootfs; the original boot environment)
 #                      rpool/USERDATA        none  canmount=off
-#                      rpool/USERDATA/home   /home                  (Time Slider: sanoid "timeslider" template)
+#                      rpool/USERDATA/home   /home                  (Time Slider: ammonite-snapshot "timeslider" template)
 #                      rpool/USERDATA/root   /root
 # The root tree is copied offline from the Live ISO's read-only squashfs (no network needed). In the new
 # system casper and initramfs-tools are replaced by dracut + zfs-dracut (the .debs ship on the ISO in
@@ -269,7 +269,7 @@ Ammonite OS install plan ($MODE)
              UKI /boot/efi/EFI/Linux/ammonite-current.efi via ammonite-uki (setup-efi-uki.sh; kernel/initramfs hooks rebuild it)
              fallback copy /boot/efi/EFI/BOOT/BOOTX64.EFI; UEFI entry "Ammonite Direct EFI": $NVTXT
   Swap:      zram only (zram-swap.service: 75% of RAM, 2..32 GiB, zstd, priority 100; vm.swappiness=100)
-  Snapshots: sanoid.timer on $RPOOL/USERDATA/home, Time Slider template (15 min x4, hourly x24, daily x14, weekly x4, monthly x6)
+  Snapshots: ammonite-snapshot.timer on $RPOOL/USERDATA/home, Time Slider template (15 min x4, hourly x24, daily x14, weekly x4, monthly x6)
              beadm: ORIGINAL_BE=$BE, apt pre-invoke BE snapshots; $RPOOL/ROOT/$BE@install + $BPOOL/BOOT/$BE@install
   Finally:   zpool export $BPOOL; zpool export $RPOOL (clean first boot)
 EOF
@@ -293,7 +293,7 @@ Commands a real run executes, in order:
   chroot $TARGET: zgenhostid -f; hostname, hosts, timezone, fstab (ESP by UUID, no disk swap)
                   apt-get purge casper initramfs-tools zfs-initramfs; dpkg -i $SHARE/debs/*.deb
                   useradd -m -s /bin/bash -G <groups> $UNAME; chpasswd; ammonite-autologin User=$UNAME; zram-swap.service enabled
-                  /etc/sanoid/sanoid.conf [$RPOOL/USERDATA/home]; /etc/default/indiana-be; zfs-import-cache/-mount/-zed + zfs-import-bpool
+                  /etc/ammonite/snapshot.conf [$RPOOL/USERDATA/home]; /etc/default/indiana-be; zfs-import-cache/-mount/-zed + zfs-import-bpool
                   /etc/dracut.conf.d/{10-ammonite-install,90-ammonite-splash,91-indiana-be}.conf; dracut --force (every kernel); lsinitrd checks
                   /etc/kernel/cmdline; ammonite-uki --build-only -> EFI/Linux/ammonite-current.efi; cp -> EFI/BOOT/BOOTX64.EFI
   efibootmgr -c -d $DISK -p 1 -L "Ammonite Direct EFI" -l '\EFI\Linux\ammonite-current.efi'   (only when booted in UEFI mode)
@@ -473,12 +473,13 @@ step "zram swap (zram-swap.service + ammonite-zram-setup, same as the live sessi
 inch systemctl enable zram-swap.service
 [ -L "$TARGET/etc/systemd/system/swap.target.wants/zram-swap.service" ] || die "zram-swap.service is not enabled"
 
-step "Time Slider: sanoid on $RPOOL/USERDATA/home"
-SC=$TARGET/etc/sanoid/sanoid.conf
-mkdir -p "$TARGET/etc/sanoid"
+step "Time Slider: ammonite-snapshot on $RPOOL/USERDATA/home"
+SC=$TARGET/etc/ammonite/snapshot.conf
+mkdir -p "$TARGET/etc/ammonite"
 tmpl=$(sed -n '/^\[template_/,$p' "$SC" 2>/dev/null || true)
+[ -n "$tmpl" ] || tmpl=$(sed -n '/^\[template_/,$p' "$TARGET/etc/sanoid/sanoid.conf" 2>/dev/null || true)
 {
-  echo "# /etc/sanoid/sanoid.conf - written by ammonite-install $VERSION (IndianaDell setup-time-slider.sh layout)."
+  echo "# /etc/ammonite/snapshot.conf - written by ammonite-install $VERSION (IndianaDell setup-time-slider.sh layout; sanoid.conf syntax)."
   echo "# Only autosnap_* snapshots are pruned; beadm-* (boot environments) and @install are never touched."
   printf '\n[%s]\n\tuse_template = timeslider\n\trecursive = no\n\n' "$RPOOL/USERDATA/home"
   if [ -n "$tmpl" ]; then printf '%s\n' "$tmpl"; else
@@ -486,7 +487,7 @@ tmpl=$(sed -n '/^\[template_/,$p' "$SC" 2>/dev/null || true)
   fi
 } > "$SC.new"
 mv -f "$SC.new" "$SC"
-inch systemctl enable sanoid.timer
+inch systemctl enable ammonite-snapshot.timer
 
 step "boot environments (beadm) + ZFS import/mount at boot"
 cat > "$TARGET/etc/default/indiana-be" <<EOF

@@ -1,0 +1,12 @@
+[Unit]
+Description=Take and prune Ammonite ZFS autosnap snapshots
+Documentation=https://github.com/webaugur/ammonite
+Requires=local-fs.target
+After=local-fs.target zfs-mount.service
+ConditionPathExists=|/etc/ammonite/snapshot.conf
+ConditionPathExists=|/etc/sanoid/sanoid.conf
+
+[Service]
+Type=oneshot
+Environment=TZ=UTC
+ExecStart=/usr/sbin/ammonite-snapshot --verbose
