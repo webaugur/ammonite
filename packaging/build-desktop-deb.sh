@@ -8,12 +8,12 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-desktop
-UPSTREAM=0.4.16
+UPSTREAM=0.4.17
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 # --desktop / --close-desktop were added in ammonite-shell 0.4.0-1; the
 # transporter beam-in this package turns on at login was ported from the boot
 # preview in ammonite-shell 0.4.11-1.
-MINSHELL="${AMMONITE_MIN_SHELL:-0.4.15-1}"
+MINSHELL="${AMMONITE_MIN_SHELL:-0.4.16-1}"
 UUID=ammonite-desktop@webaugur.com
 SRC="$REPO/extensions/$UUID"
 ROOT="${TMPDIR:-/tmp}/ammonite-desktop-root"
@@ -164,7 +164,7 @@ cat > "$ROOT/etc/dconf/db/local.d/02-ammonite-polish" <<'EOF'
 # Ammonite desktop polish: land on the desktop, default dock favorites
 [org/gnome/shell]
 start-in-overview=false
-favorite-apps=['org.gnome.Nautilus.desktop', 'com.webaugur.AmmoniteChrome.desktop', 'org.gnome.Ptyxis.desktop', 'com.webaugur.Ammonite.TimeSlider.desktop', 'org.gnome.Settings.desktop']
+favorite-apps=['com.webaugur.Ammonite.desktop', 'com.webaugur.AmmoniteChrome.desktop', 'org.gnome.Ptyxis.desktop', 'com.webaugur.Ammonite.TimeSlider.desktop', 'org.gnome.Settings.desktop']
 EOF
 
 # 2026-12-18 (webaugur/ammonite#42, #43): expose ammonite-chrome's Cherokee Seven Clans

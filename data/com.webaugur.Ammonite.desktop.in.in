@@ -10,6 +10,7 @@ Terminal=false
 Type=Application
 DBusActivatable=true
 StartupNotify=true
+StartupWMClass=com.webaugur.Ammonite
 Categories=GNOME;GTK;Utility;Core;FileManager;
 X-GNOME-UsesNotifications=true
 Actions=new-window;
