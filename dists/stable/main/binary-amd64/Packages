@@ -428,6 +428,38 @@ Description: DTrace-style eBPF/bpftrace toolkit for Ammonite OS
  subcommands and ships 7 custom ZFS/I/O/syscall bpftrace scripts under
  /usr/share/indiana-dtrace/.
 
+Package: ammonite-dumper
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 76
+Depends: gnome-shell (>= 45), bash, coreutils, procps, libnotify-bin, xdg-utils
+Recommends: gdb, lsof, ptyxis | gnome-terminal | x-terminal-emulator, mesa-utils
+Filename: pool/main/a/ammonite-dumper/ammonite-dumper_0.1.0-1_all.deb
+Size: 21220
+MD5sum: e5a0759813c91801f18c1bdfffb43924
+SHA1: e3e425210bc1bccaf800f1176a088624eb3411e5
+SHA256: 982ba42c6f9df7e9faf3dbd96001113c2dccdc0e0e9afc60d6c43ec9c5e45726
+Section: gnome
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Dumper top-bar menu and dump helper for Ammonite
+ Adds a Dumper menu to the GNOME Shell top bar
+ (ammonite-dumper@webaugur.com). Its header shows the focused window's app,
+ PID, Wayland/XWayland, size and memory. Menu actions save timestamped
+ bundles under ~/Dumps (mode 0700):
+ .
+  * Process Snapshot (maps, fds, threads, redacted environ, gdb backtrace)
+  * Open Files & Sockets
+  * Screenshot Focused Window (window.png)
+  * Live Core Dump (keep running, via gcore)
+  * Crash & Core Dump (SIGABRT, saved by systemd-coredump)
+  * GPU / Display / Shell Snapshot (compositor and GPU diagnostics)
+  * Recent Core Dumps (coredumpctl list in a terminal)
+  * Session: Snapshot + Abort gnome-shell (ends the session)
+ .
+ The same actions are available from the command line: ammonite-dump --help.
+
 Package: ammonite-fonts-noto
 Version: 0.1.0-1
 Architecture: all
