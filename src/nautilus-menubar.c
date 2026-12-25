@@ -187,7 +187,6 @@ build_go_menu (void)
 
     append_item (menu, _("_Back"), "win.slot.back");
     append_item (menu, _("_Forward"), "win.slot.forward");
-    append_item (menu, _("Open _Parent"), "win.slot.up");
 
     return menu;
 }

@@ -39,6 +39,7 @@ struct _NautilusToolbar
 {
     AdwBin parent_instance;
 
+    GtkWidget *history_controls_box;
     GtkWidget *history_controls_stack;
     GtkWidget *history_controls;
     GtkWidget *history_controls_placeholder;
@@ -497,6 +498,7 @@ nautilus_toolbar_class_init (NautilusToolbarClass *klass)
     gtk_widget_class_set_template_from_resource (widget_class,
                                                  "/org/gnome/nautilus/ui/nautilus-toolbar.ui");
 
+    gtk_widget_class_bind_template_child (widget_class, NautilusToolbar, history_controls_box);
     gtk_widget_class_bind_template_child (widget_class, NautilusToolbar, history_controls_stack);
     gtk_widget_class_bind_template_child (widget_class, NautilusToolbar, history_controls);
     gtk_widget_class_bind_template_child (widget_class, NautilusToolbar, history_controls_placeholder);
@@ -642,4 +644,15 @@ nautilus_toolbar_set_window_slot (NautilusToolbar    *self,
     }
 
     nautilus_toolbar_set_window_slot_real (self, window_slot);
+}
+
+/* Ammonite (#56): Back/Forward only make sense in browser-mode windows.
+ * Hiding the wrapper leaves the breakpoint-bound stack visibility alone. */
+void
+nautilus_toolbar_set_history_controls_allowed (NautilusToolbar *self,
+                                               gboolean         allowed)
+{
+    g_return_if_fail (NAUTILUS_IS_TOOLBAR (self));
+
+    gtk_widget_set_visible (self->history_controls_box, allowed);
 }

@@ -271,6 +271,13 @@ $PKG (0.4.18-1) stable; urgency=medium
 
  -- David L Norris <dave@webaugur.com>  $(date -R)
 
+$PKG (0.4.18-1) stable; urgency=medium
+
+  * Spatial mode: hide the always-disabled Back/Forward buttons on the Files
+    toolbar and narrow-width action bar; they appear only in browser-mode
+    windows. Remove Open Parent from the Go menu (webaugur/ammonite#56).
+    Export win.ammonite-spatial so the top-left Ammonite menu can do the same.
+
 $PKG (0.4.17-1) stable; urgency=medium
 
   * Default dock favorites use com.webaugur.Ammonite.desktop and depend on

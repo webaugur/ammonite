@@ -75,7 +75,10 @@ template $NautilusToolbar: Adw.Bin {
     }
 
     [start]
-    Stack history_controls_stack {
+    /* Ammonite (#56): wrapper hidden in spatial mode; the stack's own
+     * visibility stays bound to show-history-controls (narrow breakpoint). */
+    Box history_controls_box {
+      Stack history_controls_stack {
       visible: bind template.show-history-controls;
       hhomogeneous: true;
       transition-type: crossfade;
@@ -85,6 +88,7 @@ template $NautilusToolbar: Adw.Bin {
       }
 
       Adw.Bin history_controls_placeholder {}
+      }
     }
 
     [end]

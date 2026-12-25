@@ -6,7 +6,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-shell
-UPSTREAM=0.4.17
+UPSTREAM=0.4.18
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 ARCH="$(dpkg --print-architecture)"
 MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH)"

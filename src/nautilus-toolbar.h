@@ -43,4 +43,7 @@ void       nautilus_toolbar_set_active_slot    (NautilusToolbar    *toolbar,
 
 void nautilus_toolbar_set_window_slot (NautilusToolbar    *self,
                                        NautilusWindowSlot *window_slot);
+
+void nautilus_toolbar_set_history_controls_allowed (NautilusToolbar *self,
+                                                    gboolean         allowed);
 G_END_DECLS

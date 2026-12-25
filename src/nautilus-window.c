@@ -121,6 +121,7 @@ struct _NautilusWindow
     /* Ammonite spatial mode */
     GtkWidget *spatial_header_bar;
     GtkWidget *action_bar;
+    GtkWidget *action_history_controls;
     gboolean browser_mode;
     /* Ammonite desktop window */
     gboolean is_desktop;
@@ -513,6 +514,7 @@ update_spatial_chrome (NautilusWindow *window)
 {
     gboolean spatial = nautilus_window_is_spatial (window);
     GAction *new_tab = g_action_map_lookup_action (G_ACTION_MAP (window), "new-tab");
+    GAction *spatial_state;
 
     if (window->is_desktop)
     {
@@ -544,6 +546,19 @@ update_spatial_chrome (NautilusWindow *window)
     if (G_IS_SIMPLE_ACTION (new_tab))
     {
         g_simple_action_set_enabled (G_SIMPLE_ACTION (new_tab), !spatial);
+    }
+
+    /* Ammonite (#56, David t1008u): spatial windows have no back/forward
+     * history, so hide Back/Forward on the toolbar and in the narrow-width
+     * action bar; they appear only in browser-mode windows. The
+     * win.ammonite-spatial state lets the top-left Ammonite menu
+     * (ammonite-top-menubar) hide its Back/Forward rows the same way. */
+    nautilus_toolbar_set_history_controls_allowed (NAUTILUS_TOOLBAR (window->toolbar), !spatial);
+    gtk_widget_set_visible (window->action_history_controls, !spatial);
+    spatial_state = g_action_map_lookup_action (G_ACTION_MAP (window), "ammonite-spatial");
+    if (G_IS_SIMPLE_ACTION (spatial_state))
+    {
+        g_simple_action_set_state (G_SIMPLE_ACTION (spatial_state), g_variant_new_boolean (spatial));
     }
 }
 
@@ -2481,6 +2496,12 @@ nautilus_window_init (NautilusWindow *window)
                                                                                NAUTILUS_PREFERENCES_SPATIAL_MODE));
 
         g_action_map_add_action (G_ACTION_MAP (window), spatial_mode);
+        /* Ammonite (#56): read-only per-window state, TRUE while this window
+         * is spatial (exported to the top panel as win.ammonite-spatial). */
+        g_autoptr (GSimpleAction) ammonite_spatial =
+            g_simple_action_new_stateful ("ammonite-spatial", NULL,
+                                          g_variant_new_boolean (nautilus_window_is_spatial (window)));
+        g_action_map_add_action (G_ACTION_MAP (window), G_ACTION (ammonite_spatial));
         window->spatial_zoom_level = -1;
         window->spatial_scroll_y = -1;
         g_signal_connect_object (nautilus_preferences, "changed::" NAUTILUS_PREFERENCES_SPATIAL_MODE,
@@ -2614,6 +2635,7 @@ nautilus_window_class_init (NautilusWindowClass *class)
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, menubar);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, spatial_header_bar);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, action_bar);
+    gtk_widget_class_bind_template_child (wclass, NautilusWindow, action_history_controls);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, status_bar);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, places_sidebar);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, toast_overlay);
