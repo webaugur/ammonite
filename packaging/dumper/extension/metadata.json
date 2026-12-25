@@ -1,0 +1,10 @@
+{
+  "uuid": "ammonite-dumper@webaugur.com",
+  "name": "Ammonite Dumper",
+  "description": "Top-bar Dumper menu: process snapshots, open files and sockets, focused-window screenshots, live core dumps and SIGABRT core dumps for the focused window, plus GPU/display/shell diagnostics. Bundles are saved under ~/Dumps.",
+  "shell-version": [
+    "50"
+  ],
+  "url": "https://github.com/webaugur/ammonite",
+  "version": 1
+}

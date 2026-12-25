@@ -1,0 +1,393 @@
+#!/usr/bin/env bash
+# ammonite-dump: helper CLI for the Ammonite Dumper top-bar menu
+# (ammonite-dumper@webaugur.com). Saves timestamped diagnostic bundles under
+# ~/Dumps/<YYYY-MM-DD_HHMMSS>-<app>-<pid>/ (mode 0700: environ, maps and core
+# dumps can contain private data) and writes summary.txt in each bundle.
+#
+# Subcommands:
+#   snapshot <pid>        process snapshot (maps, fds, threads, environ redacted, gdb backtrace)
+#   files <pid>           open files and sockets
+#   gcore <pid>           live core dump, app keeps running (needs gdb)
+#   abort <pid>           SIGABRT -> systemd-coredump (refuses gnome-shell)
+#   screenshot-dir <pid>  create a bundle dir for a window screenshot, print its path
+#   gpu-shell             compositor / GPU / display diagnostic bundle
+#   recent-cores [--hold] list recent core dumps (optionally wait for Enter)
+#   shell-abort           gpu-shell snapshot, then SIGABRT this user's gnome-shell
+#   open-dir              open ~/Dumps in the file manager
+#   info <pid>            print "comm<TAB>rss_kib" (used by the menu header)
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -uo pipefail
+umask 077
+
+VERSION="0.1.0"
+DUMPS="${AMMONITE_DUMP_DIR:-$HOME/Dumps}"
+
+usage() {
+  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+notify() {
+  command -v notify-send >/dev/null 2>&1 || return 0
+  notify-send -a "Ammonite Dumper" -i utilities-system-monitor "$1" "$2" >/dev/null 2>&1 || true
+}
+
+clip() {
+  [ -n "${WAYLAND_DISPLAY:-}" ] || return 0
+  command -v wl-copy >/dev/null 2>&1 || return 0
+  printf '%s' "$1" | wl-copy >/dev/null 2>&1 || true
+}
+
+fail() {
+  echo "ammonite-dump: $*" >&2
+  notify "Dump failed" "$*"
+  exit 1
+}
+
+safe_name() {
+  printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-40
+}
+
+proc_comm() {
+  local c=""
+  [ -r "/proc/$1/comm" ] && c="$(cat "/proc/$1/comm" 2>/dev/null)"
+  [ -n "$c" ] || c="unknown"
+  printf '%s' "$c"
+}
+
+check_pid() {
+  local pid="$1"
+  [[ "$pid" =~ ^[0-9]+$ ]] || fail "invalid PID '$pid'"
+  [ -d "/proc/$pid" ] || fail "no such process: $pid"
+}
+
+owned_by_me() {
+  local uid
+  uid="$(stat -c %u "/proc/$1" 2>/dev/null)" || return 1
+  [ "$uid" = "$(id -u)" ]
+}
+
+new_bundle() {
+  local name pid ts dir n=0
+  name="$(safe_name "$1")"; pid="$2"
+  ts="$(date +%Y-%m-%d_%H%M%S)"
+  mkdir -p "$DUMPS" && chmod 700 "$DUMPS"
+  dir="$DUMPS/$ts-$name-$pid"
+  while [ -e "$dir" ]; do n=$((n+1)); dir="$DUMPS/$ts-$name-$pid-$n"; done
+  mkdir -m 700 "$dir" || fail "cannot create $dir"
+  printf '%s' "$dir"
+}
+
+ptrace_scope() {
+  cat /proc/sys/kernel/yama/ptrace_scope 2>/dev/null || echo "?"
+}
+
+grab() {
+  local out="$1"; shift
+  if ! "$@" >"$out" 2>"$out.err"; then
+    { echo; echo "[ammonite-dump] command failed: $*"; cat "$out.err"; } >>"$out"
+  elif [ -s "$out.err" ]; then
+    { echo; echo "[ammonite-dump] stderr:"; cat "$out.err"; } >>"$out"
+  fi
+  rm -f "$out.err"
+}
+
+redact_environ() {
+  local kv key uk
+  while IFS= read -r -d '' kv; do
+    key="${kv%%=*}"
+    uk="${key^^}"
+    case "$uk" in
+      *TOKEN*|*KEY*|*SECRET*|*PASS*|*AUTH*|*CREDENTIAL*|*COOKIE*|*PRIVATE*)
+        printf '%s=<redacted>\n' "$key" ;;
+      *) printf '%s\n' "$kv" ;;
+    esac
+  done
+}
+
+fd_list() {
+  local pid="$1" fd target
+  for fd in /proc/"$pid"/fd/*; do
+    [ -e "$fd" ] || [ -L "$fd" ] || continue
+    target="$(readlink "$fd" 2>/dev/null || echo '<unreadable>')"
+    printf '%s -> %s\n' "${fd##*/}" "$target"
+  done
+}
+
+summary_head() {
+  local dir="$1" what="$2" pid="${3:-}"
+  {
+    echo "Ammonite Dumper $VERSION: $what"
+    echo "Date:    $(date '+%Y-%m-%d %H:%M:%S %Z')"
+    echo "Host:    $(hostname)  kernel $(uname -r)"
+    if [ -n "$pid" ]; then
+      echo "PID:     $pid ($(proc_comm "$pid"))"
+      echo "Command: $(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)"
+    fi
+    echo "Bundle:  $dir"
+    echo
+    echo "Files:"
+  } > "$dir/summary.txt"
+}
+
+summary_files() {
+  local dir="$1"
+  ( cd "$dir" && ls -1 | grep -v '^summary.txt$' | sed 's/^/  /' ) >> "$dir/summary.txt"
+}
+
+done_msg() {
+  local dir="$1" what="$2"
+  chmod -R go-rwx "$dir" 2>/dev/null || true
+  echo "$dir"
+  clip "$dir"
+  notify "$what saved" "$dir"
+}
+
+cmd_snapshot() {
+  local pid="${1:-}"; [ -n "$pid" ] || fail "usage: ammonite-dump snapshot <pid>"
+  check_pid "$pid"
+  local comm dir; comm="$(proc_comm "$pid")"
+  dir="$(new_bundle "$comm" "$pid")"
+  local p="/proc/$pid"
+  tr '\0' ' ' < "$p/cmdline" > "$dir/cmdline.txt" 2>/dev/null; echo >> "$dir/cmdline.txt"
+  for f in status smaps_rollup maps limits cgroup wchan; do
+    if [ -r "$p/$f" ]; then cat "$p/$f" > "$dir/$f.txt" 2>/dev/null || echo "<unreadable>" > "$dir/$f.txt"
+    else echo "<unreadable>" > "$dir/$f.txt"; fi
+  done
+  fd_list "$pid" > "$dir/fd.txt"
+  if [ -r "$p/environ" ]; then
+    redact_environ < "$p/environ" > "$dir/environ.txt" 2>/dev/null
+    echo "# Values of variables whose names contain TOKEN, KEY, SECRET, PASS, AUTH, CREDENTIAL, COOKIE or PRIVATE are redacted." >> "$dir/environ.txt"
+  else
+    echo "<unreadable>" > "$dir/environ.txt"
+  fi
+  grab "$dir/threads.txt" ps -Lp "$pid" -o pid,tid,stat,pcpu,pmem,wchan:24,comm
+  command -v lsof >/dev/null 2>&1 && grab "$dir/lsof.txt" lsof -nP -p "$pid"
+  command -v ss >/dev/null 2>&1 && grab "$dir/ss.txt" ss -tunap
+  if command -v gdb >/dev/null 2>&1; then
+    timeout 60 gdb -q -batch -nx -ex "set pagination off" -ex "thread apply all bt" -p "$pid" > "$dir/gdb-backtrace.txt" 2>&1
+    if [ $? -ne 0 ] || grep -qE 'Could not attach|ptrace: |Operation not permitted' "$dir/gdb-backtrace.txt"; then
+      {
+        echo
+        echo "[ammonite-dump] gdb could not attach. kernel.yama.ptrace_scope=$(ptrace_scope)."
+        echo "With ptrace_scope=1 a process can only attach to its own descendants unless it has CAP_SYS_PTRACE."
+      } >> "$dir/gdb-backtrace.txt"
+    fi
+  else
+    echo "gdb is not installed (apt install gdb) - no backtrace captured." > "$dir/gdb-backtrace.txt"
+  fi
+  summary_head "$dir" "process snapshot" "$pid"
+  summary_files "$dir"
+  done_msg "$dir" "Process snapshot"
+}
+
+cmd_files() {
+  local pid="${1:-}"; [ -n "$pid" ] || fail "usage: ammonite-dump files <pid>"
+  check_pid "$pid"
+  local comm dir; comm="$(proc_comm "$pid")"
+  dir="$(new_bundle "$comm" "$pid")"
+  grab "$dir/fd-ls.txt" ls -l "/proc/$pid/fd"
+  fd_list "$pid" > "$dir/fd.txt"
+  if command -v lsof >/dev/null 2>&1; then grab "$dir/lsof.txt" lsof -nP -p "$pid"
+  else echo "lsof is not installed (apt install lsof)." > "$dir/lsof.txt"; fi
+  for n in tcp tcp6 udp udp6 unix; do
+    [ -r "/proc/$pid/net/$n" ] && cat "/proc/$pid/net/$n" > "$dir/net-$n.txt" 2>/dev/null
+  done
+  {
+    echo "# socket inodes held by PID $pid"
+    grep -o 'socket:\[[0-9]*\]' "$dir/fd.txt" | sed 's/socket:\[\(.*\)\]/\1/' | sort -u
+  } > "$dir/socket-inodes.txt"
+  summary_head "$dir" "open files and sockets" "$pid"
+  summary_files "$dir"
+  done_msg "$dir" "Open files & sockets snapshot"
+}
+
+cmd_gcore() {
+  local pid="${1:-}"; [ -n "$pid" ] || fail "usage: ammonite-dump gcore <pid>"
+  check_pid "$pid"
+  owned_by_me "$pid" || fail "PID $pid is not owned by $USER"
+  command -v gcore >/dev/null 2>&1 || fail "gcore is not installed. Install it with: sudo apt install gdb"
+  local comm dir; comm="$(proc_comm "$pid")"
+  dir="$(new_bundle "$comm" "$pid")"
+  gcore -o "$dir/core" "$pid" > "$dir/gcore.log" 2>&1
+  if [ -n "$(find "$dir" -maxdepth 1 -name 'core*' ! -name gcore.log -size +0 -print -quit)" ]; then
+    summary_head "$dir" "live core dump (process kept running)" "$pid"
+    summary_files "$dir"
+    done_msg "$dir" "Live core dump"
+  else
+    {
+      echo
+      echo "[ammonite-dump] gcore failed. kernel.yama.ptrace_scope=$(ptrace_scope)."
+      echo "With ptrace_scope=1, gcore can only dump child processes of the caller."
+      echo "Alternative: ammonite-dump abort $pid (ends the app; systemd-coredump saves the core)."
+    } >> "$dir/gcore.log"
+    summary_head "$dir" "live core dump FAILED" "$pid"
+    summary_files "$dir"
+    chmod -R go-rwx "$dir" 2>/dev/null || true
+    echo "$dir"
+    notify "Live core dump failed" "gcore could not attach to PID $pid (ptrace_scope=$(ptrace_scope)). See $dir/gcore.log"
+    exit 1
+  fi
+}
+
+is_gnome_shell() {
+  [ "$(proc_comm "$1")" = "gnome-shell" ]
+}
+
+cmd_abort() {
+  local pid="${1:-}"; [ -n "$pid" ] || fail "usage: ammonite-dump abort <pid>"
+  check_pid "$pid"
+  if is_gnome_shell "$pid"; then
+    fail "refusing to abort gnome-shell (PID $pid) from a window action. Use Session > Snapshot + Abort gnome-shell instead."
+  fi
+  owned_by_me "$pid" || fail "PID $pid is not owned by $USER"
+  [ "$pid" != "$$" ] || fail "refusing to abort myself"
+  local comm; comm="$(proc_comm "$pid")"
+  kill -ABRT "$pid" || fail "could not send SIGABRT to PID $pid"
+  echo "Sent SIGABRT to $comm (PID $pid). systemd-coredump saves the core; list it with: coredumpctl list"
+  notify "Crash & core dump: $comm" "Sent SIGABRT to PID $pid. See: coredumpctl list"
+}
+
+cmd_screenshot_dir() {
+  local pid="${1:-0}"
+  [[ "$pid" =~ ^[0-9]+$ ]] || pid=0
+  local comm="window"
+  [ "$pid" != 0 ] && [ -d "/proc/$pid" ] && comm="$(proc_comm "$pid")"
+  local dir; dir="$(new_bundle "$comm" "$pid")"
+  summary_head "$dir" "focused window screenshot" "$pid"
+  echo "$dir"
+}
+
+mpris_players() {
+  local names n
+  names="$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+      --method org.freedesktop.DBus.ListNames 2>/dev/null | tr -d "()'," | tr ' ' '\n' | grep '^org\.mpris\.MediaPlayer2\.' || true)"
+  [ -n "$names" ] || { echo "(no MPRIS players on the session bus)"; return 0; }
+  for n in $names; do
+    echo "== $n"
+    for prop in PlaybackStatus Metadata; do
+      printf '  %s: ' "$prop"
+      gdbus call --session --dest "$n" --object-path /org/mpris/MediaPlayer2 \
+        --method org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2.Player "$prop" 2>&1 | cut -c1-400
+    done
+  done
+}
+
+gpu_shell_bundle() {
+  local dir="$1" s
+  {
+    echo "== uname -a"; uname -a
+    echo; echo "== /proc/cmdline"; cat /proc/cmdline
+    echo; echo "== uptime"; uptime
+  } > "$dir/system.txt" 2>&1
+  {
+    echo "== GPU PCI devices (lspci -nnk)"
+    lspci -nnk 2>/dev/null | grep -A4 -E 'VGA|3D|Display'
+    echo; echo "== DRM modules (lsmod)"
+    lsmod 2>/dev/null | grep -E '^(Module|amdgpu|radeon|drm|ttm|gpu_sched|i915|xe|nvidia)'
+    echo; echo "== DRM connectors"
+    for s in /sys/class/drm/card*-*; do
+      [ -e "$s/status" ] && echo "$(basename "$s"): $(cat "$s/status") enabled=$(cat "$s/enabled" 2>/dev/null)"
+    done
+    echo; echo "== amdgpu module parameters"
+    for s in /sys/module/amdgpu/parameters/*; do
+      [ -r "$s" ] && echo "$(basename "$s")=$(cat "$s" 2>/dev/null)"
+    done
+    echo; echo "== Mesa / GL"
+    echo "MESA_LOADER_DRIVER_OVERRIDE=${MESA_LOADER_DRIVER_OVERRIDE:-<unset>}"
+    dpkg-query -W -f='${Package} ${Version}\n' 'mesa*' 'libgl1*' 'libmutter-*' gnome-shell 2>/dev/null | sort -u
+    if command -v glxinfo >/dev/null 2>&1; then glxinfo -B 2>&1; else echo "glxinfo not installed (mesa-utils)"; fi
+  } > "$dir/gpu.txt" 2>&1
+  {
+    echo "== kdump-config status"; kdump-config status 2>&1
+    echo "kexec_crash_loaded=$(cat /sys/kernel/kexec_crash_loaded 2>/dev/null)"
+    echo; sysctl kernel.sysrq kernel.yama.ptrace_scope 2>&1
+    echo; echo "== gnome-shell processes"; pgrep -a -u "$USER" -x gnome-shell 2>&1
+    echo; echo "== session"
+    echo "XDG_SESSION_TYPE=${XDG_SESSION_TYPE:-} XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-}"
+  } > "$dir/crash-setup.txt" 2>&1
+  grab "$dir/coredumpctl.txt" coredumpctl list --no-pager -n 20
+  grab "$dir/journal-user.txt" journalctl --user -b --no-pager -n 300
+  if ! journalctl -k -b --no-pager -n 200 > "$dir/journal-kernel.txt" 2>&1; then
+    echo "[ammonite-dump] kernel journal not readable by $USER" >> "$dir/journal-kernel.txt"
+  fi
+  {
+    for s in org.gnome.desktop.interface:gtk-theme org.gnome.desktop.interface:icon-theme \
+             org.gnome.desktop.interface:color-scheme org.gnome.desktop.interface:cursor-theme \
+             org.gnome.desktop.interface:enable-animations org.gnome.desktop.wm.preferences:theme \
+             org.gnome.mutter:experimental-features org.gnome.shell:enabled-extensions \
+             org.gnome.shell:disabled-extensions; do
+      printf '%s = ' "$s"
+      gsettings get "${s%%:*}" "${s##*:}" 2>&1
+    done
+    echo "GTK_THEME=${GTK_THEME:-<unset>}"
+  } > "$dir/gsettings.txt" 2>&1
+  grab "$dir/extensions.txt" gnome-extensions list --enabled
+  mpris_players > "$dir/mpris.txt" 2>&1
+  grab "$dir/monitors.txt" gdbus call --session --dest org.gnome.Mutter.DisplayConfig \
+    --object-path /org/gnome/Mutter/DisplayConfig --method org.gnome.Mutter.DisplayConfig.GetCurrentState
+}
+
+cmd_gpu_shell() {
+  local dir; dir="$(new_bundle gpu-shell 0)"
+  gpu_shell_bundle "$dir"
+  summary_head "$dir" "GPU / display / shell snapshot"
+  summary_files "$dir"
+  done_msg "$dir" "GPU / display / shell snapshot"
+}
+
+cmd_recent_cores() {
+  coredumpctl list --no-pager -n 20 2>&1 || echo "coredumpctl failed or no dumps recorded."
+  if [ "${1:-}" = "--hold" ] && [ -t 0 ]; then
+    echo; read -r -p "Press Enter to close..." _ || true
+  fi
+}
+
+cmd_shell_abort() {
+  local pid dir
+  pid="$(pgrep -u "$USER" -x gnome-shell | head -1)"
+  [ -n "$pid" ] || fail "no gnome-shell process found for $USER"
+  dir="$(new_bundle gnome-shell "$pid")"
+  gpu_shell_bundle "$dir"
+  summary_head "$dir" "gnome-shell snapshot before SIGABRT" "$pid"
+  summary_files "$dir"
+  chmod -R go-rwx "$dir" 2>/dev/null || true
+  echo "$dir"
+  notify "Aborting gnome-shell" "Snapshot saved to $dir. Sending SIGABRT to gnome-shell (PID $pid)."
+  sync
+  kill -ABRT "$pid" || fail "could not send SIGABRT to gnome-shell PID $pid"
+}
+
+cmd_open_dir() {
+  mkdir -p "$DUMPS" && chmod 700 "$DUMPS"
+  if command -v xdg-open >/dev/null 2>&1; then
+    (xdg-open "$DUMPS" >/dev/null 2>&1 &)
+  fi
+  echo "$DUMPS"
+}
+
+cmd_info() {
+  local pid="${1:-}"
+  [[ "$pid" =~ ^[0-9]+$ ]] && [ -r "/proc/$pid/statm" ] || { printf 'unknown\t0\n'; exit 0; }
+  local rss pages
+  pages="$(awk '{print $2}' "/proc/$pid/statm" 2>/dev/null || echo 0)"
+  rss=$(( pages * $(getconf PAGESIZE) / 1024 ))
+  printf '%s\t%s\n' "$(proc_comm "$pid")" "$rss"
+}
+
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  snapshot) cmd_snapshot "$@" ;;
+  files) cmd_files "$@" ;;
+  gcore) cmd_gcore "$@" ;;
+  abort) cmd_abort "$@" ;;
+  screenshot-dir) cmd_screenshot_dir "$@" ;;
+  gpu-shell) cmd_gpu_shell "$@" ;;
+  recent-cores) cmd_recent_cores "$@" ;;
+  shell-abort) cmd_shell_abort "$@" ;;
+  open-dir) cmd_open_dir "$@" ;;
+  info) cmd_info "$@" ;;
+  -V|--version) echo "ammonite-dump $VERSION" ;;
+  -h|--help|help|"") usage ;;
+  *) echo "ammonite-dump: unknown subcommand '$cmd'" >&2; usage >&2; exit 2 ;;
+esac

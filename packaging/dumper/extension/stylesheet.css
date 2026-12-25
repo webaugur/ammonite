@@ -1,0 +1,8 @@
+/* Ammonite Dumper top-bar menu */
+.ammonite-dumper-header {
+  font-weight: bold;
+}
+.ammonite-dumper-danger {
+  color: #e01b24;
+  font-weight: bold;
+}
