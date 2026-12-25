@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Build ammonite-tv-remote (Architecture: all): GNOME Shell top-panel remote
-# for a Samsung Tizen TV over IP (samsung-tv-remote@webaugur.com), with a
+# for a Samsung Tizen TV over IP (ammonite-tv-remote@webaugur.com), with a
 # compact TV volume slider beside the TV icon.
 #
 # Ships:
-#   /usr/share/gnome-shell/extensions/samsung-tv-remote@webaugur.com/
+#   /usr/share/gnome-shell/extensions/ammonite-tv-remote@webaugur.com/
 #       {metadata.json,extension.js,prefs.js,tvClient.js,stylesheet.css,schemas/}
-#   /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.samsung-tv-remote.gschema.xml
+#   /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.ammonite-tv-remote.gschema.xml
 # postinst/postrm only run glib-compile-schemas; they never touch dconf or
 # enable the extension for anyone.
 #
@@ -17,10 +17,10 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/tv-remote"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-tv-remote
-DEBVER="${AMMONITE_DEBVER:-0.1.0-1}"
+DEBVER="${AMMONITE_DEBVER:-0.1.1-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
-EXT=samsung-tv-remote@webaugur.com
-SCHEMA=org.gnome.shell.extensions.samsung-tv-remote.gschema.xml
+EXT=ammonite-tv-remote@webaugur.com
+SCHEMA=org.gnome.shell.extensions.ammonite-tv-remote.gschema.xml
 EXTDIR="$ROOT/usr/share/gnome-shell/extensions/$EXT"
 
 for f in extension.js prefs.js tvClient.js; do
@@ -46,6 +46,17 @@ cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
 $PKG ($DEBVER) stable; urgency=medium
 
+  * Rename the extension UUID from samsung-tv-remote@webaugur.com to
+    ammonite-tv-remote@webaugur.com and the GSettings schema from
+    org.gnome.shell.extensions.samsung-tv-remote to
+    org.gnome.shell.extensions.ammonite-tv-remote, so the UUID matches the
+    package name. Enable with: gnome-extensions enable
+    ammonite-tv-remote@webaugur.com
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG (0.1.0-1) stable; urgency=medium
+
   * Initial release: top-panel Samsung TV remote (video-display icon) with a
     compact horizontal TV volume slider beside the icon, menu volume slider
     with mute and readout, power, Wake-on-LAN, source/HDMI inputs, D-pad,
@@ -65,7 +76,7 @@ if [ "$1" = "configure" ]; then
     glib-compile-schemas /usr/share/glib-2.0/schemas >/dev/null 2>&1 || true
   fi
   echo "ammonite-tv-remote: installed. Enable the top-panel remote with:"
-  echo "  gnome-extensions enable samsung-tv-remote@webaugur.com"
+  echo "  gnome-extensions enable ammonite-tv-remote@webaugur.com"
   echo "(on Wayland, log out and back in first if the extension is not listed yet)"
 fi
 exit 0
@@ -98,7 +109,7 @@ Priority: optional
 Homepage: https://github.com/webaugur/ammonite
 Description: Samsung TV IP remote for the Ammonite top panel
  Adds a TV remote to the GNOME Shell top panel
- (samsung-tv-remote@webaugur.com) for a Samsung Tizen TV on the LAN, such as
+ (ammonite-tv-remote@webaugur.com) for a Samsung Tizen TV on the LAN, such as
  the Samsung UN32M4500. A compact horizontal volume slider sits beside the
  TV icon; the drop-down menu shows TV name and online/standby status, volume
  slider with mute, power, Wake-on-LAN, source and HDMI inputs, D-pad,

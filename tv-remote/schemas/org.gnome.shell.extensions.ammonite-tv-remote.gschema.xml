@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
-  <schema id="org.gnome.shell.extensions.samsung-tv-remote"
-          path="/org/gnome/shell/extensions/samsung-tv-remote/">
+  <schema id="org.gnome.shell.extensions.ammonite-tv-remote"
+          path="/org/gnome/shell/extensions/ammonite-tv-remote/">
     <key name="tv-host" type="s">
       <default>'10.0.0.31'</default>
       <summary>TV IP address or host name</summary>
