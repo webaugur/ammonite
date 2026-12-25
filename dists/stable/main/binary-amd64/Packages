@@ -1584,6 +1584,37 @@ Description: ZFSBootMenu behind systemd-boot for Ammonite OS (bridge mode)
  The upstream ZFSBootMenu EFI images are not bundled. The systemd-boot apt
  package is not required; the binary comes from systemd-boot-efi.
 
+Package: ammonite-zboot
+Version: 0.1.1-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 108
+Depends: zfsutils-linux, systemd, systemd-boot-efi, efibootmgr, util-linux, coreutils, curl, bash
+Filename: pool/main/a/ammonite-zboot/ammonite-zboot_0.1.1-1_all.deb
+Size: 26080
+MD5sum: b35f786a62d760f704bd4542064f577a
+SHA1: 594c8377dc4fee24fe6ff07deb22de4dfeb46ed7
+SHA256: c04d5650759251b2e7d92c967699d88363a7340b06e186a8d8cda136cad173a9
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: ZFSBootMenu behind systemd-boot for Ammonite OS (bridge mode)
+ Sets up ZFSBootMenu behind systemd-boot while Ubuntu's separate bpool stays
+ mounted at /boot and the existing GRUB and Ammonite Direct EFI boot entries
+ stay intact (webaugur/ammonite#24, Option 1).
+ .
+ ammonite-zboot-sync mirrors kernels and initrds from /boot into the hidden
+ /boot inside the ZFS root dataset, where ZFSBootMenu looks for them, and
+ kernel/initramfs hooks keep the mirror current. ammonite-zboot-setup is an
+ explicit admin tool (with --dry-run) that installs systemd-boot and the
+ pinned ZFSBootMenu images on the EFI System Partition, writes loader
+ entries, sets org.zfsbootmenu:* properties and creates a systemd-boot NVRAM
+ entry without changing BootOrder. An opt-in daily timer snapshots the root
+ dataset and prunes only its own zbm-daily snapshots.
+ .
+ The upstream ZFSBootMenu EFI images are not bundled. The systemd-boot apt
+ package is not required; the binary comes from systemd-boot-efi.
+
 Package: ammonite-zram
 Version: 0.1.0-1
 Architecture: all
