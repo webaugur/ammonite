@@ -1433,6 +1433,26 @@ Description: ZFS snapshot Time Slider browser for Ammonite OS
  Ships the desktop launcher and Files right-click Scripts entry. The snapshot templates live in
  ammonite-snapshot (/etc/ammonite/snapshot.conf).
 
+Package: ammonite-time-slider
+Version: 0.1.2-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 64
+Depends: ammonite-snapshot, python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1
+Filename: pool/main/a/ammonite-time-slider/ammonite-time-slider_0.1.2-1_all.deb
+Size: 18160
+MD5sum: 098979c7ceacfabd439fa6d43c4a80ea
+SHA1: 8c3792091a453e15e12db85a6eaaa04b2fe1de08
+SHA256: 169da64c14dd6030819b87908ce0c95891b3556d851e7748fc1530b4027af748
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: ZFS snapshot Time Slider browser for Ammonite OS
+ OpenSolaris-inspired Time Slider GUI for browsing, comparing, and restoring
+ earlier versions of files and folders from ZFS snapshots (.zfs/snapshot).
+ Ships the desktop launcher and Files right-click Scripts entry. The snapshot templates live in
+ ammonite-snapshot (/etc/ammonite/snapshot.conf).
+
 Package: ammonite-top-menubar
 Version: 2.0-1
 Architecture: all
