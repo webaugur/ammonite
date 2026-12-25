@@ -1,27 +1,27 @@
 -----BEGIN PGP SIGNED MESSAGE-----
-Hash: SHA256
+Hash: SHA512
 
 Origin: Ammonite
 Label: Ammonite
 Suite: stable
 Codename: stable
-Date: Fri, 25 Dec 2026 20:35:41 GMT
+Date: Fri, 25 Dec 2026 20:48:36 GMT
 Architectures: amd64
 Components: main
 Description: Ammonite OS APT Repository
 MD5Sum:
- 30b5cadd249315be39b178636a8c9a8f   101004 main/binary-amd64/Packages
- 4edd37dd64b95d1cbcc3022e875d0e35    21597 main/binary-amd64/Packages.gz
+ dbadcac327631fcb9348d58921b91a65   102665 main/binary-amd64/Packages
+ 55e9db309f258f213900345cc519615d    21972 main/binary-amd64/Packages.gz
 SHA256:
- 1df2627036f0e6ed523b4df8911c9d176e68c38e452067c395c184b663d3424c   101004 main/binary-amd64/Packages
- 33dda0d0f575179f60ce2d821fb2167ed315e5f514b952a2194566719400f535    21597 main/binary-amd64/Packages.gz
+ 5488e433e2262c18111bef4bbfe3af9e7492bc5b3023b05ea94bbe529590c382   102665 main/binary-amd64/Packages
+ a65bd6d9a6b66afb591a057135400f2e58433ab897b8e751d10588d01e77748e    21972 main/binary-amd64/Packages.gz
 SHA512:
- a006a83408be78aad30f3d0b05f2b4e378718070960bcc3bc7d2456421f93746e752866cddb25a2cc4f75981d8ac4bdd2e6a0fd89420d278082d203e7c586a90   101004 main/binary-amd64/Packages
- 881c350a31ece7a51290531dabfd6d4dac3149417a6c23f65fed1221afd06d607c432ebd5b4aaae61b6d4831bd57c747af60fcd88bd7fbe28065071f6b4068de    21597 main/binary-amd64/Packages.gz
+ ebca43f8cc5401f358cc7eabb54985e53b1b2b247e6aae92b4d1c4a31d42b0af788e53513e4005cd582b96821fd00a4e76410b7e8a3a8a09be0b8391886398c3   102665 main/binary-amd64/Packages
+ e828e3fd5e27e44eacbe3ee06796eb99554a5573855cfb1423fc97170bda02ccb4494ae46b50c9c34150be37526c4a68bed5752b6ff35a81a1a768db39ecb53d    21972 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYIAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCay7TnQAKCRClnaRgsZWL
-9hb7AQCaWWbzBmFflvkF3xMRdI7qFzOkP9t8hDAOkxwgImAqSgEAhkInM5qHho1q
-ONaL+866uWgiHjkGlDX7n9ba8umNZAU=
-=nYqA
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCay7WpAAKCRClnaRgsZWL
+9h2RAQDM08OwEbpAm9aRQJi5FuRay0UsiYHPzkE4CjYJGrnnNgEA92r/RfeoHOIb
+rJ13zY35I+J8O9H7oUhoR8Su8XxWJAI=
+=zrRB
 -----END PGP SIGNATURE-----
