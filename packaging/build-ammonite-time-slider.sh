@@ -9,7 +9,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/packaging/time-slider"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-time-slider
-DEBVER="${AMMONITE_DEBVER:-0.1.1-1}"
+DEBVER="${AMMONITE_DEBVER:-0.1.2-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 
 python3 -m py_compile "$SRC/ammonite-time-slider"
@@ -42,6 +42,16 @@ sh -n "$ROOT/DEBIAN/postinst"
 
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
+$PKG (0.1.2-1) stable; urgency=medium
+
+  * Drop the legacy /etc/sanoid/sanoid.conf conffile left over from 0.1.0-1.
+    Nothing under /etc/sanoid is shipped or created. No rm_conffile: a leftover
+    /etc/sanoid/sanoid.conf is still read by ammonite-snapshot as a fallback
+    when /etc/ammonite/snapshot.conf lists no datasets, so it is left for the
+    administrator to remove.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
 $PKG (0.1.1-1) stable; urgency=medium
 
   * Use ammonite-snapshot instead of sanoid: depend on ammonite-snapshot,
