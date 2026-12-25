@@ -1048,6 +1048,30 @@ Description: Graphical universal recovery root, ZFS snapshot selector, and disk 
  plus firmware flashing (fwupd, flashrom), Secure Boot/TPM tools, hardware
  diagnostics, simple benchmarks, and SAS/SCSI tools (lsscsi, sg3-utils, ledmon).
 
+Package: ammonite-recovery
+Version: 0.1.3-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 8700
+Depends: libc6 (>= 2.43), libgcc-s1 (>= 4.2), util-linux, zfsutils-linux, kexec-tools, gparted, gnome-disk-utility, testdisk, gddrescue, gdisk, parted, dosfstools, ntfs-3g, exfatprogs, btrfs-progs, xfsprogs, f2fs-tools, cryptsetup, lvm2, mdadm, nvme-cli, hdparm, dmidecode, efibootmgr, smartmontools, chntpw, fwupd, flashrom, efivar, mokutil, sbsigntool, tpm2-tools, pciutils, usbutils, lshw, lm-sensors, memtester, stress-ng, ipmitool, fio, iperf3, sysbench, ioping, lsscsi, sg3-utils, ledmon
+Filename: pool/main/a/ammonite-recovery/ammonite-recovery_0.1.3-1_amd64.deb
+Size: 2721932
+MD5sum: 32a181664afcb77a9f7973909c8ff6c5
+SHA1: 6522459ec013b94f080cd92e92d7822458c4608c
+SHA256: 9d96018246827aad4ce05f8c3733100e21f11e9f5b186b86f86d9b12523495b8
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Graphical universal recovery root, ZFS snapshot selector, and disk recovery toolkit
+ Rust + egui recovery tool for Ammonite OS Live media and installed systems.
+ Discovers imported and unimported ZFS pools, boot environments, snapshots,
+ Linux roots, and EFI/FAT/NTFS/exFAT/HFS+/ISO volumes via a validated root
+ helper while keeping the GUI on Wayland, and pulls in disk recovery and
+ formatting tools (GParted, GNOME Disks, TestDisk/PhotoRec, GNU ddrescue,
+ gdisk, parted, filesystem utilities, LUKS/LVM/mdraid, SMART/NVMe tools),
+ plus firmware flashing (fwupd, flashrom), Secure Boot/TPM tools, hardware
+ diagnostics, simple benchmarks, and SAS/SCSI tools (lsscsi, sg3-utils, ledmon).
+
 Package: ammonite-replace-nautilus
 Version: 0.4.1-1
 Architecture: all
