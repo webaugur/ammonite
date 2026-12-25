@@ -7,21 +7,21 @@ Suite: stable
 Codename: stable
 Architectures: amd64
 Components: main
-Date: Fri, 25 Dec 2026 23:05:04 UTC
+Date: Fri, 25 Dec 2026 23:23:46 UTC
 Description: Ammonite OS APT Repository
 MD5Sum:
- 97c7462c55f85576a875803608e64a6c   111776 main/binary-amd64/Packages
- e4dd0c2329a6933d5bcb9c1ceeaa1864    23210 main/binary-amd64/Packages.gz
+ d54819097a27588879de28d7217b8b4d   114441 main/binary-amd64/Packages
+ 289c57e1a9de72023b0be8c40b1caa10    23463 main/binary-amd64/Packages.gz
 SHA256:
- 0ba2536de04ece57e7a0866826a4d945f9a676cabca5a47d6b857b778e4705d7   111776 main/binary-amd64/Packages
- 74f0d5bb9eff179b888bc77c1046809248e2c9bee59835e6332e52f622be8057    23210 main/binary-amd64/Packages.gz
+ d156e500d6e0b775f8ec32ad19d131f46553d767aa1c26f226dcabe9308ce9ea   114441 main/binary-amd64/Packages
+ 2aa239ce9cc2bbc3c011db239af33c42f267c44e0d1af2f64707f48dfa9e7000    23463 main/binary-amd64/Packages.gz
 SHA512:
- ccc365aebc8a7811bbb49dc5163cf5e5b33ca142431f44ca0352bbcabd3148140712b7227668bb2386f59e28077842a546a8829e304693195da0582f145bda27   111776 main/binary-amd64/Packages
- b99b2253024faa1b7a7974e415a3210acda6459c975978b201def4ccdb7590fcf3af30f9fa29a6ea4f317871f85970633850374bcb29a15a41ac1e046def65b0    23210 main/binary-amd64/Packages.gz
+ 93417153a009a93d953d2d75711c3d528ce4b43023b7cde6309a0724043c3b1aa5588d5938cff35a0fa191d207a10b8b3360c88c16fab1248295afd97d13be6f   114441 main/binary-amd64/Packages
+ fc7e6caf6ee391a4884ac7f32a9c16e1e139159af0013d90031a6b56d0db6df7f603915fb9bb00f1789c610d8a0e6b0dc2ffc9e74a6185cfa4192eda7000cdc0    23463 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCay72oAAKCRClnaRgsZWL
-9hsOAQC9HyQU/hUScmba73A/RNunnv5mfIERu5THJbceCQZYugD9EuEjy8UiYcp5
-OmTRAEnKZpSTNnl++fpflPT9uTeXVQU=
-=qQg5
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCay77BwAKCRClnaRgsZWL
+9o7aAP4jm1bNBcjjyJVqg/tBKInvl/q7857J8bhNEXAvbsVvaQEAy5GXSWV1pkMt
+SBT5filbwy7Fn/3ZkUQfD7DZTCtHJgA=
+=z+SE
 -----END PGP SIGNATURE-----

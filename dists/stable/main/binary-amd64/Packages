@@ -1248,6 +1248,28 @@ Description: Ammonite spatial file manager (GNOME 2 style Nautilus fork)
  patterns, and an emblems picker. It installs side by side with stock
  Nautilus as /usr/bin/ammonite-shell.
 
+Package: ammonite-shell
+Version: 0.4.18-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 15664
+Depends: libadwaita-1-0 (>= 1.7~alpha), libc6 (>= 2.38), libcairo2 (>= 1.2.4), libcloudproviders0 (>= 0.2.5), libgdk-pixbuf-2.0-0 (>= 2.25.2), libglib2.0-0t64 (>= 2.83.0), libglycin-2-0 (>= 2.0~beta), libglycin-gtk4-2-0 (>= 2.0~beta), libgnome-autoar-0-0 (>= 0.4.0), libgnome-desktop-4-2t64 (>= 42~beta), libgraphene-1.0-0 (>= 1.5.4), libgtk-4-1 (>= 4.19.3), libicu78 (>= 78.1-1~), libnautilus-extension4 (>= 43~beta), libpango-1.0-0 (>= 1.37.5), libportal-gtk4-1 (>= 0.5), libportal1 (>= 0.7), libselinux1 (>= 3.1~), libsqlite3-0 (>= 3.5.9), libtinysparql-3.0-0 (>= 3.8.1), libwayland-client0 (>= 1.20.0), libx11-6, gsettings-desktop-schemas, gvfs, libglib2.0-bin, dconf-gsettings-backend | gsettings-backend, nautilus-data, desktop-file-utils, hicolor-icon-theme, shared-mime-info
+Recommends: zfsutils-linux
+Filename: pool/main/a/ammonite-shell/ammonite-shell_0.4.18-1_amd64.deb
+Size: 3252036
+MD5sum: 5c2fc4cbbb0858f1f72fc30a75370ecf
+SHA1: 469f21f044c237a01a73de1a19fe5a7eb399a12c
+SHA256: fb9dd35b2304b7b4dff2e893ebfa9c3dc777eac20cbe74a966db3e899873af34
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial file manager (GNOME 2 style Nautilus fork)
+ Ammonite is a fork of GNOME Files (Nautilus 50) that restores the classic
+ GNOME 2 spatial file-manager experience: one window per folder, a classic
+ menu bar, a status bar, freeform icon positioning, per-folder colors and
+ patterns, and an emblems picker. It installs side by side with stock
+ Nautilus as /usr/bin/ammonite-shell.
+
 Package: ammonite-shell-all
 Version: 0.4.5-1
 Architecture: all
@@ -1858,6 +1880,29 @@ Size: 938344
 MD5sum: e133228040301faf50522ddd2450783d
 SHA1: 9b856eb17572b6d38c49d74606a8dd3f14532eb2
 SHA256: 16a7517e521c6bead450c9cf9dc37052d431ed3105d22521e53c1f69cb458e9d
+Section: gnome
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-top-menubar
+Description: Ammonite Top Menubar: unified Applications, Favorites, and global app menus
+ top-menubar@webaugur.com integrates the Ammonite Favorites (Places) icon at
+ 0px left, Applications menu, and the focused GTK application's exported
+ menubar (org.gtk.Menus / org.gtk.Actions) on a shared Rust D-Bus backend
+ (ammonite-menubar-daemon).
+
+Package: ammonite-top-menubar
+Version: 2.2-9
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 2632
+Depends: gnome-shell (>= 50), libc6
+Conflicts: gnome-shell-extension-top-menubar
+Replaces: gnome-shell-extension-top-menubar
+Provides: gnome-shell-extension-top-menubar
+Filename: pool/main/a/ammonite-top-menubar/ammonite-top-menubar_2.2-9_amd64.deb
+Size: 938654
+MD5sum: 45ae8fc91d537e07d6535af9a1e01977
+SHA1: 31974730464c522eece23ec1f6eba8180a39efb5
+SHA256: 7c96986fc65fe59fb7990d32a295693474fb8afaa87c47ed21a06e5bb50b12c9
 Section: gnome
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite-top-menubar
