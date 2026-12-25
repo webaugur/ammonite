@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily ZFS root snapshot for ZFSBootMenu (ammonite-zboot)
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=15m
+
+[Install]
+WantedBy=timers.target

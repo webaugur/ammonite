@@ -1,0 +1,25 @@
+# /etc/default/ammonite-zboot - ammonite-zboot configuration (webaugur/ammonite#24)
+
+# Pinned upstream ZFSBootMenu release used by ammonite-zboot-setup.
+ZBM_VERSION="v3.1.0"
+ZBM_RELEASE_NAME="zfsbootmenu-release-x86_64-v3.1.0-linux6.18.EFI"
+ZBM_RECOVERY_NAME="zfsbootmenu-recovery-x86_64-v3.1.0-linux6.18.EFI"
+ZBM_BASE_URL="https://github.com/zbm-dev/zfsbootmenu/releases/download/v3.1.0"
+ZBM_RELEASE_SHA256="0a2a192de90be4935c21a810f9e5281f0cbf625a76b2d6e9125c39c13becfe83"
+ZBM_RECOVERY_SHA256="06c3c9409fa92b26e45c88f3bb4a35a544e6ef19ca76513b04d1494320eafc05"
+
+# systemd-boot binary shipped by the systemd-boot-efi package.
+SYSTEMD_BOOT_EFI="/usr/lib/systemd/boot/efi/systemd-bootx64.efi"
+
+# Mirror /boot (bpool) kernel artifacts into the root dataset's hidden /boot.
+# Set to 0 to disable ammonite-zboot-sync (hooks then do nothing).
+SYNC_ENABLED=1
+# Refuse to copy if the destination would be left with less free space (MiB).
+SYNC_MIN_FREE_MB=256
+
+# Daily root snapshots: keep the newest SNAPSHOT_KEEP snapshots named
+# <root-dataset>@<SNAPSHOT_PREFIX>*. Other snapshots are never touched.
+SNAPSHOT_KEEP=14
+SNAPSHOT_PREFIX="zbm-daily-"
+# 1 = zfs snapshot -r (include child datasets such as usr, var, srv).
+SNAPSHOT_RECURSIVE=0

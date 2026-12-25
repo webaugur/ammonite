@@ -1,0 +1,322 @@
+#!/usr/bin/env bash
+# ammonite-zboot-setup - set up ZFSBootMenu behind systemd-boot (bridge mode,
+# webaugur/ammonite#24). Explicit admin tool: nothing runs it automatically.
+#
+# Option 1 (bridge): bpool stays mounted at /boot, and Boot0003 (Ubuntu GRUB),
+# Boot0004 (Ammonite Direct EFI current) and Boot0005 (previous) stay intact.
+# This tool NEVER changes BootOrder. It only creates a systemd-boot NVRAM entry
+# with "efibootmgr --create-only" when none points at
+# \EFI\systemd\systemd-bootx64.efi yet. Test it with a one-shot BootNext.
+#
+# Usage:
+#   ammonite-zboot-setup --dry-run [options]
+#   sudo ammonite-zboot-setup --zbm-dir /home/user/zbm-test [options]
+#
+# Options:
+#   --dry-run, -n     print every planned action; change nothing
+#   --fetch-zbm       download the pinned ZFSBootMenu release + recovery EFIs
+#   --zbm-dir DIR     take the ZFSBootMenu EFIs from DIR (verified by SHA-256)
+#   --esp DIR         EFI System Partition mountpoint (default /boot/efi)
+#   --skip-efi        do not touch the ESP or NVRAM
+#   --skip-props      do not set org.zfsbootmenu:* properties
+#   --skip-sync       do not run ammonite-zboot-sync
+#   --set-default     make ZFSBootMenu the systemd-boot menu default
+#                     (loader.conf only; BootOrder is still never changed)
+#   -h, --help
+set -euo pipefail
+
+PROG=ammonite-zboot-setup
+DRY=0; FETCH=0; ZBM_DIR=""; ESP=/boot/efi
+SKIP_EFI=0; SKIP_PROPS=0; SKIP_SYNC=0; SET_DEFAULT=0
+
+usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; }
+log()  { echo "$PROG: $*"; }
+warn() { echo "$PROG: warning: $*" >&2; }
+die()  { echo "$PROG: error: $*" >&2; exit 1; }
+
+while [ $# -gt 0 ]; do
+  case $1 in
+    --dry-run|-n) DRY=1 ;;
+    --fetch-zbm) FETCH=1 ;;
+    --zbm-dir) [ $# -ge 2 ] || die "--zbm-dir needs DIR"; ZBM_DIR=$2; shift ;;
+    --zbm-dir=*) ZBM_DIR=${1#*=} ;;
+    --esp) [ $# -ge 2 ] || die "--esp needs DIR"; ESP=$2; shift ;;
+    --esp=*) ESP=${1#*=} ;;
+    --skip-efi) SKIP_EFI=1 ;;
+    --skip-props) SKIP_PROPS=1 ;;
+    --skip-sync) SKIP_SYNC=1 ;;
+    --set-default) SET_DEFAULT=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) die "unknown option: $1" ;;
+  esac
+  shift
+done
+
+if [ "$FETCH" -eq 1 ] && [ -n "$ZBM_DIR" ]; then die "--fetch-zbm and --zbm-dir are mutually exclusive"; fi
+if [ "$DRY" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then die "must run as root (try: sudo $0 ...) or use --dry-run"; fi
+
+DEFAULTS=${AMMONITE_ZBOOT_DEFAULTS:-/etc/default/ammonite-zboot}
+ZBM_VERSION="v3.1.0"
+ZBM_RELEASE_NAME="zfsbootmenu-release-x86_64-v3.1.0-linux6.18.EFI"
+ZBM_RECOVERY_NAME="zfsbootmenu-recovery-x86_64-v3.1.0-linux6.18.EFI"
+ZBM_BASE_URL="https://github.com/zbm-dev/zfsbootmenu/releases/download/v3.1.0"
+ZBM_RELEASE_SHA256="0a2a192de90be4935c21a810f9e5281f0cbf625a76b2d6e9125c39c13becfe83"
+ZBM_RECOVERY_SHA256="06c3c9409fa92b26e45c88f3bb4a35a544e6ef19ca76513b04d1494320eafc05"
+SYSTEMD_BOOT_EFI="/usr/lib/systemd/boot/efi/systemd-bootx64.efi"
+# shellcheck source=/dev/null
+if [ -r "$DEFAULTS" ]; then . "$DEFAULTS"; fi
+
+SYNC_BIN=${AMMONITE_ZBOOT_SYNC:-/usr/sbin/ammonite-zboot-sync}
+[ -x "$SYNC_BIN" ] || SYNC_BIN="$(dirname "$(readlink -f "$0")")/ammonite-zboot-sync"
+CMDLINE_FILE=${AMMONITE_ZBOOT_CMDLINE_FILE:-/etc/kernel/cmdline}
+PROC_CMDLINE=${AMMONITE_ZBOOT_PROC_CMDLINE:-/proc/cmdline}
+
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/ammonite-zboot-setup.XXXXXX")
+cleanup() { rm -rf "$WORK"; }
+trap cleanup EXIT
+
+PREFIX=""; [ "$DRY" -eq 1 ] && PREFIX="[dry-run] "
+run() {
+  if [ "$DRY" -eq 1 ]; then log "[dry-run] $*"; else log "+ $*"; "$@"; fi
+}
+
+sha_of() { sha256sum "$1" | awk '{print $1}'; }
+
+# Copy SRC to DST atomically, skipping when identical.
+install_file() {
+  local src=$1 dst=$2 mode=${3:-0644}
+  if [ -f "$dst" ] && cmp -s "$src" "$dst"; then
+    log "unchanged $dst"
+    return 0
+  fi
+  if [ "$DRY" -eq 1 ]; then
+    log "[dry-run] install $src -> $dst"
+    return 0
+  fi
+  mkdir -p "$(dirname "$dst")"
+  cp "$src" "$dst.ammonite-zboot.tmp"
+  chmod "$mode" "$dst.ammonite-zboot.tmp" 2>/dev/null || true
+  mv -f "$dst.ammonite-zboot.tmp" "$dst"
+  log "installed $dst"
+}
+
+write_text() {
+  # write_text DST  (content on stdin)
+  local dst=$1
+  cat > "$WORK/new"
+  if [ -f "$dst" ] && cmp -s "$WORK/new" "$dst"; then
+    log "unchanged $dst"
+    return 0
+  fi
+  if [ "$DRY" -eq 1 ]; then
+    log "[dry-run] write $dst:"
+    sed 's/^/    | /' "$WORK/new"
+    return 0
+  fi
+  mkdir -p "$(dirname "$dst")"
+  cp "$WORK/new" "$dst.ammonite-zboot.tmp"
+  mv -f "$dst.ammonite-zboot.tmp" "$dst"
+  log "wrote $dst"
+}
+
+SUMMARY=()
+
+# ---------------------------------------------------------------- ESP / ZBM
+if [ "$SKIP_EFI" -eq 0 ]; then
+  [ -d "$ESP" ] || die "ESP directory not found: $ESP"
+  ESP_IS_MOUNT=0
+  if mountpoint -q "$ESP"; then ESP_IS_MOUNT=1; fi
+  if [ "$ESP" = "/boot/efi" ] && [ "$ESP_IS_MOUNT" -eq 0 ] && [ "$DRY" -eq 0 ]; then
+    die "$ESP is not mounted"
+  fi
+
+  # --- locate ZFSBootMenu images
+  REL_SRC=""; REC_SRC=""
+  if [ -n "$ZBM_DIR" ]; then
+    for c in "$ZBM_DIR/$ZBM_RELEASE_NAME" "$ZBM_DIR/vmlinuz.efi"; do
+      [ -f "$c" ] && { REL_SRC=$c; break; }
+    done
+    for c in "$ZBM_DIR/$ZBM_RECOVERY_NAME" "$ZBM_DIR/vmlinuz-recovery.efi"; do
+      [ -f "$c" ] && { REC_SRC=$c; break; }
+    done
+    [ -n "$REL_SRC" ] || die "ZFSBootMenu release EFI not found in $ZBM_DIR"
+    [ -n "$REC_SRC" ] || die "ZFSBootMenu recovery EFI not found in $ZBM_DIR"
+  elif [ "$FETCH" -eq 1 ]; then
+    command -v curl >/dev/null 2>&1 || die "curl is required for --fetch-zbm"
+    REL_SRC="$WORK/$ZBM_RELEASE_NAME"; REC_SRC="$WORK/$ZBM_RECOVERY_NAME"
+    log "downloading ZFSBootMenu $ZBM_VERSION"
+    curl -fsSL --retry 2 -o "$REL_SRC" "$ZBM_BASE_URL/$ZBM_RELEASE_NAME" || die "download failed: $ZBM_RELEASE_NAME"
+    curl -fsSL --retry 2 -o "$REC_SRC" "$ZBM_BASE_URL/$ZBM_RECOVERY_NAME" || die "download failed: $ZBM_RECOVERY_NAME"
+  elif [ -f "$ESP/EFI/zbm/vmlinuz.efi" ] && [ -f "$ESP/EFI/zbm/vmlinuz-recovery.efi" ]; then
+    REL_SRC="$ESP/EFI/zbm/vmlinuz.efi"; REC_SRC="$ESP/EFI/zbm/vmlinuz-recovery.efi"
+    log "using ZFSBootMenu images already on $ESP/EFI/zbm"
+  else
+    die "no ZFSBootMenu images: pass --zbm-dir DIR or --fetch-zbm"
+  fi
+
+  got=$(sha_of "$REL_SRC")
+  [ "$got" = "$ZBM_RELEASE_SHA256" ] || die "SHA-256 mismatch for $REL_SRC: $got (expected $ZBM_RELEASE_SHA256)"
+  got=$(sha_of "$REC_SRC")
+  [ "$got" = "$ZBM_RECOVERY_SHA256" ] || die "SHA-256 mismatch for $REC_SRC: $got (expected $ZBM_RECOVERY_SHA256)"
+  log "ZFSBootMenu $ZBM_VERSION images verified (SHA-256 OK)"
+
+  [ -f "$SYSTEMD_BOOT_EFI" ] || die "$SYSTEMD_BOOT_EFI not found (install systemd-boot-efi; do NOT install systemd-boot)"
+
+  install_file "$SYSTEMD_BOOT_EFI" "$ESP/EFI/systemd/systemd-bootx64.efi" 0644
+  if [ "$REL_SRC" != "$ESP/EFI/zbm/vmlinuz.efi" ]; then install_file "$REL_SRC" "$ESP/EFI/zbm/vmlinuz.efi" 0644; else log "unchanged $ESP/EFI/zbm/vmlinuz.efi"; fi
+  if [ "$REC_SRC" != "$ESP/EFI/zbm/vmlinuz-recovery.efi" ]; then install_file "$REC_SRC" "$ESP/EFI/zbm/vmlinuz-recovery.efi" 0644; else log "unchanged $ESP/EFI/zbm/vmlinuz-recovery.efi"; fi
+
+  # --- loader.conf: keep an existing default unless --set-default
+  LOADER="$ESP/loader/loader.conf"
+  CUR_DEFAULT=""
+  if [ -f "$LOADER" ]; then
+    CUR_DEFAULT=$(sed -n 's/^[[:space:]]*default[[:space:]][[:space:]]*//p' "$LOADER" | tail -n1)
+  fi
+  if [ "$SET_DEFAULT" -eq 1 ]; then
+    NEW_DEFAULT="zfsbootmenu.conf"
+  elif [ -n "$CUR_DEFAULT" ]; then
+    NEW_DEFAULT=$CUR_DEFAULT
+  else
+    NEW_DEFAULT="ammonite-current.conf"
+  fi
+  {
+    echo "default $NEW_DEFAULT"
+    echo "timeout 5"
+    echo "console-mode keep"
+    if [ -f "$LOADER" ]; then
+      # preserve any other custom keys
+      grep -v -E '^[[:space:]]*(default|timeout|console-mode)([[:space:]]|$)' "$LOADER" | grep -v -E '^[[:space:]]*(#.*)?$' || true
+    fi
+  } | write_text "$LOADER"
+
+  KVER=$(uname -r)
+  if [ -f "$ESP/EFI/Linux/ammonite-current.efi" ]; then
+    printf 'title Ammonite Direct EFI current (%s)\nefi /EFI/Linux/ammonite-current.efi\n' "$KVER" \
+      | { if [ -f "$ESP/loader/entries/ammonite-current.conf" ]; then log "keeping existing $ESP/loader/entries/ammonite-current.conf"; cat >/dev/null; else write_text "$ESP/loader/entries/ammonite-current.conf"; fi; }
+  else
+    warn "$ESP/EFI/Linux/ammonite-current.efi not found; not adding ammonite-current.conf"
+  fi
+  if [ -f "$ESP/EFI/Linux/ammonite-previous.efi" ]; then
+    if [ -f "$ESP/loader/entries/ammonite-previous.conf" ]; then
+      log "keeping existing $ESP/loader/entries/ammonite-previous.conf"
+    else
+      printf 'title Ammonite Direct EFI previous\nefi /EFI/Linux/ammonite-previous.efi\n' \
+        | write_text "$ESP/loader/entries/ammonite-previous.conf"
+    fi
+  fi
+  printf 'title ZFSBootMenu %s\nefi /EFI/zbm/vmlinuz.efi\n' "${ZBM_VERSION#v}" \
+    | write_text "$ESP/loader/entries/zfsbootmenu.conf"
+  printf 'title ZFSBootMenu %s recovery\nefi /EFI/zbm/vmlinuz-recovery.efi\n' "${ZBM_VERSION#v}" \
+    | write_text "$ESP/loader/entries/zfsbootmenu-recovery.conf"
+  log "other loader entries (if any) are left untouched"
+
+  # --- NVRAM: find existing systemd-boot entry; never touch BootOrder
+  SDBOOT_NUM=""
+  EFI_OUT=""
+  if command -v efibootmgr >/dev/null 2>&1; then
+    EFI_OUT=$(efibootmgr 2>/dev/null || true)
+  fi
+  ORDER_BEFORE=$(printf '%s\n' "$EFI_OUT" | sed -n 's/^BootOrder: *//p')
+  SDBOOT_NUM=$(printf '%s\n' "$EFI_OUT" | awk 'BEGIN{IGNORECASE=1} /^Boot[0-9A-Fa-f]{4}/ && /\\EFI\\systemd\\systemd-bootx64\.efi/ { print substr($1,5,4); exit }')
+
+  if [ -n "$SDBOOT_NUM" ]; then
+    log "NVRAM entry Boot$SDBOOT_NUM already points at \\EFI\\systemd\\systemd-bootx64.efi; not creating another"
+  elif [ "$ESP_IS_MOUNT" -eq 0 ]; then
+    warn "$ESP is not a mountpoint; skipping NVRAM entry creation"
+  elif [ -z "$EFI_OUT" ]; then
+    warn "efibootmgr unavailable or returned nothing; skipping NVRAM entry creation"
+  else
+    ESP_SRC=$(findmnt -n -o SOURCE --target "$ESP" || true)
+    ESP_DEV=$(basename "$(readlink -f "$ESP_SRC" 2>/dev/null || echo "$ESP_SRC")")
+    PART=""; DISK=""
+    if [ -n "$ESP_DEV" ] && [ -r "/sys/class/block/$ESP_DEV/partition" ]; then
+      PART=$(cat "/sys/class/block/$ESP_DEV/partition")
+      PK=$(lsblk -no PKNAME "/dev/$ESP_DEV" 2>/dev/null | head -n1 | tr -d ' ')
+      [ -n "$PK" ] && DISK="/dev/$PK"
+    fi
+    if [ -z "$DISK" ] || [ -z "$PART" ]; then
+      warn "could not derive disk/partition for $ESP (source: ${ESP_SRC:-unknown}); skipping NVRAM entry creation"
+    else
+      log "ESP $ESP is on $ESP_SRC (disk $DISK, partition $PART)"
+      if [ "$DRY" -eq 1 ]; then
+        log "[dry-run] efibootmgr --create-only --disk $DISK --part $PART --label \"systemd-boot\" --loader '\\EFI\\systemd\\systemd-bootx64.efi'"
+        SDBOOT_NUM="XXXX"
+      else
+        efibootmgr --create-only --disk "$DISK" --part "$PART" --label "systemd-boot" --loader '\EFI\systemd\systemd-bootx64.efi' >/dev/null
+        SDBOOT_NUM=$(efibootmgr 2>/dev/null | awk 'BEGIN{IGNORECASE=1} /^Boot[0-9A-Fa-f]{4}/ && /\\EFI\\systemd\\systemd-bootx64\.efi/ { print substr($1,5,4); exit }')
+        log "created NVRAM entry Boot${SDBOOT_NUM:-?} (not added to BootOrder)"
+      fi
+    fi
+  fi
+  if [ "$DRY" -eq 0 ] && [ -n "$ORDER_BEFORE" ]; then
+    ORDER_AFTER=$(efibootmgr 2>/dev/null | sed -n 's/^BootOrder: *//p')
+    if [ "$ORDER_BEFORE" != "$ORDER_AFTER" ]; then
+      warn "BootOrder changed unexpectedly: '$ORDER_BEFORE' -> '$ORDER_AFTER'"
+    else
+      log "BootOrder unchanged: $ORDER_BEFORE"
+    fi
+  else
+    log "BootOrder is never modified by this tool${ORDER_BEFORE:+ (currently $ORDER_BEFORE)}"
+  fi
+  SUMMARY+=("systemd-boot NVRAM entry: Boot${SDBOOT_NUM:-unknown}")
+  BOOTNEXT_NUM=${SDBOOT_NUM:-XXXX}
+else
+  log "--skip-efi: ESP and NVRAM untouched"
+  BOOTNEXT_NUM=XXXX
+fi
+
+# ---------------------------------------------------------------- ZFS props
+if [ "$SKIP_PROPS" -eq 0 ]; then
+  ROOT_FSTYPE=$(findmnt -n -o FSTYPE / 2>/dev/null || true)
+  if [ "$ROOT_FSTYPE" != "zfs" ] && [ -z "${AMMONITE_ZBOOT_ROOT_DS:-}" ]; then
+    warn "/ is not ZFS; skipping org.zfsbootmenu:* properties"
+  else
+    ROOT_DS=${AMMONITE_ZBOOT_ROOT_DS:-$(findmnt -n -o SOURCE /)}
+    case $ROOT_DS in
+      */*) PARENT=${ROOT_DS%/*} ;;
+      *) PARENT=$ROOT_DS ;;
+    esac
+    RAW=""
+    if [ -r "$CMDLINE_FILE" ]; then RAW=$(cat "$CMDLINE_FILE"); log "kernel command line from $CMDLINE_FILE"
+    elif [ -r "$PROC_CMDLINE" ]; then RAW=$(cat "$PROC_CMDLINE"); log "kernel command line from $PROC_CMDLINE"
+    fi
+    CLEAN=""
+    for t in $RAW; do
+      case $t in
+        root=*|BOOT_IMAGE=*|initrd=*) ;;
+        *) CLEAN="${CLEAN:+$CLEAN }$t" ;;
+      esac
+    done
+    [ -n "$CLEAN" ] || warn "cleaned kernel command line is empty"
+    log "ZFSBootMenu command line: $CLEAN"
+    run zfs set "org.zfsbootmenu:rootprefix=root=ZFS=" "$PARENT"
+    run zfs set "org.zfsbootmenu:commandline=$CLEAN" "$PARENT"
+    SUMMARY+=("properties on $PARENT (inherited by $ROOT_DS and future boot environments)")
+  fi
+else
+  log "--skip-props: org.zfsbootmenu:* properties untouched"
+fi
+
+# ---------------------------------------------------------------- sync
+if [ "$SKIP_SYNC" -eq 0 ]; then
+  if [ -x "$SYNC_BIN" ]; then
+    if [ "$DRY" -eq 1 ]; then
+      "$SYNC_BIN" --dry-run || warn "ammonite-zboot-sync --dry-run reported a problem"
+    else
+      "$SYNC_BIN" || warn "ammonite-zboot-sync failed; ZFSBootMenu may not find kernels"
+    fi
+  else
+    warn "ammonite-zboot-sync not found"
+  fi
+else
+  log "--skip-sync: kernel mirror not updated"
+fi
+
+echo
+log "summary${PREFIX:+ ($PREFIX no changes made)}"
+for s in "${SUMMARY[@]}"; do log "  $s"; done
+log "  BootOrder, Boot0003 (Ubuntu GRUB), Boot0004/0005 (Ammonite Direct EFI) are not modified."
+log "One-shot test boot into the systemd-boot menu:"
+echo "    sudo efibootmgr --bootnext $BOOTNEXT_NUM && sudo reboot"
+log "Then pick 'ZFSBootMenu ${ZBM_VERSION#v}'. A plain reboot afterwards returns to the current default entry."
+exit 0

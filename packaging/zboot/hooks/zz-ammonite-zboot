@@ -1,0 +1,9 @@
+#!/bin/sh
+# ammonite-zboot kernel/initramfs hook (webaugur/ammonite#24).
+# Mirrors kernels/initrds from the separate /boot (bpool) into the hidden
+# /boot inside the ZFS root dataset so ZFSBootMenu can find them.
+# Runs alongside zz-ammonite-uki and never fails the kernel/initramfs update.
+[ -x /usr/sbin/ammonite-zboot-sync ] || exit 0
+/usr/sbin/ammonite-zboot-sync --quiet \
+  || echo "ammonite-zboot: kernel mirror sync failed (Direct EFI and GRUB boot are unaffected); run: sudo ammonite-zboot-sync" >&2
+exit 0

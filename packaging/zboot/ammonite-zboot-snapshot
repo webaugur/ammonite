@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# ammonite-zboot-snapshot - daily snapshot of the active ZFS root dataset for
+# ZFSBootMenu rollback (webaugur/ammonite#24).
+#
+# Takes:   zfs snapshot [-r] <root-ds>@<SNAPSHOT_PREFIX><UTC timestamp>
+# Prunes:  ONLY snapshots named <root-ds>@<SNAPSHOT_PREFIX>* on that exact
+#          dataset, keeping the newest SNAPSHOT_KEEP (default 14).
+#          beadm-apt-*, nanny-weekly-*, autosnap_* and every other snapshot
+#          are never touched.
+#
+# Usage: ammonite-zboot-snapshot [--dry-run] [--keep N] [--recursive] [--verbose]
+# Config: /etc/default/ammonite-zboot
+#   SNAPSHOT_KEEP=14  SNAPSHOT_PREFIX="zbm-daily-"  SNAPSHOT_RECURSIVE=0
+set -euo pipefail
+
+PROG=ammonite-zboot-snapshot
+DRY=0; VERBOSE=0; KEEP_ARG=""; RECURSIVE_ARG=""
+
+usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; }
+
+while [ $# -gt 0 ]; do
+  case $1 in
+    --dry-run|-n) DRY=1 ;;
+    --verbose|-v) VERBOSE=1 ;;
+    --keep) [ $# -ge 2 ] || { echo "$PROG: --keep needs N" >&2; exit 2; }; KEEP_ARG=$2; shift ;;
+    --keep=*) KEEP_ARG=${1#*=} ;;
+    --recursive|-r) RECURSIVE_ARG=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "$PROG: unknown option: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+log()  { echo "$PROG: $*"; }
+vlog() { if [ "$VERBOSE" -eq 1 ]; then log "$*"; fi; return 0; }
+die()  { echo "$PROG: error: $*" >&2; exit 1; }
+
+DEFAULTS=${AMMONITE_ZBOOT_DEFAULTS:-/etc/default/ammonite-zboot}
+SNAPSHOT_KEEP=14
+SNAPSHOT_PREFIX="zbm-daily-"
+SNAPSHOT_RECURSIVE=0
+# shellcheck source=/dev/null
+if [ -r "$DEFAULTS" ]; then . "$DEFAULTS"; fi
+KEEP=${KEEP_ARG:-${SNAPSHOT_KEEP:-14}}
+RECURSIVE=${RECURSIVE_ARG:-${SNAPSHOT_RECURSIVE:-0}}
+PREFIX=${SNAPSHOT_PREFIX:-zbm-daily-}
+
+[[ "$KEEP" =~ ^[0-9]+$ ]] || die "SNAPSHOT_KEEP must be a non-negative integer (got '$KEEP')"
+[[ "$PREFIX" =~ ^[A-Za-z0-9._-]+$ ]] || die "SNAPSHOT_PREFIX contains invalid characters: '$PREFIX'"
+[ -n "$PREFIX" ] || die "SNAPSHOT_PREFIX must not be empty"
+
+ROOT_FSTYPE=$(findmnt -n -o FSTYPE / 2>/dev/null || true)
+if [ "$ROOT_FSTYPE" != "zfs" ]; then
+  log "/ is not ZFS (fstype: ${ROOT_FSTYPE:-unknown}); nothing to snapshot"
+  exit 0
+fi
+ROOT_DS=${AMMONITE_ZBOOT_ROOT_DS:-$(findmnt -n -o SOURCE /)}
+case $ROOT_DS in
+  /*|*@*|*' '*) die "unexpected root dataset name: '$ROOT_DS'" ;;
+esac
+command -v zfs >/dev/null 2>&1 || die "zfs command not found"
+
+if [ "$DRY" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
+  die "must run as root (or use --dry-run)"
+fi
+
+RFLAG=()
+[ "$RECURSIVE" = "1" ] && RFLAG=(-r)
+
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+SNAP="${ROOT_DS}@${PREFIX}${STAMP}"
+
+run() {
+  if [ "$DRY" -eq 1 ]; then
+    log "[dry-run] $*"
+  else
+    vlog "+ $*"
+    "$@"
+  fi
+}
+
+if zfs list -H -t snapshot -o name "$SNAP" >/dev/null 2>&1; then
+  log "snapshot $SNAP already exists; not creating it again"
+else
+  run zfs snapshot "${RFLAG[@]}" "$SNAP"
+fi
+
+# Retention: list snapshots of this exact dataset only (-d 1), keep ours.
+mapfile -t OURS < <(
+  zfs list -H -p -t snapshot -d 1 -o name,creation -s creation "$ROOT_DS" 2>/dev/null \
+    | awk -F'\t' -v ds="$ROOT_DS" -v pfx="$PREFIX" '
+        { n = $1; sub(/^[^@]*@/, "", n); dsname = $1; sub(/@.*$/, "", dsname);
+          if (dsname == ds && index(n, pfx) == 1) print $1 }'
+)
+
+TOTAL=${#OURS[@]}
+log "$TOTAL snapshot(s) named ${ROOT_DS}@${PREFIX}* (keep newest $KEEP)"
+if [ "$KEEP" -gt 0 ] && [ "$TOTAL" -gt "$KEEP" ]; then
+  DROP=$(( TOTAL - KEEP ))
+  # In dry-run the new snapshot is not created, so account for it.
+  if [ "$DRY" -eq 1 ] && ! printf '%s\n' "${OURS[@]}" | grep -qxF "$SNAP"; then
+    DROP=$(( DROP + 1 ))
+    [ "$DROP" -gt "$TOTAL" ] && DROP=$TOTAL
+  fi
+  for (( i=0; i<DROP; i++ )); do
+    old=${OURS[$i]}
+    case $old in
+      "${ROOT_DS}@${PREFIX}"*) run zfs destroy "$old" ;;
+      *) die "internal: refusing to destroy unexpected snapshot '$old'" ;;
+    esac
+  done
+elif [ "$KEEP" -eq 0 ]; then
+  log "SNAPSHOT_KEEP=0: retention pruning disabled"
+fi
+exit 0

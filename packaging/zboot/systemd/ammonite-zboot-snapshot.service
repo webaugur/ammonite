@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily ZFS snapshot of the active root dataset for ZFSBootMenu
+Documentation=file:///usr/share/doc/ammonite-zboot/README.md
+ConditionPathIsDirectory=/sys/module/zfs
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/ammonite-zboot-snapshot

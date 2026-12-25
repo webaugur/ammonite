@@ -1,0 +1,215 @@
+#!/usr/bin/env bash
+# ammonite-zboot-sync - bridge mode for ZFSBootMenu (webaugur/ammonite#24).
+#
+# Ubuntu's ZFS layout keeps kernels/initrds on a separate bpool mounted at
+# /boot. ZFSBootMenu ignores bpool and looks for kernels in /boot *inside the
+# root dataset* (rpool/ROOT/<be>/boot), which is hidden underneath bpool.
+# This script mirrors the kernel/boot artifacts from /boot into that hidden
+# directory so ZFSBootMenu can boot the root dataset and its snapshots.
+#
+# It reaches the hidden directory with a NON-recursive bind mount of / on a
+# private temporary mountpoint inside a private mount namespace (unshare -m),
+# so the temporary mount never shows up in the host mount table. It aborts if
+# <tmp>/boot turns out to be a mountpoint (i.e. bpool would be visible there).
+#
+# Usage: ammonite-zboot-sync [--dry-run] [--verbose] [--quiet] [--force]
+#                           [--root-dir DIR --boot-dir DIR] [--no-unshare]
+#   --root-dir/--boot-dir  test mode: copy from --boot-dir into --root-dir/boot
+#                          (no mounts, no ZFS checks).
+set -euo pipefail
+
+PROG=ammonite-zboot-sync
+DRY=0; VERBOSE=0; QUIET=0; FORCE=0; NO_UNSHARE=0
+ROOT_DIR=""; BOOT_DIR=""
+ORIG_ARGS=("$@")
+
+usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; }
+
+while [ $# -gt 0 ]; do
+  case $1 in
+    --dry-run|-n) DRY=1 ;;
+    --verbose|-v) VERBOSE=1 ;;
+    --quiet|-q) QUIET=1 ;;
+    --force) FORCE=1 ;;
+    --no-unshare) NO_UNSHARE=1 ;;
+    --root-dir) [ $# -ge 2 ] || { echo "$PROG: --root-dir needs DIR" >&2; exit 2; }; ROOT_DIR=$2; shift ;;
+    --root-dir=*) ROOT_DIR=${1#*=} ;;
+    --boot-dir) [ $# -ge 2 ] || { echo "$PROG: --boot-dir needs DIR" >&2; exit 2; }; BOOT_DIR=$2; shift ;;
+    --boot-dir=*) BOOT_DIR=${1#*=} ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "$PROG: unknown option: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+log()  { if [ "$QUIET" -eq 1 ]; then return 0; fi; echo "$PROG: $*"; }
+vlog() { if [ "$VERBOSE" -eq 1 ]; then log "$*"; fi; return 0; }
+warn() { echo "$PROG: warning: $*" >&2; }
+die()  { echo "$PROG: error: $*" >&2; exit 1; }
+
+DEFAULTS=${AMMONITE_ZBOOT_DEFAULTS:-/etc/default/ammonite-zboot}
+SYNC_ENABLED=1
+SYNC_MIN_FREE_MB=256
+# shellcheck source=/dev/null
+if [ -r "$DEFAULTS" ]; then . "$DEFAULTS"; fi
+if [ "${SYNC_ENABLED:-1}" = "0" ] && [ "$FORCE" -eq 0 ]; then
+  log "SYNC_ENABLED=0 in $DEFAULTS; nothing to sync (use --force to override)"
+  exit 0
+fi
+
+PATTERNS=( 'vmlinuz-*' 'initrd.img-*' 'config-*' 'System.map-*' )
+
+TESTMODE=0
+if [ -n "$ROOT_DIR" ] || [ -n "$BOOT_DIR" ]; then
+  if [ -z "$ROOT_DIR" ] || [ -z "$BOOT_DIR" ]; then die "--root-dir and --boot-dir must be given together"; fi
+  TESTMODE=1
+fi
+
+TMP=""
+MOUNTED=0
+cleanup() {
+  if [ "$MOUNTED" -eq 1 ]; then
+    umount "$TMP" 2>/dev/null || umount -l "$TMP" 2>/dev/null || true
+    MOUNTED=0
+  fi
+  if [ -n "$TMP" ] && [ -d "$TMP" ]; then rmdir "$TMP" 2>/dev/null || true; fi
+}
+trap cleanup EXIT
+
+if [ "$TESTMODE" -eq 1 ]; then
+  [ -d "$BOOT_DIR" ] || die "boot dir not found: $BOOT_DIR"
+  [ -d "$ROOT_DIR" ] || die "root dir not found: $ROOT_DIR"
+  SRC=$BOOT_DIR
+  DEST=$ROOT_DIR/boot
+else
+  ROOT_FSTYPE=$(findmnt -n -o FSTYPE / 2>/dev/null || true)
+  if [ "$ROOT_FSTYPE" != "zfs" ]; then
+    log "/ is not ZFS (fstype: ${ROOT_FSTYPE:-unknown}); nothing to sync"
+    exit 0
+  fi
+  if ! mountpoint -q /boot; then
+    log "no split /boot detected (/boot is not a separate mountpoint); nothing to sync"
+    exit 0
+  fi
+  SRC=/boot
+
+  if [ "$DRY" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
+    die "must run as root (or use --dry-run)"
+  fi
+
+  # Private mount namespace: the temporary bind mount stays invisible to the host.
+  if [ "$NO_UNSHARE" -eq 0 ] && [ -z "${AMMONITE_ZBOOT_IN_NS:-}" ] && [ "$(id -u)" -eq 0 ]; then
+    if unshare --mount --propagation private true 2>/dev/null; then
+      export AMMONITE_ZBOOT_IN_NS=1
+      exec unshare --mount --propagation private -- "$0" --no-unshare "${ORIG_ARGS[@]}"
+    fi
+    vlog "unshare -m unavailable; using a host bind mount with trap cleanup"
+  fi
+
+  if [ "$(id -u)" -ne 0 ]; then
+    log "[dry-run] not root: cannot expose the underlying /boot of $(findmnt -n -o SOURCE /); artifacts in /boot:"
+    shopt -s nullglob
+    for p in "${PATTERNS[@]}"; do
+      for f in "$SRC"/$p; do
+        if [ -f "$f" ] && [ ! -L "$f" ]; then log "[dry-run]   candidate $(basename "$f")"; fi
+      done
+    done
+    shopt -u nullglob
+    log "[dry-run] re-run with sudo for the full plan (copy/skip/remove against the hidden /boot)"
+    exit 0
+  fi
+
+  TMP=$(mktemp -d "${TMPDIR:-/tmp}/ammonite-zboot.XXXXXX")
+  # Non-recursive bind: submounts of / (including bpool at /boot) are NOT copied.
+  mount --bind / "$TMP" || die "bind mount of / failed"
+  MOUNTED=1
+  if mountpoint -q "$TMP/boot"; then
+    die "$TMP/boot is a mountpoint; refusing to write into the visible /boot"
+  fi
+  ROOT_SRC=$(findmnt -n -o SOURCE / || true)
+  HIDDEN_SRC=$(findmnt -n -o SOURCE --target "$TMP/boot" || true)
+  if [ -n "$ROOT_SRC" ] && [ "$HIDDEN_SRC" != "$ROOT_SRC" ]; then
+    die "hidden /boot is on '$HIDDEN_SRC', not on root dataset '$ROOT_SRC'; refusing"
+  fi
+  DEST=$TMP/boot
+  vlog "destination: underlying /boot of $ROOT_SRC (via $TMP/boot)"
+fi
+
+# ---------- plan ----------
+shopt -s nullglob
+declare -A WANT=()
+for p in "${PATTERNS[@]}"; do
+  for f in "$SRC"/$p; do
+    if [ -L "$f" ]; then vlog "skip symlink $(basename "$f")"; continue; fi
+    [ -f "$f" ] || continue
+    WANT[$(basename "$f")]=$f
+  done
+done
+shopt -u nullglob
+
+if [ ${#WANT[@]} -eq 0 ]; then
+  warn "no kernel/boot artifacts (vmlinuz-*, initrd.img-*, ...) found in $SRC; refusing to touch destination"
+  exit 0
+fi
+
+if [ ! -d "$DEST" ] && [ "$DRY" -eq 0 ]; then
+  mkdir -p "$DEST"
+fi
+
+COPIES=(); SKIPS=(); REMOVES=()
+NEED_KB=0
+for name in $(printf '%s\n' "${!WANT[@]}" | LC_ALL=C sort); do
+  src=${WANT[$name]}
+  if [ -f "$DEST/$name" ] && [ ! -L "$DEST/$name" ] && cmp -s "$src" "$DEST/$name"; then
+    SKIPS+=("$name")
+  else
+    COPIES+=("$name")
+    sz=$(stat -c %s "$src")
+    NEED_KB=$(( NEED_KB + sz / 1024 + 1 ))
+  fi
+done
+
+if [ -d "$DEST" ]; then
+  shopt -s nullglob
+  for p in "${PATTERNS[@]}"; do
+    for f in "$DEST"/$p; do
+      if [ ! -f "$f" ] && [ ! -L "$f" ]; then continue; fi
+      name=$(basename "$f")
+      if [ -z "${WANT[$name]:-}" ]; then REMOVES+=("$name"); fi
+    done
+  done
+  shopt -u nullglob
+fi
+
+if [ ${#COPIES[@]} -gt 0 ]; then
+  probe=$DEST; [ -d "$probe" ] || probe=$(dirname "$DEST")
+  FREE_KB=$(df -Pk "$probe" 2>/dev/null | awk 'NR==2{print $4}')
+  MIN_KB=$(( ${SYNC_MIN_FREE_MB:-256} * 1024 ))
+  if [ -n "$FREE_KB" ] && [ $(( FREE_KB - NEED_KB )) -lt "$MIN_KB" ]; then
+    msg="destination filesystem has $(( FREE_KB / 1024 )) MiB free; need $(( NEED_KB / 1024 )) MiB plus ${SYNC_MIN_FREE_MB:-256} MiB headroom"
+    if [ "$FORCE" -eq 1 ]; then warn "$msg (continuing: --force)"; else die "$msg (use --force to override)"; fi
+  fi
+fi
+
+PREFIX=""; [ "$DRY" -eq 1 ] && PREFIX="[dry-run] "
+for n in "${COPIES[@]}";  do log "${PREFIX}copy   $n"; done
+for n in "${REMOVES[@]}"; do log "${PREFIX}remove stale $n"; done
+for n in "${SKIPS[@]}";   do vlog "${PREFIX}unchanged $n"; done
+
+if [ "$DRY" -eq 1 ]; then
+  log "[dry-run] ${#COPIES[@]} to copy, ${#REMOVES[@]} stale to remove, ${#SKIPS[@]} unchanged; nothing modified"
+  exit 0
+fi
+
+for n in "${COPIES[@]}"; do
+  tmpf="$DEST/.$n.ammonite-zboot.tmp"
+  rm -f "$tmpf"
+  cp -p "${WANT[$n]}" "$tmpf"
+  mv -f "$tmpf" "$DEST/$n"
+done
+for n in "${REMOVES[@]}"; do
+  rm -f -- "$DEST/$n"
+done
+
+log "sync complete: ${#COPIES[@]} copied, ${#REMOVES[@]} stale removed, ${#SKIPS[@]} unchanged"
+exit 0
