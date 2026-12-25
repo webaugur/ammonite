@@ -1,0 +1,106 @@
+/* Ammonite TV Remote */
+
+.ammonite-tv-menu {
+  min-width: 280px;
+}
+
+.ammonite-tv-header,
+.ammonite-tv-volume-row,
+.ammonite-tv-row,
+.ammonite-tv-dpad-row {
+  spacing: 6px;
+}
+
+.ammonite-tv-name {
+  font-weight: bold;
+}
+
+.ammonite-tv-status {
+  font-size: 0.85em;
+  opacity: 0.8;
+  padding-right: 4px;
+}
+
+.ammonite-tv-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  background-color: #9a9996;
+}
+
+.ammonite-tv-dot-online {
+  background-color: #2ec27e;
+}
+
+.ammonite-tv-dot-standby {
+  background-color: #e5a50a;
+}
+
+.ammonite-tv-dot-unknown {
+  background-color: #9a9996;
+}
+
+.ammonite-tv-btn {
+  padding: 6px 8px;
+  border-radius: 8px;
+  min-width: 32px;
+  text-align: center;
+}
+
+.ammonite-tv-icon-btn {
+  padding: 6px;
+}
+
+.ammonite-tv-dpad-row .ammonite-tv-btn {
+  min-width: 56px;
+}
+
+.ammonite-tv-ok {
+  font-weight: bold;
+}
+
+.ammonite-tv-menu-slider {
+  -barlevel-height: 6px;
+  height: 22px;
+  margin: 0 4px;
+}
+
+.ammonite-tv-vol-label {
+  min-width: 2.2em;
+  text-align: right;
+  font-feature-settings: "tnum";
+}
+
+.ammonite-tv-pair-status {
+  font-size: 0.85em;
+  opacity: 0.75;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* Compact panel slider beside the TV icon, matching the panel volume slider */
+.ammonite-tv-panel-slider-button {
+  padding: 0 6px;
+}
+
+.ammonite-tv-panel-slider-box {
+  spacing: 4px;
+}
+
+.ammonite-tv-panel-slider {
+  width: 90px;
+  min-width: 90px;
+  max-width: 90px;
+  height: 16px;
+  -barlevel-height: 4px;
+  -slider-handle-radius: 5px;
+}
+
+.ammonite-tv-panel-slider.ammonite-tv-muted {
+  opacity: 0.5;
+}
+
+/* Light theme (Ammonite light mode class used by top-menubar) */
+.ammonite-light-mode .ammonite-tv-btn {
+  color: #222222;
+}

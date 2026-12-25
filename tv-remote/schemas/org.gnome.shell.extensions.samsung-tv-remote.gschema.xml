@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.samsung-tv-remote"
+          path="/org/gnome/shell/extensions/samsung-tv-remote/">
+    <key name="tv-host" type="s">
+      <default>'10.0.0.31'</default>
+      <summary>TV IP address or host name</summary>
+    </key>
+    <key name="tv-mac" type="s">
+      <default>'64:1C:B0:1E:29:20'</default>
+      <summary>TV MAC address used for Wake-on-LAN</summary>
+    </key>
+    <key name="ws-port" type="i">
+      <default>8002</default>
+      <range min="1" max="65535"/>
+      <summary>Secure WebSocket remote port</summary>
+    </key>
+    <key name="rest-port" type="i">
+      <default>8001</default>
+      <range min="1" max="65535"/>
+      <summary>HTTP REST port (device info, app launch)</summary>
+    </key>
+    <key name="upnp-port" type="i">
+      <default>9197</default>
+      <range min="1" max="65535"/>
+      <summary>UPnP RenderingControl port (volume, mute)</summary>
+    </key>
+    <key name="token-file" type="s">
+      <default>'~/.config/indianadell/samsungtv.token'</default>
+      <summary>Pairing token file (shared with the samsungtv CLI)</summary>
+    </key>
+    <key name="client-name" type="s">
+      <default>'Ammonite TV Remote'</default>
+      <summary>Client name shown on the TV pairing prompt</summary>
+    </key>
+    <key name="show-panel-slider" type="b">
+      <default>true</default>
+      <summary>Show the compact TV volume slider in the top panel</summary>
+    </key>
+  </schema>
+</schemalist>

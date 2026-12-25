@@ -1,0 +1,9 @@
+{
+  "uuid": "samsung-tv-remote@webaugur.com",
+  "name": "Ammonite TV Remote",
+  "description": "Top-panel remote for a Samsung Tizen TV over IP (Samsung UN32M4500): panel volume slider, power, wake-on-LAN, inputs, D-pad, media keys and app launch. Keys use the WSS remote on port 8002 (token shared with samsungtv), volume/mute use UPnP on port 9197, status and app launch use REST on port 8001.",
+  "shell-version": ["48", "49", "50"],
+  "settings-schema": "org.gnome.shell.extensions.samsung-tv-remote",
+  "url": "https://github.com/webaugur/ammonite",
+  "version": 1
+}
