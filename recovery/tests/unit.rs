@@ -124,10 +124,10 @@ fn test_parse_zfs_and_zpool() {
 
 #[test]
 fn test_parse_efibootmgr() {
-    let txt = "BootCurrent: 0004
+    let txt = r#"BootCurrent: 0004
 Boot0004* Ammonite OS	HD(1,GPT,abc)/\EFI\Linux\ammonite.efi
 Boot0005  Fallback	HD(1,GPT,abc)/\EFI\Linux\fallback.efi
-";
+"#;
     let entries = parse_efibootmgr(txt);
     assert_eq!(entries.len(), 2);
     assert!(entries[0].active);

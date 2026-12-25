@@ -392,18 +392,14 @@ pub fn execute_plan(plan: &ActionPlan, dry_run: bool) -> ExecutionResult {
             Ok(out) => {
                 if !out.stdout.is_empty() {
                     log.push_str(&String::from_utf8_lossy(&out.stdout));
-                    if !log.ends_with('
-') {
-                        log.push('
-');
+                    if !log.ends_with('\n') {
+                        log.push('\n');
                     }
                 }
                 if !out.stderr.is_empty() {
                     log.push_str(&String::from_utf8_lossy(&out.stderr));
-                    if !log.ends_with('
-') {
-                        log.push('
-');
+                    if !log.ends_with('\n') {
+                        log.push('\n');
                     }
                 }
                 if !out.status.success() {

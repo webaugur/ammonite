@@ -145,7 +145,7 @@ fn shell_quote_display(s: &str) -> String {
     {
         s.to_string()
     } else {
-        format!("'{}'", s.replace(''', "'\''"))
+        format!("'{}'", s.replace('\'', "'\\''"))
     }
 }
 

@@ -137,7 +137,7 @@ pub fn parse_zpool_list(text: &str) -> Vec<ZfsPool> {
         if trimmed.is_empty() {
             continue;
         }
-        let cols: Vec<&str> = trimmed.split('	').collect();
+        let cols: Vec<&str> = trimmed.split('\t').collect();
         if cols.len() < 5 {
             continue;
         }
@@ -207,7 +207,7 @@ pub fn parse_zfs_list(text: &str) -> Vec<ZfsBootEnv> {
         if trimmed.is_empty() {
             continue;
         }
-        let cols: Vec<&str> = trimmed.split('	').collect();
+        let cols: Vec<&str> = trimmed.split('\t').collect();
         if cols.len() < 7 {
             continue;
         }
@@ -307,7 +307,7 @@ pub fn parse_efibootmgr(text: &str) -> Vec<EfiBootEntry> {
         } else {
             (false, rest.trim())
         };
-        let (label, target) = if let Some((l, t)) = after_star.split_once('	') {
+        let (label, target) = if let Some((l, t)) = after_star.split_once('\t') {
             (l.trim().to_string(), t.trim().to_string())
         } else {
             (after_star.to_string(), String::new())

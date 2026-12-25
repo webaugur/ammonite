@@ -202,13 +202,13 @@ pub fn builtin_mock_fixture() -> DiscoveryReport {
             boot_num: "Boot0004".to_string(),
             active: true,
             label: "Ammonite OS (Direct EFI UKI)".to_string(),
-            target: "HD(1,GPT,c45d0a33-706d-48af-9fc5-1950934a961e)/\EFI\Linux\ammonite-7.0.0-56.efi".to_string(),
+            target: r"HD(1,GPT,c45d0a33-706d-48af-9fc5-1950934a961e)/\EFI\Linux\ammonite-7.0.0-56.efi".to_string(),
         },
         EfiBootEntry {
             boot_num: "Boot0005".to_string(),
             active: true,
             label: "Ammonite OS Fallback UKI".to_string(),
-            target: "HD(1,GPT,c45d0a33-706d-48af-9fc5-1950934a961e)/\EFI\Linux\ammonite-fallback.efi".to_string(),
+            target: r"HD(1,GPT,c45d0a33-706d-48af-9fc5-1950934a961e)/\EFI\Linux\ammonite-fallback.efi".to_string(),
         },
     ];
 
