@@ -1,27 +1,27 @@
 -----BEGIN PGP SIGNED MESSAGE-----
-Hash: SHA512
+Hash: SHA256
 
 Origin: Ammonite
 Label: Ammonite
 Suite: stable
 Codename: stable
-Date: Fri, 25 Dec 2026 09:59:29 GMT
+Date: Fri, 25 Dec 2026 11:13:05 GMT
 Architectures: amd64
 Components: main
 Description: Ammonite OS APT Repository
 MD5Sum:
- 8600f05705c7e7187e5fae88de2dc647    87719 main/binary-amd64/Packages
- 64261d684f6d73eb89c172f0bb8b2182    19042 main/binary-amd64/Packages.gz
+ ba10e9f9fd986dd72781aa2c7d9ac592    90172 main/binary-amd64/Packages
+ 6633ac62fb488fe4ef3f8c717214fa62    19510 main/binary-amd64/Packages.gz
 SHA256:
- 881658cce306d60ab1f69af00f5c6480973c3a4f63598d34f0316482002395ed    87719 main/binary-amd64/Packages
- a47a50044cfc6549f03d2e4c5bc47061eb42e319a3fcdd9cc37ae9a34f5cd2c8    19042 main/binary-amd64/Packages.gz
+ d75db6f12eb001ab3d24539c9c5e49f27c2d7b729586112789775b9761c7db71    90172 main/binary-amd64/Packages
+ 8377279a8336e71855eb8f94c926592d6164512dc04568dfe37bed964823508c    19510 main/binary-amd64/Packages.gz
 SHA512:
- 3023613bfff9c487081031ef2227b67fb1c3a8f9ebe156f05e59924b4cd54c6450866b38bec1d2a661b60db4a9105ec8b0fc3ee17822f8416339cf267fbc2e33    87719 main/binary-amd64/Packages
- 3fe0a8e822173f5b44c0c9e69f723d114b6b87f195dd8bd2a7185bd2e442893f6c719d654279b572106e46b05d3ee269c8e1fcd844cdd3b6f5bc10c1b4f02eca    19042 main/binary-amd64/Packages.gz
+ 15ba61c592919f2b637bdbf3c9e8d6cda8a3c64e328a4328563457c55602933d774d38ae892a94768b4c36b1db2910963ed835302fa6516dc05051ce1080e5a2    90172 main/binary-amd64/Packages
+ 7786b92ae16690b2e4bc6152f590050f8443c3898549d51b4b064c2126866845734c81719b45b801d18bc4db954fdf24f00f3ba3000c6dee2e873eb2fc609298    19510 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCay4+gQAKCRClnaRgsZWL
-9juPAPoCSuDb4OSfXB5TGQ/RUtIOEyEuCxy3pfWTRc8D8ZfITgEAkE0SigJaJEJZ
-ZEGGIXPcuJr6p4fo/ryZOiOH+K7r9w4=
-=WwE4
+iHUEARYIAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCay5PwQAKCRClnaRgsZWL
+9pYmAQCIuaadI661U0RA8IJvN3OJ1RWH0u+OcVXsV9c4WncVUAD+OPC0CNErjkYc
+7okjzZNyl9pmWWIQlJXnaPGGr0SuZQ4=
+=HUab
 -----END PGP SIGNATURE-----

@@ -412,6 +412,28 @@ Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
  windows. DING is not disabled automatically; switch with gnome-extensions.
 
 Package: ammonite-desktop
+Version: 0.4.20-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 80
+Depends: ammonite-shell (>= 0.4.16-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-5), ammonite-splash (>= 0.1.14-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs, dracut, ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, sanoid, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Enhances: ammonite-shell
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.20-1_all.deb
+Size: 28188
+MD5sum: aadc94d109aaf678409f44d1ef480a8e
+SHA1: 424849af99360cd2168efbb22c59dd055cfa695e
+SHA256: 8c74d211d16d9bf0e0a6a6d563c452018d34527f2fb3d1df24a5b9d81f798af7
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-desktop
 Version: 0.4.7-1
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
@@ -1531,6 +1553,29 @@ Description: Tracker3 GSettings schemas without the localsearch daemon
  required by ammonite-shell when localsearch is excluded (such as on the
  Ammonite Live ISO). Conflicts with localsearch so it cannot be installed
  alongside the full localsearch package.
+
+Package: ammonite-verity
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 32
+Depends: dracut-core, cryptsetup-bin, dmsetup, util-linux, coreutils
+Filename: pool/main/a/ammonite-verity/ammonite-verity_0.1.0-1_all.deb
+Size: 5924
+MD5sum: 43a2ca8860dbb159882b85a4262850b8
+SHA1: 63e1ef40938efa2b1b3815b35692694a905da931
+SHA256: 9ee8ab48f802b1cf2305263189d2c3d025726730f9b022726abb27f87e96baed
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Dracut dm-verity verification module for Ammonite Live ISO
+ Provides the 95ammonite-verity dracut module and ammonite-verity-verify CLI
+ for fail-closed SHA-256 dm-verity verification of the Ammonite Live ISO
+ squashfs under dracut + 70dmsquash-live.
+ .
+ Activates only when live media and verity parameters (or an embedded
+ /conf/ammonite-verity.roothash) are present; safe no-op on installed
+ ZFS/ext4 systems.
 
 Package: ammonite-wallpapers
 Version: 1.0-2
