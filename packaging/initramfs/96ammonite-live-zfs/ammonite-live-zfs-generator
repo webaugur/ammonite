@@ -23,6 +23,17 @@ mkdir -p "$dir" || exit 1
 for u in zfs-import-cache.service zfs-import-scan.service zfs-import.service zfs-import-bpool.service \
          zfs-env-bootfs.service zfs-nonroot-necessities.service zfs-mount.service zfs-load-key.service \
          zfs-snapshot-bootfs.service zfs-rollback-bootfs.service zfs-volume-wait.service zfs-zed.service; do
-    ln -sf /dev/null "$dir/$u"
+    # Use a successful no-op rather than a mask: initrd-root-fs.target requires
+    # zfs-nonroot-necessities.service, and a masked required unit fails the boot.
+    cat > "$dir/$u" <<'UNIT'
+[Unit]
+Description=Ammonite Live: automatic ZFS import or mount disabled
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+ExecStart=/bin/true
+RemainAfterExit=yes
+UNIT
 done
 exit 0

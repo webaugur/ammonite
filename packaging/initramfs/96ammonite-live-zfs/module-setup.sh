@@ -46,7 +46,7 @@ GUARD
         _ammonite_replace "$f" "$t" || return 1
     done
 
-    inst_multiple cat mkdir ln
+    inst_multiple cat mkdir true
     inst_script "$moddir/ammonite-live-zfs-generator" "$systemdutildir/system-generators/ammonite-live-zfs-generator"
     inst_hook pre-mount 05 "$moddir/ammonite-live-zfs-load.sh"
     return 0
