@@ -43,7 +43,7 @@ make -j2 >/dev/null
 mkdir -p "$ROOT/DEBIAN" "$ROOT/usr/bin" "$ROOT$LIBDIR/alsa-lib" \
   "$ROOT/usr/share/alsa/alsa.conf.d" "$ROOT/etc/alsa/conf.d" "$ROOT/usr/share/doc/$PKG"
 chmod 755 "$ROOT" "$ROOT/DEBIAN"
-install -m 755 dcaenc "$ROOT/usr/bin/dcaenc"
+install -m 755 .libs/dcaenc "$ROOT/usr/bin/dcaenc"
 install -m 644 .libs/libdcaenc.so.0.0.0 "$ROOT$LIBDIR/libdcaenc.so.0.0.0"
 ln -s libdcaenc.so.0.0.0 "$ROOT$LIBDIR/libdcaenc.so.0"
 install -m 644 .libs/libasound_module_pcm_dca.so "$ROOT$LIBDIR/alsa-lib/libasound_module_pcm_dca.so"
