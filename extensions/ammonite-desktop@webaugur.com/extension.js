@@ -603,7 +603,24 @@ export default class AmmoniteDesktopExtension extends Extension {
             ids.push([actor, actor.connect('notify::width', fit)]);
             ids.push([actor, actor.connect('notify::height', fit)]);
             ids.push([global.display, global.display.connect('workareas-changed', fit)]);
-            host._bin.add_child(clone);
+            // _bin's Clutter.BinLayout still allocates the clone the whole
+            // _bin, and Clutter.Clone paints its source scaled to its
+            // allocation, so the clone is already scaled by _bin / work area.
+            // Scaling the clone again by that same factor (#58) shrank the
+            // icons by the overview ratio squared. Keep the clone at the
+            // actor's own size inside a FixedLayout holder (which never
+            // stretches its children) that fills _bin, so only the uniform
+            // scale below applies.
+            const holder = new Clutter.Actor({
+                name: 'ammonite-desktop-clone-holder',
+                layout_manager: new Clutter.FixedLayout(),
+                x_expand: true,
+                y_expand: true,
+            });
+            clone.set_position(0, 0);
+            holder.add_child(clone);
+            clone._ammoniteHolder = holder;
+            host._bin.add_child(holder);
             fit();
         } else {
             // _contents is in stage coordinates under the work area porthole, like
@@ -657,7 +674,9 @@ export default class AmmoniteDesktopExtension extends Extension {
         if (!entry)
             return;
         this._clones.delete(host);
+        const holder = entry.clone._ammoniteHolder;
         entry.clone.destroy(); // its destroy handler drops the actor signals
+        holder?.destroy();
     }
 
     _fit(window) {
