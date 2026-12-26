@@ -456,6 +456,28 @@ Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
  windows. DING is not disabled automatically; switch with gnome-extensions.
 
 Package: ammonite-desktop
+Version: 0.4.22-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 80
+Depends: ammonite-spdif-audio (>= 0.1.0-1), ammonite-shell (>= 0.4.16-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-5), ammonite-splash (>= 0.1.14-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs, dracut, ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Enhances: ammonite-shell
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.22-1_all.deb
+Size: 28580
+MD5sum: d48ee0cadd2f1d21d794f15608b5d6a3
+SHA1: 45ad0894f3f23dfcda08bf37ec76b32e27a14d0a
+SHA256: 6ffe6852b63b6fdf25c85c92ee18fbbdc35cd3ce1b7f57de8b1266d95171f0cb
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-desktop
 Version: 0.4.7-1
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
@@ -1399,6 +1421,32 @@ Description: Top-panel sound output switcher and watchdog for GNOME Shell 50
  The nanny then watches Gvc audio events and polls every few seconds, and
  switches back if the output drifts to another port. A "Pause Watchdog"
  toggle in the menu suspends enforcement.
+
+Package: ammonite-spdif-audio
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 76
+Depends: libasound2-plugins, wireplumber (>= 0.5), pipewire-bin, pipewire-pulse, pulseaudio-utils, ffmpeg, python3
+Filename: pool/main/a/ammonite-spdif-audio/ammonite-spdif-audio_0.1.0-1_all.deb
+Size: 21644
+MD5sum: a5e69dee52e96bf5a988fb267a39ff19
+SHA1: ca1d80080146d91078ccc58b2f75758a566ee68a
+SHA256: 40cc9731568959f0ea73a07334faf0f6715160c3bc33dd7409eef0d5379b5edc
+Section: sound
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Optical/coaxial S/PDIF digital surround support for Ammonite OS
+ Lets S/PDIF outputs (USB optical TOSLINK or coaxial dongles) carry
+ uncompressed stereo PCM and Dolby Digital (AC-3) / DTS 5.1 passthrough, so
+ mpv, VLC and Kodi can bitstream surround tracks, and offers the live
+ Digital Surround 5.1 (IEC958/AC3) profile that encodes desktop and game
+ surround to Dolby Digital in real time.
+ .
+ ammonite-spdif-probe reports HDMI ELD codecs and S/PDIF sinks and profiles,
+ and its interactive picker plays short test bursts (stereo PCM, AC-3 and
+ DTS passthrough, live 5.1 AC-3) so the receiver's supported codecs can be
+ checked by ear, then applies the chosen profile and passthrough codecs.
 
 Package: ammonite-splash
 Version: 0.1.10-1
