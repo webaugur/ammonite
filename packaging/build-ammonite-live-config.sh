@@ -14,7 +14,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/packaging/live-config"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-live-config
-DEBVER="${AMMONITE_DEBVER:-0.1.1-1}"
+DEBVER="${AMMONITE_DEBVER:-0.1.2-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 
 python3 -m py_compile "$SRC/ammonite-dm-presence"
@@ -48,6 +48,8 @@ install -m 644 "$SRC/ammonite-autologin.service" "$ROOT/etc/systemd/system/ammon
 install -m 644 "$SRC/01-ammonite-nogdm" "$ROOT/etc/dconf/db/local.d/01-ammonite-nogdm"
 
 install -m 644 "$SRC/ammonite-launch-desktop.desktop" "$ROOT/usr/share/applications/ammonite-launch-desktop.desktop"
+install -m 755 "$SRC/ammonite-recovery-autostart" "$ROOT/usr/libexec/ammonite-recovery-autostart"
+install -m 644 "$SRC/ammonite-recovery-autostart.desktop" "$ROOT/etc/xdg/autostart/ammonite-recovery-autostart.desktop"
 install -m 755 "$SRC/ammonite-trust-desktop-icons" "$ROOT/usr/libexec/ammonite-trust-desktop-icons"
 install -m 644 "$SRC/ammonite-trust-desktop-icons.desktop" "$ROOT/etc/xdg/autostart/ammonite-trust-desktop-icons.desktop"
 
@@ -66,6 +68,7 @@ cat > "$ROOT/DEBIAN/conffiles" <<'EOCF'
 /etc/systemd/system/ammonite-autologin.service
 /etc/dconf/db/local.d/01-ammonite-nogdm
 /etc/xdg/autostart/ammonite-trust-desktop-icons.desktop
+/etc/xdg/autostart/ammonite-recovery-autostart.desktop
 /etc/skel/.local/share/gnome-shell/lock-warning-shown
 /etc/apt/preferences.d/no-bloat.pref
 /etc/apt/apt.conf.d/99ammonite-norecommends
@@ -74,6 +77,13 @@ EOCF
 
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
+$PKG (0.1.2-1) stable; urgency=medium
+
+  * Open ammonite-recovery automatically when booted with ammonite.recovery=1
+    from the Live ISO GRUB recovery entry (webaugur/ammonite#41).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
 $PKG ($DEBVER) stable; urgency=medium
 
   * 0.1.1 (webaugur/ammonite#47): ship /etc/sudoers.d/90-ammonite-live (mode 0440,

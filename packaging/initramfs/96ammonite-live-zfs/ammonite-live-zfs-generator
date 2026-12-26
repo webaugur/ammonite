@@ -1,0 +1,28 @@
+#!/bin/sh
+# Ammonite #41: on Live USB boots, keep ZFS available but do not import or mount pools automatically.
+# Runs in the initrd and again in the real root. Manual imports by ammonite-recovery remain possible.
+[ -n "$1" ] || exit 1
+live=0
+cl=
+[ -r /proc/cmdline ] && cl=$(cat /proc/cmdline)
+if [ -e /etc/initrd-release ]; then
+    for f in /etc/cmdline /etc/cmdline.d/*.conf; do
+        [ -r "$f" ] && cl="$cl $(cat "$f")"
+    done
+fi
+for arg in $cl; do
+    case "$arg" in
+        root=live|root=live:*|root=liveiso:*|rd.live.image|rd.live.image=1|rd.live.image=yes|rd.live.image=true|rd.live.image=on|boot=casper|boot=live) live=1 ;;
+    esac
+done
+[ "$live" = 1 ] || exit 0
+# early-dir overrides /etc, where ammonite-install writes zfs-import-bpool.service.
+dir=$1
+[ -n "$2" ] && dir=$2
+mkdir -p "$dir" || exit 1
+for u in zfs-import-cache.service zfs-import-scan.service zfs-import.service zfs-import-bpool.service \
+         zfs-env-bootfs.service zfs-nonroot-necessities.service zfs-mount.service zfs-load-key.service \
+         zfs-snapshot-bootfs.service zfs-rollback-bootfs.service zfs-volume-wait.service zfs-zed.service; do
+    ln -sf /dev/null "$dir/$u"
+done
+exit 0

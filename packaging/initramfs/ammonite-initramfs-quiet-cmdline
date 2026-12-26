@@ -1,0 +1,46 @@
+#!/bin/sh
+# Ammonite #15: add quiet boot arguments to the installed system's kernel command line and to the
+# existing ZFSBootMenu command-line properties. Explicit settings and diagnostic boots are preserved.
+# Usage: ammonite-initramfs-quiet-cmdline [--print LINE]
+merge() {
+    line=$1
+    case " $line " in
+        *" splash "*) ;;
+        *) printf '%s\n' "$line"; return 0 ;;
+    esac
+    for t in $line; do
+        case "$t" in nosplash|ammonite-splash=0|debug|rd.debug) printf '%s\n' "$line"; return 0 ;; esac
+    done
+    for want in loglevel=3 systemd.show_status=no rd.udev.log_level=3 vt.global_cursor_default=0; do
+        key=${want%%=*}=
+        found=0
+        for t in $line; do case "$t" in "$key"*) found=1 ;; esac; done
+        [ "$found" = 1 ] || line="$line $want"
+    done
+    printf '%s\n' "$line"
+}
+if [ "$1" = --print ]; then merge "$2"; exit 0; fi
+
+F=/etc/kernel/cmdline
+if [ -s "$F" ]; then
+    old=$(tr '\n' ' ' < "$F" | sed -e 's/[[:space:]]*$//')
+    new=$(merge "$old")
+    if [ "$new" != "$old" ]; then
+        tmp=$(mktemp /etc/kernel/.cmdline.ammonite.XXXXXX)
+        printf '%s\n' "$new" > "$tmp"
+        chmod --reference="$F" "$tmp"
+        mv -f "$tmp" "$F"
+    fi
+fi
+
+if command -v zfs >/dev/null 2>&1 && [ "$(findmnt -n -o FSTYPE / 2>/dev/null)" = zfs ]; then
+    ds=$(findmnt -n -o SOURCE /)
+    for d in "${ds%/*}" "$ds"; do
+        source=$(zfs get -H -o source org.zfsbootmenu:commandline "$d" 2>/dev/null) || continue
+        [ "$source" = local ] || continue
+        old=$(zfs get -H -o value org.zfsbootmenu:commandline "$d" 2>/dev/null) || continue
+        new=$(merge "$old")
+        [ "$new" = "$old" ] || zfs set "org.zfsbootmenu:commandline=$new" "$d" || echo "ammonite-initramfs: could not update ZFSBootMenu command line on $d" >&2
+    done
+fi
+exit 0

@@ -6,9 +6,36 @@
 
 [ -e /etc/initrd-release ] || exit 0
 
+# #15: hide the console cursor and console messages before the GPU modeset, on every boot loader.
+# Journal logging is unchanged. Diagnostic and explicit cursor settings on the kernel command line win.
+splash=0; quiet_ok=1; cursor=0; loglevel=0
+for arg in $(cat /proc/cmdline 2>/dev/null); do
+    case "$arg" in
+        splash) splash=1 ;;
+        nosplash|ammonite-splash=0|debug|rd.debug|systemd.show_status=1|systemd.show_status=yes|systemd.show_status=true) quiet_ok=0 ;;
+        vt.global_cursor_default=*) [ "$arg" = vt.global_cursor_default=0 ] || cursor=1 ;;
+        loglevel=*) loglevel=1 ;;
+    esac
+done
+hide_cursor() {
+    { echo 0 > /sys/module/vt/parameters/global_cursor_default; } 2>/dev/null || true
+    { echo 0 > /sys/class/graphics/fbcon/cursor_blink; } 2>/dev/null || true
+    for tty in /dev/tty0 /dev/tty1; do
+        if [ -w "$tty" ]; then { printf '\033[?25l' > "$tty"; } 2>/dev/null || true; fi
+    done
+}
+if [ "$splash" = 1 ] && [ "$quiet_ok" = 1 ]; then
+    [ "$cursor" = 1 ] || hide_cursor
+    if [ "$loglevel" = 0 ]; then
+        { echo 3 > /proc/sys/kernel/printk; } 2>/dev/null || true
+    fi
+fi
+
 AMMONITE_INITRAMFS_PRELOAD=yes
+[ -r /etc/default/ammonite-splash ] && . /etc/default/ammonite-splash
 [ -r /etc/default/ammonite-initramfs ] && . /etc/default/ammonite-initramfs
 [ "$AMMONITE_INITRAMFS_PRELOAD" = yes ] || exit 0
+[ "${AMMONITE_SPLASH_PRELOAD:-yes}" = yes ] || exit 0
 
 MODPROBE=/usr/sbin/modprobe
 [ -x "$MODPROBE" ] || MODPROBE=/sbin/modprobe
@@ -32,4 +59,26 @@ done
 for m in ${AMMONITE_INITRAMFS_DRM_MODULES:-}; do
     "$MODPROBE" -bq "$m" >/dev/null 2>&1 || true
 done
+# 4) USB controllers, keyboards/mice and VM audio, only for devices that are present (moved from
+#    ammonite-splash, #40). Storage drivers are deliberately absent from this allowlist.
+SAFE=" snd_intel8x0 snd_ens1371 xhci_pci ehci_pci usbhid hid_generic ${AMMONITE_SPLASH_PRELOAD_EXTRA:-} "
+SAFE=$(printf '%s' "$SAFE" | tr '-' '_')
+loaded=""
+for f in /sys/bus/pci/devices/*/modalias /sys/bus/usb/devices/*/modalias /sys/bus/hid/devices/*/modalias; do
+    [ -r "$f" ] || continue
+    cands=$("$MODPROBE" -R "$(cat "$f")" 2>/dev/null | tr '-' '_')
+    for m in $cands; do
+        case " $SAFE " in *" $m "*) ;; *) continue ;; esac
+        case " $loaded " in *" $m "*) continue ;; esac
+        "$MODPROBE" -bq "$m" >/dev/null 2>&1 || true
+        loaded="$loaded $m"
+    done
+done
+
+# #15: fbcon may only have appeared after the DRM driver loaded.
+if [ "$splash" = 1 ] && [ "$quiet_ok" = 1 ] && [ "$cursor" = 0 ]; then hide_cursor; fi
+
+# #15: record when audio drivers finished loading so the splash can skip an already elapsed settle time.
+read -r up rest < /proc/uptime && printf '%s\n' "$up" > /run/ammonite-initramfs-preload.uptime
+echo "ammonite-initramfs: preloaded display, audio and USB/HID drivers:$loaded" >/dev/kmsg 2>/dev/null || true
 exit 0

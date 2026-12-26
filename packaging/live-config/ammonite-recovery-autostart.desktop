@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ammonite Recovery
+Comment=Open Ammonite Recovery when the Live ISO recovery boot entry was selected
+Exec=/usr/libexec/ammonite-recovery-autostart
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

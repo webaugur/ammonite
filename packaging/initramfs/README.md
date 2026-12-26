@@ -24,3 +24,16 @@ Check after a reboot:
     journalctl -b -k | grep -i "modprobe.*retcode"
     journalctl -b -o short-monotonic | grep -Ei "ammonite-initramfs|ammonite-splash|snd"
     lsinitrd /boot/initrd.img-$(uname -r) | grep -E "snd-seq|ammonite-initramfs"
+
+## Unified driver policy and live boots (0.2.0)
+
+ammonite-initramfs is the only owner of the early display, audio and USB/HID driver lists.
+The older AMMONITE_SPLASH_DRM_MODULES, AMMONITE_SPLASH_SOUND_MODULES,
+AMMONITE_SPLASH_SOUND_COMMON, AMMONITE_SPLASH_PRELOAD and AMMONITE_SPLASH_PRELOAD_EXTRA
+settings in /etc/default/ammonite-splash are still read here for compatibility; new settings
+belong in /etc/default/ammonite-initramfs.
+
+96ammonite-live-zfs lets the same initrd contain zfs, indiana-be and dmsquash-live.
+On root=live:... or rd.live.image, the live root is preserved, the zfs module is loaded,
+and automatic ZFS imports are skipped until the user imports a pool in Ammonite Recovery.
+Installed ZFS roots boot as before.

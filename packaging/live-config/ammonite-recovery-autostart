@@ -1,0 +1,9 @@
+#!/bin/sh
+# Ammonite #41: the Live ISO GRUB entry "Ammonite Recovery" opens the graphical recovery selector.
+for arg in $(cat /proc/cmdline 2>/dev/null); do
+    if [ "$arg" = ammonite.recovery=1 ]; then
+        [ -x /usr/bin/ammonite-recovery ] && exec /usr/bin/ammonite-recovery
+        exit 1
+    fi
+done
+exit 0

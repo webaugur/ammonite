@@ -18,12 +18,14 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/packaging/initramfs"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-initramfs
-DEBVER="${AMMONITE_DEBVER:-0.1.0-1}"
+DEBVER="${AMMONITE_DEBVER:-0.2.0-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 
 rm -rf "$ROOT"
 install -d "$ROOT/DEBIAN" \
   "$ROOT/usr/lib/dracut/modules.d/80ammonite-initramfs" \
+  "$ROOT/usr/lib/dracut/modules.d/96ammonite-live-zfs" \
+  "$ROOT/usr/lib/systemd/system-generators" \
   "$ROOT/usr/lib/dracut/dracut.conf.d" \
   "$ROOT/usr/lib/ammonite-initramfs" \
   "$ROOT/usr/share/doc/$PKG"
@@ -32,6 +34,11 @@ install -m 755 "$SRC/module-setup.sh" "$ROOT/usr/lib/dracut/modules.d/80ammonite
 install -m 644 "$SRC/80-ammonite-initramfs.conf" "$ROOT/usr/lib/dracut/dracut.conf.d/80-ammonite-initramfs.conf"
 install -m 755 "$SRC/ammonite-initramfs-preload" "$ROOT/usr/lib/ammonite-initramfs/ammonite-initramfs-preload"
 install -m 644 "$SRC/ammonite-initramfs-preload.service" "$ROOT/usr/lib/ammonite-initramfs/ammonite-initramfs-preload.service"
+install -m 755 "$SRC"/96ammonite-live-zfs/* "$ROOT/usr/lib/dracut/modules.d/96ammonite-live-zfs/"
+chmod 644 "$ROOT/usr/lib/dracut/modules.d/96ammonite-live-zfs/ammonite-live-zfs-lib.sh"
+# The same generator protects the live root after switch-root; installed ZFS boots are unaffected.
+install -m 755 "$SRC/96ammonite-live-zfs/ammonite-live-zfs-generator" "$ROOT/usr/lib/systemd/system-generators/ammonite-live-zfs-generator"
+install -m 755 "$SRC/ammonite-initramfs-quiet-cmdline" "$ROOT/usr/lib/ammonite-initramfs/ammonite-initramfs-quiet-cmdline"
 install -m 644 "$SRC/README.md" "$ROOT/usr/share/doc/$PKG/README.md"
 if [ -f "$REPO/LICENSE" ]; then
   install -m 644 "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
@@ -39,6 +46,22 @@ else
   printf 'Copyright: 2026 David L Norris <dave@webaugur.com>\n' > "$ROOT/usr/share/doc/$PKG/copyright"
 fi
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
+ammonite-initramfs (0.2.0-1) resolute; urgency=medium
+
+  * Add 96ammonite-live-zfs: zfs and indiana-be can stay in the unified initrd;
+    live boots keep the dmsquash-live root, load zfs, and skip automatic pool
+    imports in both the initrd and the live root (webaugur/ammonite#41).
+  * Take over all early display, audio and USB/HID driver lists from
+    ammonite-splash; existing /etc/default/ammonite-splash overrides still work
+    (webaugur/ammonite#40). Storage drivers remain excluded.
+  * On splash boots, hide the VT cursor and lower the console log level before
+    loading display drivers; add quiet arguments to /etc/kernel/cmdline and
+    existing ZFSBootMenu command lines once, preserving explicit settings
+    (webaugur/ammonite#15).
+  * Remove the initramfs-tools fallback.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
 ammonite-initramfs (0.1.0-1) resolute; urgency=medium
 
   * Phase 1 of the ammonite-initramfs epic (#40): dracut module 80ammonite-initramfs
@@ -57,11 +80,13 @@ cat > "$ROOT/DEBIAN/postinst" <<'EOS'
 #!/bin/sh
 set -e
 if [ "$1" = configure ]; then
+  # One-time migration (#15), so an administrator can remove the arguments later.
+  if [ -z "$2" ] || dpkg --compare-versions "$2" lt 0.2.0-1; then
+    /usr/lib/ammonite-initramfs/ammonite-initramfs-quiet-cmdline || echo "ammonite-initramfs: could not update kernel command line" >&2
+  fi
   if [ -d /run/systemd/system ] && ! ischroot 2>/dev/null; then
     if command -v dracut >/dev/null 2>&1; then
       dracut --force || echo "ammonite-initramfs: dracut --force failed; initrd not rebuilt" >&2
-    elif command -v update-initramfs >/dev/null 2>&1; then
-      update-initramfs -u || echo "ammonite-initramfs: update-initramfs -u failed; initrd not rebuilt" >&2
     fi
     if [ -x /usr/local/sbin/ammonite-uki ]; then
       /usr/local/sbin/ammonite-uki --build-only --quiet || echo "ammonite-initramfs: UKI rebuild failed; run: sudo /usr/local/sbin/ammonite-uki --build-only" >&2
@@ -78,8 +103,6 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then
   if [ -d /run/systemd/system ] && ! ischroot 2>/dev/null; then
     if command -v dracut >/dev/null 2>&1; then
       dracut --force || echo "ammonite-initramfs: dracut --force failed; initrd not rebuilt" >&2
-    elif command -v update-initramfs >/dev/null 2>&1; then
-      update-initramfs -u || echo "ammonite-initramfs: update-initramfs -u failed; initrd not rebuilt" >&2
     fi
     if [ -x /usr/local/sbin/ammonite-uki ]; then
       /usr/local/sbin/ammonite-uki --build-only --quiet || echo "ammonite-initramfs: UKI rebuild failed" >&2

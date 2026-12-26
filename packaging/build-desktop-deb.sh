@@ -8,7 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-desktop
-UPSTREAM=0.4.24
+UPSTREAM=0.4.25
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 # --desktop / --close-desktop were added in ammonite-shell 0.4.0-1; the
 # transporter beam-in this package turns on at login was ported from the boot
@@ -240,6 +240,14 @@ sh -n "$ROOT/DEBIAN/postinst"
 
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
+$PKG (0.4.25-1) stable; urgency=medium
+
+  * Require ammonite-initramfs (>= 0.2.0-1), ammonite-splash (>= 0.1.17-1) and
+    dracut; conflict with the retired initramfs-tools and casper stacks
+    (webaugur/ammonite#41, #40, #15).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
 $PKG (0.4.23-1) stable; urgency=medium
 
   * Depend on ammonite-spdif-audio (>= 0.2.0-1), which brings ammonite-dcaenc
@@ -282,7 +290,7 @@ $PKG (0.4.19-1) stable; urgency=medium
 
 $PKG (0.4.18-1) stable; urgency=medium
 
-  * Depend on ammonite-zram (>= 0.1.0-1) and ammonite-splash (>= 0.1.14-1)
+  * Depend on ammonite-zram (>= 0.1.0-1) and ammonite-splash (>= 0.1.17-1)
     so dynamic zram compressed swap and the updated splash/Plymouth setup
     propagate to both installed desktops and the Live ISO (webaugur/ammonite#47).
 
@@ -479,7 +487,8 @@ Version: $DEBVER
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: ammonite-spdif-audio (>= 0.2.0-1), ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-5), ammonite-splash (>= 0.1.14-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs, dracut, ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Depends: ammonite-spdif-audio (>= 0.2.0-1), ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-5), ammonite-splash (>= 0.1.14-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.0-1), dracut, ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Conflicts: initramfs-tools, zfs-initramfs, casper
 Enhances: ammonite-shell
 Section: utils
 Priority: optional
