@@ -183,6 +183,28 @@ Description: Silent, dialog-free local coredump collection for Ammonite
  at least 5G of free disk space is kept. Log out and back in once after
  installing so running sessions pick up the raised core size limit.
 
+Package: ammonite-dcaenc
+Version: 3-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 380
+Depends: libasound2t64, libc6
+Filename: pool/main/a/ammonite-dcaenc/ammonite-dcaenc_3-1_amd64.deb
+Size: 87296
+MD5sum: 8194550a1d8baefe321223e25ce8cf1f
+SHA1: e91245c595f176dc9bb1954f2b5bef592186e547
+SHA256: 9d62fd2ac4dbb29c52ee6c2f2073611922763e0288d820d8435ef41202983537
+Section: sound
+Priority: optional
+Homepage: https://gitlab.com/patrakov/dcaenc
+Description: Real-time DTS 5.1 encoder and ALSA plugin (dcaenc) for Ammonite OS
+ dcaenc encodes multichannel PCM to DTS Coherent Acoustics in real time.
+ Its ALSA plugin provides the dca and dcahdmi PCMs, which PipeWire's
+ alsa-card-profile uses for the "Digital Surround 5.1 (IEC958/DTS)" and
+ "Digital Surround 5.1 (HDMI/DTS)" output profiles, so desktop apps and
+ games can send live 5.1 to a DTS-capable receiver over optical or coaxial
+ S/PDIF.
+
 Package: ammonite-desktop
 Version: 0.4.10-1
 Architecture: all
@@ -467,6 +489,28 @@ Size: 28580
 MD5sum: d48ee0cadd2f1d21d794f15608b5d6a3
 SHA1: 45ad0894f3f23dfcda08bf37ec76b32e27a14d0a
 SHA256: 6ffe6852b63b6fdf25c85c92ee18fbbdc35cd3ce1b7f57de8b1266d95171f0cb
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-desktop
+Version: 0.4.23-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 80
+Depends: ammonite-spdif-audio (>= 0.2.0-1), ammonite-shell (>= 0.4.16-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-5), ammonite-splash (>= 0.1.14-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs, dracut, ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Enhances: ammonite-shell
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.23-1_all.deb
+Size: 28656
+MD5sum: 20b9fde2e1b5ea283233b3297f8dfced
+SHA1: 4ffe4320df93fd434f3d4f1f5d6de75735efeb3d
+SHA256: 5090b1048f6c06b36eef5bb742197528acf79de5652a71a2708a81f7ddee8318
 Section: utils
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite
@@ -1433,6 +1477,32 @@ Size: 21644
 MD5sum: a5e69dee52e96bf5a988fb267a39ff19
 SHA1: ca1d80080146d91078ccc58b2f75758a566ee68a
 SHA256: 40cc9731568959f0ea73a07334faf0f6715160c3bc33dd7409eef0d5379b5edc
+Section: sound
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Optical/coaxial S/PDIF digital surround support for Ammonite OS
+ Lets S/PDIF outputs (USB optical TOSLINK or coaxial dongles) carry
+ uncompressed stereo PCM and Dolby Digital (AC-3) / DTS 5.1 passthrough, so
+ mpv, VLC and Kodi can bitstream surround tracks, and offers the live
+ Digital Surround 5.1 (IEC958/AC3) profile that encodes desktop and game
+ surround to Dolby Digital in real time.
+ .
+ ammonite-spdif-probe reports HDMI ELD codecs and S/PDIF sinks and profiles,
+ and its interactive picker plays short test bursts (stereo PCM, AC-3 and
+ DTS passthrough, live 5.1 AC-3) so the receiver's supported codecs can be
+ checked by ear, then applies the chosen profile and passthrough codecs.
+
+Package: ammonite-spdif-audio
+Version: 0.2.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 76
+Depends: ammonite-dcaenc (>= 3-1), libasound2-plugins, wireplumber (>= 0.5), pipewire-bin, pipewire-pulse, pulseaudio-utils, ffmpeg, python3
+Filename: pool/main/a/ammonite-spdif-audio/ammonite-spdif-audio_0.2.0-1_all.deb
+Size: 22516
+MD5sum: af3051ddb324b54eb526401647800d53
+SHA1: 79b2a4d575cfa984aa15c0e55a16527ae1d401fc
+SHA256: 27144e96e377cce8404a1ca401dfdd791e3de2ddd3d937e0a7dc3f769879a2a8
 Section: sound
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite
