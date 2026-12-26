@@ -7,21 +7,21 @@ Suite: stable
 Codename: stable
 Architectures: amd64
 Components: main
-Date: Sat, 26 Dec 2026 04:03:05 GMT
+Date: Sat, 26 Dec 2026 04:28:31 UTC
 Description: Ammonite OS APT Repository
 MD5Sum:
- d50e43f22a123f96f8f3088ea8452226           123063 main/binary-amd64/Packages
- 04ad90cb6313cae0f9721888caf3d814            25126 main/binary-amd64/Packages.gz
+ b2c6a90c696f52db0fdd5825e9b62c49   124617 main/binary-amd64/Packages
+ 011dd45612cb1dedb630b13ce6adc97c    25274 main/binary-amd64/Packages.gz
 SHA256:
- 5cc3a6274b056101b4245de994982c099662fb35ddccdbc30ce23d3d9f2440c5           123063 main/binary-amd64/Packages
- 4782cffa2468d88a5d561e01a116f312f62310ca5b00a253ef12f7aa5bc3e0c1            25126 main/binary-amd64/Packages.gz
+ 27586d060bfcd47196fdce2e7a5e4d008bc4925545132e839544f4a892de3c81   124617 main/binary-amd64/Packages
+ b963cf803bcf5626fb6e6f94334ceea713becf5a6d76f9099e31718c2687e2d5    25274 main/binary-amd64/Packages.gz
 SHA512:
- ae06514d15e238e111eb827348fb75a003ca01d808b7b70f6b91a016152a5bb2beaf6788ab6bdce5729dede924cbc6dcce03ffda050751d8b200d4395c220349           123063 main/binary-amd64/Packages
- c5b2553bf25ed15caf797de423b3b0b3f324279c8c1d06dfd11242dcddf70482c4447f904f5d1eae828e7d036c00ef9759703b5fc56d1a7516836b76f94087fe            25126 main/binary-amd64/Packages.gz
+ 101a12ff9306a9136d85d9119805b06ba8d325694a4787e9af521426995ae475ae730d4ecd97fabc4b8306132fbe8deb2a44cbbdc43edcc7a359b9cae33b3990   124617 main/binary-amd64/Packages
+ 3c8e3856105741605d5edd4904f8fa675e0d6bf530286ec1cb59b87f52faf0c842db1fc1ee4358b2a17efd1169f4d3f65b1aa2811f7f48dc91f3ed72d32561ce    25274 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCay88eQAKCRClnaRgsZWL
-9kQ4AQCwJPiYddZTxC/HoIM9/INQ6nc1lW2S9iTUkpePYtrGVgEA3lGPUjnYDtpT
-k6ffsWwYfW9s0luQvu9g/aSHr69I2AQ=
-=ln7s
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCay9CcAAKCRClnaRgsZWL
+9oFLAQCVjxMr+UkKCRLARD58Vf+5WTt2Sb6FelVXadPLQVN6gwEAg/fMykumEgSa
+9ggqxM71/AN5HKbs6mxtIYX0TLFUTQE=
+=mAR+
 -----END PGP SIGNATURE-----
