@@ -14,7 +14,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/packaging/live-config"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-live-config
-DEBVER="${AMMONITE_DEBVER:-0.1.0-1}"
+DEBVER="${AMMONITE_DEBVER:-0.1.1-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 
 python3 -m py_compile "$SRC/ammonite-dm-presence"
@@ -35,7 +35,8 @@ mkdir -p "$ROOT/DEBIAN" \
   "$ROOT/etc/skel/.local/share/gnome-shell" \
   "$ROOT/etc/apt/preferences.d" \
   "$ROOT/etc/apt/apt.conf.d" \
-  "$ROOT/etc/NetworkManager/conf.d"
+  "$ROOT/etc/NetworkManager/conf.d" \
+  "$ROOT/etc/sudoers.d"
 chmod 755 "$ROOT" "$ROOT/DEBIAN"
 
 install -m 755 "$SRC/ammonite-dm-presence" "$ROOT/usr/libexec/ammonite-dm-presence"
@@ -56,6 +57,8 @@ chmod 644 "$ROOT/etc/skel/.local/share/gnome-shell/lock-warning-shown"
 install -m 644 "$SRC/no-bloat.pref" "$ROOT/etc/apt/preferences.d/no-bloat.pref"
 install -m 644 "$SRC/99ammonite-norecommends" "$ROOT/etc/apt/apt.conf.d/99ammonite-norecommends"
 install -m 644 "$SRC/10-ammonite-manage-all.conf" "$ROOT/etc/NetworkManager/conf.d/10-ammonite-manage-all.conf"
+# 2026-12-26 (#47): passwordless sudo for the live user, formerly written by lib-live.sh ensure_live_user.
+install -m 440 "$SRC/90-ammonite-live.sudoers" "$ROOT/etc/sudoers.d/90-ammonite-live"
 
 cat > "$ROOT/DEBIAN/conffiles" <<'EOCF'
 /etc/dbus-1/system.d/ammonite-dm-presence.conf
@@ -72,6 +75,15 @@ EOCF
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
 $PKG ($DEBVER) stable; urgency=medium
+
+  * 0.1.1 (webaugur/ammonite#47): ship /etc/sudoers.d/90-ammonite-live (mode 0440,
+    "user ALL=(ALL) NOPASSWD: ALL"), which the Live ISO build wrote by hand in
+    lib-live.sh ensure_live_user. Installed systems made by ammonite-install keep
+    the live user, so the file stays valid there too.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG (0.1.0-1) stable; urgency=medium
 
   * Initial release: package Live-ISO-only session glue (autologin, PAM,
     D-Bus DisplayManager presence, desktop launcher trust/activation,
