@@ -100,9 +100,11 @@ sh -n "$ROOT/DEBIAN/postinst"; sh -n "$ROOT/DEBIAN/postrm"
 find "$ROOT/usr" "$ROOT/etc" -type d -exec chmod 755 {} +
 ( cd "$ROOT" && find usr etc -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum > DEBIAN/md5sums )
 
-SHLIBS="$(cd "$ROOT" && dpkg-shlibdeps -O --ignore-missing-info \
-  usr/bin/dcaenc usr/lib/x86_64-linux-gnu/libdcaenc.so.0.0.0 \
-  usr/lib/x86_64-linux-gnu/alsa-lib/libasound_module_pcm_dca.so 2>/dev/null | sed 's/^shlibs:Depends=//')"
+# Shared-library dependencies from the ELF NEEDED entries (dpkg-shlibdeps needs
+# a debian/control tree, so map the libraries to their packages directly).
+SHLIBS="$(for f in "$ROOT/usr/bin/dcaenc" "$ROOT$LIBDIR/libdcaenc.so.0.0.0"     "$ROOT$LIBDIR/alsa-lib/libasound_module_pcm_dca.so"; do
+  ldd "$f" | awk '{print $3}' | grep '^/' || true
+done | sort -u | while read -r l; do dpkg -S "$(readlink -f "$l")" 2>/dev/null | cut -d: -f1; done   | grep -v '^ammonite-dcaenc$' | sort -u | paste -sd, - | sed 's/,/, /g')"
 [ -n "$SHLIBS" ] || SHLIBS="libc6, libasound2t64 (>= 1.0.16)"
 
 SIZE="$(du -ks "$ROOT/usr" | awk '{print $1}')"
