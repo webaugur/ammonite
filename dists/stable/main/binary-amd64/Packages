@@ -984,6 +984,31 @@ Description: Live ISO session configuration for Ammonite OS (Live ISO only)
  Intended only for the Live ISO (and display-manager-free installs made from
  it). Do not install on regular GDM workstations.
 
+Package: ammonite-live-config
+Version: 0.1.1-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 92
+Depends: ammonite-tracker-schemas (>= 0.1.0-1), python3, python3-gi, gir1.2-glib-2.0, dconf-cli, desktop-file-utils
+Conflicts: gdm3
+Filename: pool/main/a/ammonite-live-config_0.1.1-1_all.deb
+Size: 17476
+MD5sum: 6ec144c4af996a6a2b04c78d00adc274
+SHA1: e1648327889f3ab88b76ec7ebcba10b04b98696f
+SHA256: a9a011fd14cc0ef5fc2f450a7b1f5c6e661f421dc38e4c541dca693abc2aa2ce
+Section: misc
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Live ISO session configuration for Ammonite OS (Live ISO only)
+ Provides the gdm3-free Wayland autologin stack (ammonite-autologin.service
+ and PAM config), D-Bus org.gnome.DisplayManager presence daemon, desktop
+ launcher icon/activation helpers, lock-screen warning suppression, Live APT
+ pins/norecommends, and NetworkManager manage-all configuration for the
+ Ammonite Live ISO.
+ .
+ Intended only for the Live ISO (and display-manager-free installs made from
+ it). Do not install on regular GDM workstations.
+
 Package: ammonite-priority
 Version: 0.1.0-1
 Architecture: all
