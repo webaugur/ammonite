@@ -1,0 +1,645 @@
+#!/usr/bin/python3
+# ammonite-spdif-probe - inspect and test optical/coaxial S/PDIF and HDMI digital
+# audio outputs on Ammonite OS (part of ammonite-spdif-audio).
+#
+#   ammonite-spdif-probe                 read-only report (default)
+#   ammonite-spdif-probe report [--json]
+#   ammonite-spdif-probe pick            interactive picker with test bursts
+#   ammonite-spdif-probe test pcm|ac3|dts|ac3-live [--device NAME] [--dry-run DIR]
+#   ammonite-spdif-probe apply MODE [--device NAME]    MODE: passthrough|live-ac3|stereo
+#
+# The report never changes anything. Test bursts and apply only run when asked.
+# SPDX-License-Identifier: GPL-3.0-or-later
+import argparse
+import glob
+import json
+import math
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import wave
+
+VERSION = "0.1.0"
+RATE = 48000
+ALSA_SOUNDS = "/usr/share/sounds/alsa"
+A52_PLUGIN = "/usr/lib/x86_64-linux-gnu/alsa-lib/libasound_module_pcm_a52.so"
+WP_DROPIN = "/usr/share/wireplumber/wireplumber.conf.d/50-ammonite-spdif.conf"
+PASS_CODECS = ["PCM", "AC3", "DTS"]
+
+
+def run(cmd, timeout=30, env=None):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
+        return p.returncode, p.stdout, p.stderr
+    except FileNotFoundError:
+        return 127, "", "not found: " + cmd[0]
+    except subprocess.TimeoutExpired:
+        return 124, "", "timed out: " + " ".join(cmd)
+
+
+def have(tool):
+    return shutil.which(tool) is not None
+
+
+def pactl_json(what):
+    rc, out, _ = run(["pactl", "-f", "json", "list", what])
+    if rc != 0:
+        return []
+    try:
+        return json.loads(out)
+    except ValueError:
+        return []
+
+
+def pw_dump():
+    rc, out, _ = run(["pw-dump"])
+    if rc != 0:
+        return []
+    try:
+        return json.loads(out)
+    except ValueError:
+        return []
+
+
+def read(path):
+    try:
+        with open(path, errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+# ---------------------------------------------------------------- discovery
+def alsa_cards():
+    cards = []
+    for line in read("/proc/asound/cards").splitlines():
+        m = re.match(r"\s*(\d+)\s+\[(\S+)\s*\]:\s*(.*)", line)
+        if m:
+            cards.append({"index": int(m.group(1)), "id": m.group(2), "desc": m.group(3).strip()})
+    return cards
+
+
+def eld_info():
+    out = []
+    for path in sorted(glob.glob("/proc/asound/card*/eld*")):
+        txt = read(path)
+        d = {"path": path, "card": int(re.search(r"card(\d+)", path).group(1))}
+        for line in txt.splitlines():
+            parts = line.split(None, 1)
+            if len(parts) == 2:
+                d[parts[0]] = parts[1].strip()
+        sads = []
+        n = int(d.get("sad_count", "0") or 0)
+        for i in range(n):
+            ct = d.get("sad%d_coding_type" % i, "?")
+            ch = d.get("sad%d_channels" % i, "?")
+            sads.append("%s %sch" % (re.sub(r"^\[.*?\]\s*", "", ct), ch))
+        d["sads"] = sads
+        out.append(d)
+    return out
+
+
+def spdif_pins():
+    """HDA codec pins labelled SPDIF (may be unconnected 'N/A' pins)."""
+    pins = []
+    for path in sorted(glob.glob("/proc/asound/card*/codec*")):
+        card = int(re.search(r"card(\d+)", path).group(1))
+        for line in read(path).splitlines():
+            if "Pin Default" in line and re.search(r"SPDIF", line, re.I):
+                pins.append({"card": card, "pin": line.strip()})
+    return pins
+
+
+def node_codecs(dump):
+    """node.name -> iec958Codecs from node Props."""
+    res = {}
+    for o in dump:
+        if o.get("type") != "PipeWire:Interface:Node":
+            continue
+        info = o.get("info") or {}
+        name = (info.get("props") or {}).get("node.name", "")
+        for prm in (info.get("params") or {}).get("Props", []) or []:
+            if isinstance(prm, dict) and "iec958Codecs" in prm:
+                res[name] = prm["iec958Codecs"]
+    return res
+
+
+def digital_devices():
+    """Cards that expose IEC958 (S/PDIF) or HDMI profiles, with their sinks."""
+    cards = pactl_json("cards")
+    sinks = pactl_json("sinks")
+    codecs = node_codecs(pw_dump())
+    default_sink = run(["pactl", "get-default-sink"])[1].strip()
+    devs = []
+    for c in cards:
+        profs = c.get("profiles") or {}
+        iec = sorted(p for p in profs if "iec958" in p)
+        hdmi = sorted(p for p in profs if "hdmi" in p)
+        if not iec and not hdmi:
+            continue
+        csinks = []
+        for s in sinks:
+            props = s.get("properties") or {}
+            if str(props.get("device.id", "")) == str(c.get("index")) or \
+               s.get("name", "").startswith("alsa_output." + c["name"].replace("alsa_card.", "") + "."):
+                vol = s.get("volume") or {}
+                pcts = [v.get("value_percent", "?") for v in vol.values()]
+                csinks.append({
+                    "index": s.get("index"),
+                    "node_id": props.get("object.id"),
+                    "name": s.get("name"),
+                    "description": s.get("description"),
+                    "profile": props.get("device.profile.name"),
+                    "active_port": s.get("active_port"),
+                    "volume": pcts,
+                    "mute": s.get("mute"),
+                    "codecs": codecs.get(s.get("name")),
+                    "default": s.get("name") == default_sink,
+                })
+        active = c.get("active_profile")
+        if isinstance(active, dict):
+            active = active.get("name")
+        devs.append({
+            "card_index": c.get("index"),
+            "card": c["name"],
+            "bus": (c.get("properties") or {}).get("device.bus"),
+            "kind": "spdif" if iec else "hdmi",
+            "active_profile": active,
+            "iec958_profiles": iec,
+            "hdmi_profiles": hdmi,
+            "profiles": {p: (v.get("description") if isinstance(v, dict) else v) for p, v in profs.items()},
+            "sinks": csinks,
+        })
+    return devs
+
+
+def a52_status():
+    """Check the plugin and its PCM definition without opening any PCM device."""
+    plugin = os.path.exists(A52_PLUGIN) or bool(glob.glob("/usr/lib/*/alsa-lib/libasound_module_pcm_a52.so"))
+    defined = any("pcm.a52" in read(f) for f in
+                  glob.glob("/usr/share/alsa/alsa.conf.d/*.conf") + glob.glob("/etc/alsa/conf.d/*.conf"))
+    return plugin, defined
+
+
+# ---------------------------------------------------------------- report
+def report(as_json=False):
+    data = {
+        "alsa_cards": alsa_cards(),
+        "hdmi_eld": eld_info(),
+        "hda_spdif_pins": spdif_pins(),
+        "digital_devices": digital_devices(),
+    }
+    plugin, listed = a52_status()
+    data["a52_plugin_installed"] = plugin
+    data["a52_pcm_listed"] = listed
+    data["wireplumber_dropin"] = WP_DROPIN if os.path.exists(WP_DROPIN) else None
+    data["ffmpeg"] = have("ffmpeg")
+    if as_json:
+        print(json.dumps(data, indent=2))
+        return 0
+
+    print("Ammonite S/PDIF probe %s (read-only report)" % VERSION)
+    print()
+    print("ALSA cards:")
+    for c in data["alsa_cards"]:
+        print("  card%d %-8s %s" % (c["index"], c["id"], c["desc"]))
+    print()
+    print("HDMI/DisplayPort outputs (ELD is reported back by the display, so codecs are known):")
+    any_eld = False
+    for e in data["hdmi_eld"]:
+        present = e.get("monitor_present") == "1" and e.get("eld_valid") == "1"
+        if not present:
+            continue
+        any_eld = True
+        print("  card%d %s: monitor %s; codecs: %s" % (
+            e["card"], os.path.basename(e["path"]), e.get("monitor_name", "?"),
+            ", ".join(e["sads"]) or "none listed"))
+    if not any_eld:
+        print("  no HDMI/DP monitor with valid ELD connected")
+    print()
+    print("Onboard HDA S/PDIF pins:")
+    if data["hda_spdif_pins"]:
+        for p in data["hda_spdif_pins"]:
+            note = " (pin says N/A: not wired to a connector)" if "N/A" in p["pin"] else ""
+            print("  card%d %s%s" % (p["card"], p["pin"], note))
+    else:
+        print("  none")
+    print()
+    print("PipeWire digital outputs:")
+    devs = data["digital_devices"]
+    if not devs:
+        print("  none found (is PipeWire running?)")
+    for d in devs:
+        if d["kind"] == "spdif":
+            print("  [S/PDIF] %s (bus %s)" % (d["card"], d["bus"]))
+            print("      optical/coaxial S/PDIF is unidirectional: the receiver cannot report")
+            print("      its codecs, so use 'ammonite-spdif-probe pick' to test them by ear.")
+        else:
+            print("  [HDMI]   %s (bus %s)" % (d["card"], d["bus"]))
+        print("      active profile: %s" % d["active_profile"])
+        if d["iec958_profiles"]:
+            print("      S/PDIF profiles:")
+            for p in d["iec958_profiles"]:
+                print("        %-52s %s" % (p, d["profiles"].get(p, "")))
+            if not any("ac3" in p for p in d["iec958_profiles"]):
+                print("        (no IEC958/AC3 live-encode profile: needs libasound2-plugins a52)")
+        if d["hdmi_profiles"]:
+            print("      HDMI profiles: %d" % len(d["hdmi_profiles"]))
+        for s in d["sinks"]:
+            cod = s["codecs"]
+            cods = ", ".join(cod) if cod else ("PCM only (none listed)" if d["kind"] == "spdif" else "n/a")
+            print("      sink %s%s: %s" % (s["name"], " [default]" if s["default"] else "", s["description"]))
+            print("        profile %s, volume %s%s, passthrough codecs: %s" % (
+                s["profile"], "/".join(s["volume"]), " MUTED" if s["mute"] else "", cods))
+            if d["kind"] == "spdif" and cod is not None and not {"AC3", "DTS"} <= set(cod):
+                print("        AC-3/DTS passthrough is not enabled on this sink yet.")
+                print("        Enable: ammonite-spdif-probe apply passthrough --device %s" % d["card"])
+            if d["kind"] == "spdif" and any(v not in ("100%",) for v in s["volume"]):
+                print("        note: volume is not 100%; AC-3/DTS bitstreams need 100% volume")
+                print("        (software volume corrupts compressed passthrough).")
+    print()
+    print("Live 5.1 AC-3 encoder (ALSA a52): plugin %s, PCM definition 'a52' %s" % (
+        "installed" if plugin else "MISSING (install libasound2-plugins)",
+        "present" if listed else "MISSING"))
+    print("WirePlumber S/PDIF drop-in: %s" % (data["wireplumber_dropin"] or "not installed"))
+    print("ffmpeg (test-burst generation): %s" % ("found" if data["ffmpeg"] else "MISSING"))
+    print()
+    print("Interactive picker with test bursts: ammonite-spdif-probe pick")
+    return 0
+
+
+# ---------------------------------------------------------------- bursts
+def _tone(freq, secs, amp=0.25):
+    n = int(RATE * secs)
+    fade = int(RATE * 0.02)
+    out = []
+    for i in range(n):
+        g = min(1.0, i / fade, (n - i) / fade)
+        out.append(amp * g * math.sin(2 * math.pi * freq * i / RATE))
+    return out
+
+
+def _read_wav_mono(path):
+    with wave.open(path) as w:
+        if w.getnchannels() != 1 or w.getsampwidth() != 2 or w.getframerate() != RATE:
+            return None
+        raw = w.readframes(w.getnframes())
+    return [s / 32768.0 for s in struct.unpack("<%dh" % (len(raw) // 2), raw)]
+
+
+def _write_wav(path, channels):
+    nch = len(channels)
+    n = max(len(c) for c in channels)
+    frames = bytearray()
+    for i in range(n):
+        for c in channels:
+            v = c[i] if i < len(c) else 0.0
+            frames += struct.pack("<h", int(max(-1.0, min(1.0, v)) * 32767))
+    with wave.open(path, "wb") as w:
+        w.setnchannels(nch)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(bytes(frames))
+
+
+GAP = [0.0] * int(RATE * 0.25)
+
+
+def make_stereo_pcm(path):
+    """Front Left, then Front Right (voice clips when installed, else tones)."""
+    left = _read_wav_mono(os.path.join(ALSA_SOUNDS, "Front_Left.wav")) or _tone(660, 1.0)
+    right = _read_wav_mono(os.path.join(ALSA_SOUNDS, "Front_Right.wav")) or _tone(880, 1.0)
+    _write_wav(path, [left + GAP + [0.0] * len(right), [0.0] * len(left) + GAP + right])
+
+
+# 5.1 WAV channel order: FL FR FC LFE BL BR
+SWEEP_51 = [("FL", "Front_Left.wav", 660), ("FR", "Front_Right.wav", 660),
+            ("FC", "Front_Center.wav", 660), ("LFE", None, 60),
+            ("BL", "Rear_Left.wav", 660), ("BR", "Rear_Right.wav", 660)]
+
+
+def make_sweep_51(path):
+    chans = [[] for _ in SWEEP_51]
+    order = []
+    for idx, (name, clip, freq) in enumerate(SWEEP_51):
+        seg = (_read_wav_mono(os.path.join(ALSA_SOUNDS, clip)) if clip else None) or _tone(freq, 1.2)
+        seg = seg + GAP
+        for j in range(6):
+            chans[j] += seg if j == idx else [0.0] * len(seg)
+        order.append(name)
+    _write_wav(path, chans)
+    return order
+
+
+def make_passthrough(path, codec, workdir):
+    """5.1 sweep -> AC-3/DTS -> IEC 61937 encapsulation -> S16_LE stereo WAV."""
+    src = os.path.join(workdir, "sweep51.wav")
+    if not os.path.exists(src):
+        make_sweep_51(src)
+    raw = os.path.join(workdir, "burst." + codec)
+    if codec == "ac3":
+        enc = ["-c:a", "ac3", "-b:a", "448k", "-f", "ac3"]
+    else:
+        enc = ["-c:a", "dca", "-strict", "experimental", "-b:a", "768k", "-f", "dts"]
+    rc, _, err = run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", src] + enc + [raw])
+    if rc != 0:
+        raise RuntimeError("ffmpeg %s encode failed: %s" % (codec, err.strip()))
+    rc, _, err = run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", raw,
+                      "-c", "copy", "-f", "spdif", raw + ".spdif"])
+    if rc != 0:
+        raise RuntimeError("ffmpeg spdif mux failed: %s" % err.strip())
+    rc, _, err = run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "s16le",
+                      "-ar", str(RATE), "-ch_layout", "stereo", "-i", raw + ".spdif",
+                      "-c:a", "pcm_s16le", path])
+    if rc != 0:
+        raise RuntimeError("wav wrap failed: %s" % err.strip())
+
+
+def play(path, target, channels, channel_map):
+    cmd = ["pw-cat", "--playback", "--target", str(target), "--channels", str(channels),
+           "--channel-map", channel_map, path]
+    rc, _, err = run(cmd, timeout=60)
+    if rc != 0:
+        print("  playback failed: %s" % err.strip())
+    return rc == 0
+
+
+# ---------------------------------------------------------------- actions
+def find_device(devs, key):
+    if key is None:
+        sp = [d for d in devs if d["kind"] == "spdif"]
+        if len(sp) == 1:
+            return sp[0]
+        return None
+    for d in devs:
+        if key in (d["card"], str(d["card_index"])) or any(
+                key in (s["name"], str(s["index"])) for s in d["sinks"]):
+            return d
+    return None
+
+
+def pick_profile(dev, want, keep_inputs=True):
+    """want: 'stereo' or 'ac3'. Prefer the variant that keeps current inputs."""
+    active = dev["active_profile"] or ""
+    has_input = "+input:" in active
+    cands = [p for p in dev["iec958_profiles"]
+             if (p.startswith("output:iec958-stereo") if want == "stereo"
+                 else p.startswith("output:iec958-ac3-surround-51"))]
+    if not cands:
+        return None
+    for p in cands:
+        if ("+input:" in p) == has_input:
+            return p
+    return cands[0]
+
+
+def set_profile(dev, profile):
+    rc, _, err = run(["pactl", "set-card-profile", dev["card"], profile])
+    if rc != 0:
+        print("  could not set profile %s: %s" % (profile, err.strip()))
+        return False
+    time.sleep(1.0)
+    return True
+
+
+def current_sink(dev, want_profile_prefix):
+    fresh = find_device(digital_devices(), dev["card"])
+    if not fresh:
+        return None, None
+    for s in fresh["sinks"]:
+        if (s["profile"] or "").startswith(want_profile_prefix):
+            return s, fresh
+    return (fresh["sinks"][0] if fresh["sinks"] else None), fresh
+
+
+def set_codecs(sink, codecs):
+    node = sink.get("node_id")
+    if node is None:
+        print("  cannot find PipeWire node id for %s" % sink["name"])
+        return False
+    arg = "{ iec958Codecs : [ %s ] }" % " ".join(codecs)
+    rc, _, err = run(["pw-cli", "s", str(node), "Props", arg])
+    if rc != 0:
+        print("  could not set codecs: %s" % err.strip())
+        return False
+    return True
+
+
+def do_test(kind, dev, dry_dir=None):
+    workdir = dry_dir or tempfile.mkdtemp(prefix="ammonite-spdif-")
+    os.makedirs(workdir, exist_ok=True)
+    try:
+        if kind == "pcm":
+            wav = os.path.join(workdir, "stereo-pcm.wav")
+            make_stereo_pcm(wav)
+            print("  Stereo PCM: Front Left, then Front Right.")
+            if dry_dir:
+                return True
+            sink, _ = current_sink(dev, "iec958-stereo")
+            if not sink:
+                print("  no S/PDIF sink; switch the card to a Digital Stereo (IEC958) profile first")
+                return False
+            return play(wav, sink["name"], 2, "FL,FR")
+        if kind in ("ac3", "dts"):
+            wav = os.path.join(workdir, "%s-passthrough.wav" % kind)
+            make_passthrough(wav, kind, workdir)
+            print("  %s 5.1 passthrough burst: 5.1 channel sweep (FL FR FC LFE BL BR) encapsulated as IEC 61937." %
+                  ("Dolby Digital AC-3" if kind == "ac3" else "DTS"))
+            if dry_dir:
+                return True
+            sink, _ = current_sink(dev, "iec958-stereo")
+            if not sink or not (sink["profile"] or "").startswith("iec958-stereo"):
+                print("  passthrough bursts need the Digital Stereo (IEC958) profile")
+                return False
+            if sink["codecs"] is not None and kind.upper() not in sink["codecs"]:
+                print("  note: %s is not in this sink's passthrough codecs (%s); enabling PCM AC3 DTS for the test" %
+                      (kind.upper(), ", ".join(sink["codecs"]) or "none"))
+                set_codecs(sink, PASS_CODECS)
+            if any(v != "100%" for v in sink["volume"]):
+                print("  note: sink volume is %s; set it to 100%% if the receiver does not lock" % "/".join(sink["volume"]))
+            return play(wav, sink["name"], 2, "FL,FR")
+        if kind == "ac3-live":
+            wav = os.path.join(workdir, "sweep51.wav")
+            order = make_sweep_51(wav)
+            print("  Live 5.1 -> AC-3 (a52): 6-channel sweep %s, encoded in real time." % " ".join(order))
+            if dry_dir:
+                return True
+            prof = pick_profile(dev, "ac3")
+            if not prof:
+                print("  this card has no Digital Surround 5.1 (IEC958/AC3) profile")
+                return False
+            prev = dev["active_profile"]
+            if prev != prof and not set_profile(dev, prof):
+                return False
+            try:
+                sink, _ = current_sink(dev, "iec958-ac3")
+                if not sink:
+                    print("  AC3 sink did not appear")
+                    return False
+                return play(wav, sink["name"], 6, "FL,FR,FC,LFE,BL,BR")
+            finally:
+                if prev and prev != prof:
+                    set_profile(dev, prev)
+                    print("  restored profile %s" % prev)
+        print("  unknown test %s" % kind)
+        return False
+    finally:
+        if not dry_dir:
+            shutil.rmtree(workdir, ignore_errors=True)
+
+
+def do_apply(mode, dev):
+    if mode == "passthrough":
+        prof = pick_profile(dev, "stereo")
+        if prof and dev["active_profile"] != prof and not set_profile(dev, prof):
+            return False
+        sink, _ = current_sink(dev, "iec958-stereo")
+        if not sink:
+            print("  no S/PDIF stereo sink")
+            return False
+        ok = set_codecs(sink, PASS_CODECS)
+        if ok:
+            print("  %s: profile %s, passthrough codecs PCM AC3 DTS (WirePlumber saves this)" % (dev["card"], prof))
+        return ok
+    if mode == "stereo":
+        prof = pick_profile(dev, "stereo")
+        if not prof:
+            return False
+        ok = dev["active_profile"] == prof or set_profile(dev, prof)
+        sink, _ = current_sink(dev, "iec958-stereo")
+        if ok and sink:
+            set_codecs(sink, ["PCM"])
+        print("  %s: profile %s, PCM only" % (dev["card"], prof))
+        return ok
+    if mode == "live-ac3":
+        prof = pick_profile(dev, "ac3")
+        if not prof:
+            print("  no IEC958/AC3 profile on this card")
+            return False
+        ok = dev["active_profile"] == prof or set_profile(dev, prof)
+        print("  %s: profile %s (live 5.1 encoded to Dolby Digital AC-3)" % (dev["card"], prof))
+        return ok
+    print("  unknown mode %s" % mode)
+    return False
+
+
+def ask(prompt):
+    try:
+        return input(prompt).strip().lower()
+    except EOFError:
+        return "q"
+
+
+def pick():
+    devs = digital_devices()
+    if not devs:
+        print("No digital audio outputs found.")
+        return 1
+    print("Digital audio outputs:")
+    for i, d in enumerate(devs, 1):
+        print("  %d) [%s] %s  (active profile %s)" % (
+            i, "S/PDIF" if d["kind"] == "spdif" else "HDMI", d["card"], d["active_profile"]))
+    sp = [d for d in devs if d["kind"] == "spdif"]
+    default = devs.index(sp[0]) + 1 if len(sp) == 1 else None
+    sel = ask("Choose a device%s: " % (" [%d]" % default if default else ""))
+    if sel == "" and default:
+        sel = str(default)
+    if not sel.isdigit() or not 1 <= int(sel) <= len(devs):
+        print("Cancelled.")
+        return 1
+    dev = devs[int(sel) - 1]
+    if dev["kind"] != "spdif":
+        print("Note: HDMI reports its codecs through ELD; the bursts below are meant for S/PDIF.")
+    original = dev["active_profile"]
+    heard = {}
+    while True:
+        dev = find_device(digital_devices(), dev["card"]) or dev
+        print()
+        print("Device %s, active profile %s" % (dev["card"], dev["active_profile"]))
+        print("  1) Test stereo PCM (Front Left, Front Right)")
+        print("  2) Test Dolby Digital 5.1 AC-3 passthrough burst")
+        print("  3) Test DTS 5.1 passthrough burst")
+        print("  4) Test live 5.1 -> AC-3 encoding (switches to the IEC958/AC3 profile, then back)")
+        print("  5) Apply: stereo PCM + AC-3/DTS passthrough (best for movies and desktop)")
+        print("  6) Apply: live 5.1 AC-3 profile (desktop apps and games in surround)")
+        print("  7) Apply: stereo PCM only")
+        print("  q) Quit")
+        c = ask("> ")
+        if c == "q" or c == "":
+            break
+        tests = {"1": "pcm", "2": "ac3", "3": "dts", "4": "ac3-live"}
+        if c in tests:
+            try:
+                do_test(tests[c], dev)
+            except RuntimeError as e:
+                print("  %s" % e)
+                continue
+            a = ask("  Did the receiver play it / show %s? [y/n] " % tests[c])
+            heard[tests[c]] = a.startswith("y")
+        elif c in ("5", "6", "7"):
+            do_apply({"5": "passthrough", "6": "live-ac3", "7": "stereo"}[c], dev)
+            original = None  # keep what the user applied
+    if heard:
+        print()
+        print("Results: " + ", ".join("%s: %s" % (k, "heard" if v else "not heard") for k, v in heard.items()))
+        if heard.get("ac3") or heard.get("dts") or heard.get("pcm"):
+            print("Tip: option 5 keeps stereo PCM and lets mpv/VLC/Kodi bitstream AC-3/DTS.")
+        if heard.get("ac3-live"):
+            print("Tip: option 6 sends live desktop/game 5.1 as Dolby Digital.")
+    if original:
+        dev = find_device(digital_devices(), dev["card"]) or dev
+        if dev["active_profile"] != original:
+            set_profile(dev, original)
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="ammonite-spdif-probe",
+                                 description="Inspect and test S/PDIF (optical/coaxial) and HDMI digital audio outputs.")
+    ap.add_argument("--version", action="version", version="ammonite-spdif-probe " + VERSION)
+    sub = ap.add_subparsers(dest="cmd")
+    r = sub.add_parser("report", help="read-only report (default)")
+    r.add_argument("--json", action="store_true")
+    sub.add_parser("pick", help="interactive picker with test bursts")
+    t = sub.add_parser("test", help="play one test burst")
+    t.add_argument("kind", choices=["pcm", "ac3", "dts", "ac3-live"])
+    t.add_argument("--device")
+    t.add_argument("--dry-run", metavar="DIR", help="only write the burst WAV files into DIR, play nothing")
+    a = sub.add_parser("apply", help="apply a profile/codec setting")
+    a.add_argument("mode", choices=["passthrough", "live-ac3", "stereo"])
+    a.add_argument("--device")
+    ap.add_argument("--json", action="store_true", help=argparse.SUPPRESS)
+    args = ap.parse_args()
+
+    if args.cmd in (None, "report"):
+        return report(getattr(args, "json", False))
+    if args.cmd == "pick":
+        return pick()
+    devs = digital_devices()
+    if args.cmd == "test" and args.dry_run:
+        dev = find_device(devs, args.device)
+        return 0 if do_test(args.kind, dev, args.dry_run) else 1
+    dev = find_device(devs, args.device)
+    if not dev:
+        print("Choose a device with --device (card name, card index or sink name). Digital devices:")
+        for d in devs:
+            print("  [%s] %s" % (d["kind"], d["card"]))
+        return 2
+    if args.cmd == "test":
+        try:
+            return 0 if do_test(args.kind, dev) else 1
+        except RuntimeError as e:
+            print(str(e))
+            return 1
+    if args.cmd == "apply":
+        return 0 if do_apply(args.mode, dev) else 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
