@@ -5,8 +5,8 @@
 #   ammonite-spdif-probe                 read-only report (default)
 #   ammonite-spdif-probe report [--json]
 #   ammonite-spdif-probe pick            interactive picker with test bursts
-#   ammonite-spdif-probe test pcm|ac3|dts|ac3-live [--device NAME] [--dry-run DIR]
-#   ammonite-spdif-probe apply MODE [--device NAME]    MODE: passthrough|live-ac3|stereo
+#   ammonite-spdif-probe test pcm|ac3|dts|ac3-live|dts-live [--device NAME] [--dry-run DIR]
+#   ammonite-spdif-probe apply MODE [--device NAME]    MODE: passthrough|live-ac3|live-dts|stereo
 #
 # The report never changes anything. Test bursts and apply only run when asked.
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -24,10 +24,11 @@ import tempfile
 import time
 import wave
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 RATE = 48000
 ALSA_SOUNDS = "/usr/share/sounds/alsa"
 A52_PLUGIN = "/usr/lib/x86_64-linux-gnu/alsa-lib/libasound_module_pcm_a52.so"
+DCA_PLUGIN = "/usr/lib/x86_64-linux-gnu/alsa-lib/libasound_module_pcm_dca.so"
 WP_DROPIN = "/usr/share/wireplumber/wireplumber.conf.d/50-ammonite-spdif.conf"
 PASS_CODECS = ["PCM", "AC3", "DTS"]
 
@@ -186,6 +187,15 @@ def a52_status():
     return plugin, defined
 
 
+def dca_status():
+    """Check the dcaenc DTS plugin (ammonite-dcaenc) and its PCM definitions."""
+    plugin = os.path.exists(DCA_PLUGIN) or bool(glob.glob("/usr/lib/*/alsa-lib/libasound_module_pcm_dca.so"))
+    confs = glob.glob("/usr/share/alsa/alsa.conf.d/*.conf") + glob.glob("/etc/alsa/conf.d/*.conf")
+    dca = any("pcm.!dca " in read(f) or "pcm.dca " in read(f) for f in confs)
+    hdmi = any("pcm.!dcahdmi" in read(f) or "pcm.dcahdmi" in read(f) for f in confs)
+    return plugin, dca, hdmi
+
+
 # ---------------------------------------------------------------- report
 def report(as_json=False):
     data = {
@@ -197,6 +207,10 @@ def report(as_json=False):
     plugin, listed = a52_status()
     data["a52_plugin_installed"] = plugin
     data["a52_pcm_listed"] = listed
+    dplugin, dca_def, dcahdmi_def = dca_status()
+    data["dca_plugin_installed"] = dplugin
+    data["dca_pcm_defined"] = dca_def
+    data["dcahdmi_pcm_defined"] = dcahdmi_def
     data["wireplumber_dropin"] = WP_DROPIN if os.path.exists(WP_DROPIN) else None
     data["ffmpeg"] = have("ffmpeg")
     if as_json:
@@ -248,6 +262,8 @@ def report(as_json=False):
                 print("        %-52s %s" % (p, d["profiles"].get(p, "")))
             if not any("ac3" in p for p in d["iec958_profiles"]):
                 print("        (no IEC958/AC3 live-encode profile: needs libasound2-plugins a52)")
+            if not any("dts" in p for p in d["iec958_profiles"]):
+                print("        (no IEC958/DTS live-encode profile: needs ammonite-dcaenc)")
         if d["hdmi_profiles"]:
             print("      HDMI profiles: %d" % len(d["hdmi_profiles"]))
         for s in d["sinks"]:
@@ -266,6 +282,10 @@ def report(as_json=False):
     print("Live 5.1 AC-3 encoder (ALSA a52): plugin %s, PCM definition 'a52' %s" % (
         "installed" if plugin else "MISSING (install libasound2-plugins)",
         "present" if listed else "MISSING"))
+    print("Live 5.1 DTS encoder (ALSA dca, dcaenc): plugin %s, PCM 'dca' %s, PCM 'dcahdmi' %s" % (
+        "installed" if dplugin else "MISSING (install ammonite-dcaenc)",
+        "defined" if dca_def else "MISSING",
+        "defined" if dcahdmi_def else "MISSING"))
     print("WirePlumber S/PDIF drop-in: %s" % (data["wireplumber_dropin"] or "not installed"))
     print("ffmpeg (test-burst generation): %s" % ("found" if data["ffmpeg"] else "MISSING"))
     print()
@@ -384,12 +404,13 @@ def find_device(devs, key):
 
 
 def pick_profile(dev, want, keep_inputs=True):
-    """want: 'stereo' or 'ac3'. Prefer the variant that keeps current inputs."""
+    """want: 'stereo', 'ac3' or 'dts'. Prefer the variant that keeps current inputs."""
     active = dev["active_profile"] or ""
     has_input = "+input:" in active
-    cands = [p for p in dev["iec958_profiles"]
-             if (p.startswith("output:iec958-stereo") if want == "stereo"
-                 else p.startswith("output:iec958-ac3-surround-51"))]
+    prefix = {"stereo": "output:iec958-stereo",
+              "ac3": "output:iec958-ac3-surround-51",
+              "dts": "output:iec958-dts-surround-51"}[want]
+    cands = [p for p in dev["iec958_profiles"] if p.startswith(prefix)]
     if not cands:
         return None
     for p in cands:
@@ -463,23 +484,26 @@ def do_test(kind, dev, dry_dir=None):
             if any(v != "100%" for v in sink["volume"]):
                 print("  note: sink volume is %s; set it to 100%% if the receiver does not lock" % "/".join(sink["volume"]))
             return play(wav, sink["name"], 2, "FL,FR")
-        if kind == "ac3-live":
+        if kind in ("ac3-live", "dts-live"):
             wav = os.path.join(workdir, "sweep51.wav")
             order = make_sweep_51(wav)
-            print("  Live 5.1 -> AC-3 (a52): 6-channel sweep %s, encoded in real time." % " ".join(order))
+            codec = "ac3" if kind == "ac3-live" else "dts"
+            label = "AC-3 (a52)" if codec == "ac3" else "DTS (dcaenc)"
+            print("  Live 5.1 -> %s: 6-channel sweep %s, encoded in real time." % (label, " ".join(order)))
             if dry_dir:
                 return True
-            prof = pick_profile(dev, "ac3")
+            prof = pick_profile(dev, codec)
             if not prof:
-                print("  this card has no Digital Surround 5.1 (IEC958/AC3) profile")
+                print("  this card has no Digital Surround 5.1 (IEC958/%s) profile%s" % (
+                    codec.upper(), "" if codec == "ac3" else "; needs ammonite-dcaenc"))
                 return False
             prev = dev["active_profile"]
             if prev != prof and not set_profile(dev, prof):
                 return False
             try:
-                sink, _ = current_sink(dev, "iec958-ac3")
-                if not sink:
-                    print("  AC3 sink did not appear")
+                sink, _ = current_sink(dev, "iec958-" + codec)
+                if not sink or not (sink["profile"] or "").startswith("iec958-" + codec):
+                    print("  %s sink did not appear" % codec.upper())
                     return False
                 return play(wav, sink["name"], 6, "FL,FR,FC,LFE,BL,BR")
             finally:
@@ -524,6 +548,14 @@ def do_apply(mode, dev):
         ok = dev["active_profile"] == prof or set_profile(dev, prof)
         print("  %s: profile %s (live 5.1 encoded to Dolby Digital AC-3)" % (dev["card"], prof))
         return ok
+    if mode == "live-dts":
+        prof = pick_profile(dev, "dts")
+        if not prof:
+            print("  no IEC958/DTS profile on this card (needs ammonite-dcaenc)")
+            return False
+        ok = dev["active_profile"] == prof or set_profile(dev, prof)
+        print("  %s: profile %s (live 5.1 encoded to DTS)" % (dev["card"], prof))
+        return ok
     print("  unknown mode %s" % mode)
     return False
 
@@ -565,14 +597,16 @@ def pick():
         print("  2) Test Dolby Digital 5.1 AC-3 passthrough burst")
         print("  3) Test DTS 5.1 passthrough burst")
         print("  4) Test live 5.1 -> AC-3 encoding (switches to the IEC958/AC3 profile, then back)")
-        print("  5) Apply: stereo PCM + AC-3/DTS passthrough (best for movies and desktop)")
-        print("  6) Apply: live 5.1 AC-3 profile (desktop apps and games in surround)")
-        print("  7) Apply: stereo PCM only")
+        print("  5) Test live 5.1 -> DTS encoding (switches to the IEC958/DTS profile, then back)")
+        print("  6) Apply: stereo PCM + AC-3/DTS passthrough (best for movies and desktop)")
+        print("  7) Apply: live 5.1 AC-3 profile (desktop apps and games in surround)")
+        print("  8) Apply: live 5.1 DTS profile (desktop apps and games in surround)")
+        print("  9) Apply: stereo PCM only")
         print("  q) Quit")
         c = ask("> ")
         if c == "q" or c == "":
             break
-        tests = {"1": "pcm", "2": "ac3", "3": "dts", "4": "ac3-live"}
+        tests = {"1": "pcm", "2": "ac3", "3": "dts", "4": "ac3-live", "5": "dts-live"}
         if c in tests:
             try:
                 do_test(tests[c], dev)
@@ -581,16 +615,18 @@ def pick():
                 continue
             a = ask("  Did the receiver play it / show %s? [y/n] " % tests[c])
             heard[tests[c]] = a.startswith("y")
-        elif c in ("5", "6", "7"):
-            do_apply({"5": "passthrough", "6": "live-ac3", "7": "stereo"}[c], dev)
+        elif c in ("6", "7", "8", "9"):
+            do_apply({"6": "passthrough", "7": "live-ac3", "8": "live-dts", "9": "stereo"}[c], dev)
             original = None  # keep what the user applied
     if heard:
         print()
         print("Results: " + ", ".join("%s: %s" % (k, "heard" if v else "not heard") for k, v in heard.items()))
         if heard.get("ac3") or heard.get("dts") or heard.get("pcm"):
-            print("Tip: option 5 keeps stereo PCM and lets mpv/VLC/Kodi bitstream AC-3/DTS.")
+            print("Tip: option 6 keeps stereo PCM and lets mpv/VLC/Kodi bitstream AC-3/DTS.")
         if heard.get("ac3-live"):
-            print("Tip: option 6 sends live desktop/game 5.1 as Dolby Digital.")
+            print("Tip: option 7 sends live desktop/game 5.1 as Dolby Digital.")
+        if heard.get("dts-live"):
+            print("Tip: option 8 sends live desktop/game 5.1 as DTS.")
     if original:
         dev = find_device(digital_devices(), dev["card"]) or dev
         if dev["active_profile"] != original:
@@ -607,11 +643,11 @@ def main():
     r.add_argument("--json", action="store_true")
     sub.add_parser("pick", help="interactive picker with test bursts")
     t = sub.add_parser("test", help="play one test burst")
-    t.add_argument("kind", choices=["pcm", "ac3", "dts", "ac3-live"])
+    t.add_argument("kind", choices=["pcm", "ac3", "dts", "ac3-live", "dts-live"])
     t.add_argument("--device")
     t.add_argument("--dry-run", metavar="DIR", help="only write the burst WAV files into DIR, play nothing")
     a = sub.add_parser("apply", help="apply a profile/codec setting")
-    a.add_argument("mode", choices=["passthrough", "live-ac3", "stereo"])
+    a.add_argument("mode", choices=["passthrough", "live-ac3", "live-dts", "stereo"])
     a.add_argument("--device")
     ap.add_argument("--json", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()

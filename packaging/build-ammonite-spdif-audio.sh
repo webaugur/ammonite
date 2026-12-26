@@ -16,7 +16,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/spdif-audio"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-spdif-audio
-DEBVER="${AMMONITE_DEBVER:-0.1.0-1}"
+DEBVER="${AMMONITE_DEBVER:-0.2.0-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 
 python3 -m py_compile "$SRC/ammonite-spdif-probe"
@@ -33,6 +33,16 @@ install -m 644 "$SRC/README.md" "$ROOT/usr/share/doc/$PKG/README.md"
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
+$PKG (0.2.0-1) stable; urgency=medium
+
+  * Depend on ammonite-dcaenc (>= 3-1) for live DTS 5.1 encoding, so the
+    Digital Surround 5.1 (IEC958/DTS) and (HDMI/DTS) profiles appear.
+    ammonite-spdif-probe reports the dcaenc plugin and dca/dcahdmi PCMs, and
+    adds the dts-live test burst and the live-dts apply mode, both in the
+    interactive picker (webaugur/ammonite#57).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
 $PKG ($DEBVER) stable; urgency=medium
 
   * Initial release: optical/coaxial S/PDIF digital surround support
@@ -55,7 +65,7 @@ Version: $DEBVER
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: libasound2-plugins, wireplumber (>= 0.5), pipewire-bin, pipewire-pulse, pulseaudio-utils, ffmpeg, python3
+Depends: ammonite-dcaenc (>= 3-1), libasound2-plugins, wireplumber (>= 0.5), pipewire-bin, pipewire-pulse, pulseaudio-utils, ffmpeg, python3
 Section: sound
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite

@@ -42,3 +42,18 @@ Optical (TOSLINK) and coaxial S/PDIF digital surround support for Ammonite OS
   before this package was installed, run `ammonite-spdif-probe apply passthrough`
   once, or use the picker.
 - The WirePlumber drop-in is read when WirePlumber starts (log out and back in).
+
+## Live DTS encoding (ammonite-dcaenc, since 0.2.0-1)
+
+`ammonite-dcaenc` packages upstream dcaenc 3 (Alexander E. Patrakov,
+LGPL-2.1+, https://gitlab.com/patrakov/dcaenc, commit
+9b89d76025bfdaffd2ed59f51225316c1da8c5ce, tag v3). It installs the ALSA plugin
+`libasound_module_pcm_dca.so` and the `dca` / `dcahdmi` PCM definitions
+(`/usr/share/alsa/alsa.conf.d/60-dca-encoder.conf`, linked from
+`/etc/alsa/conf.d/`), so PipeWire offers "Digital Surround 5.1 (IEC958/DTS)"
+and "Digital Surround 5.1 (HDMI/DTS)". `ammonite-spdif-probe` adds
+`test dts-live`, `apply live-dts`, and picker entries for both.
+
+dcaenc sends raw DTS frames by default. Some receivers need IEC 61937-5
+wrapping and others reject it; to enable wrapping add
+`defaults.pcm.dca.iec61937 1` to /etc/asound.conf.
