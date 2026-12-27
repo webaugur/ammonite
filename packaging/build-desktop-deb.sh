@@ -8,7 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-desktop
-UPSTREAM=0.4.31
+UPSTREAM=0.4.32
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 # --desktop / --close-desktop were added in ammonite-shell 0.4.0-1; the
 # transporter beam-in this package turns on at login was ported from the boot
@@ -158,7 +158,7 @@ EOF
 cat > "$ROOT/etc/dconf/db/local.d/00-ammonite" <<'EOF'
 # Ammonite desktop defaults
 [org/gnome/shell]
-enabled-extensions=['ammonite-desktop@webaugur.com', 'apps-menu@gnome-shell-extensions.gcampax.github.com', 'places-menu@gnome-shell-extensions.gcampax.github.com', 'top-menubar@webaugur.com']
+enabled-extensions=['ammonite-desktop@webaugur.com', 'apps-menu@gnome-shell-extensions.gcampax.github.com', 'places-menu@gnome-shell-extensions.gcampax.github.com', 'top-menubar@webaugur.com', 'ammonite-sound-nanny@webaugur.com', 'ammonite-help@webaugur.com', 'ammonite-dumper@webaugur.com', 'ammonite-tv-remote@webaugur.com']
 disable-user-extensions=false
 welcome-dialog-last-shown-version='999'
 
@@ -174,6 +174,9 @@ picture-options='zoom'
 
 [org/gnome/desktop/screensaver]
 picture-uri='file:///usr/share/ammonite-chrome/clans/wallpapers/wildpotato-dark.jpg'
+
+[org/gnome/shell/extensions/ammonite-help]
+show-panel-button=true
 EOF
 
 cat > "$ROOT/etc/dconf/db/local.d/02-ammonite-polish" <<'EOF'
@@ -259,6 +262,16 @@ sh -n "$ROOT/DEBIAN/postinst"
 
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
+$PKG ($DEBVER) stable; urgency=medium
+
+  * Enable Ammonite Sound Nanny, Help (including its top-bar button), Dumper
+    and TV Remote by default alongside the top menubar, for Live ISO and
+    installed systems. User dconf settings still take precedence.
+  * Depend on ammonite-top-menubar (>= 2.2-13), ammonite-dumper and
+    ammonite-tv-remote.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
 $PKG (0.4.29-1) stable; urgency=medium
 
   * Ship /etc/NetworkManager/conf.d/90-ammonite-unmanaged-wifi.conf
@@ -542,7 +555,7 @@ Version: $DEBVER
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.3.0-1), ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-12), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny (>= 0.2.1-1), ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Depends: ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.3.0-1), ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-13), ammonite-dumper (>= 0.2.0-1), ammonite-tv-remote (>= 0.1.2-1), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny (>= 0.2.1-1), ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
 Conflicts: initramfs-tools, zfs-initramfs, casper
 Enhances: ammonite-shell
 Section: utils

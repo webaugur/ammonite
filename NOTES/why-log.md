@@ -442,3 +442,7 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
 ## 2026-12-27 — ammonite-sound-nanny 0.2.1-1 & ammonite-desktop 0.4.31-1 (#73)
 - **Why**: Live GJS inspection proved Gvc.MixerUIDevice.card is a non-introspectable gpointer that throws in GJS, so 0.2.0-1 always got null for the card, failed to restore preferred-profile at login, and misclassified portless AC-3 outputs as another card (reverting to iec958-stereo).
 - **Change**: ammonite-sound-nanny 0.2.1-1 (commit 6bfd526) resolves Gvc.MixerCard via control.get_cards() + stream.get_card_index()/origin, handles portless AC-3 outputs and transient profile swaps, and switches back via set_default_sink(); verified with 6-scenario mock-Gvc test suite. ammonite-desktop 0.4.31-1 bumps Depends to ammonite-sound-nanny (>= 0.2.1-1).
+
+## 2026-12-27 — ammonite-desktop 0.4.32-1 & ammonite-top-menubar 2.2-13
+- **Why**: David asked for all menubar features to be enabled by default on the Live ISO. The existing Live ISO installed Sound Nanny, Help, Dumper and TV Remote, but /etc/dconf/db/local.d/00-ammonite enabled only the desktop, legacy Apps/Places and top-menubar extensions.
+- **Change**: Enable those four extensions and the Help top-bar button through ammonite-desktop's system dconf defaults, and depend on their packages and ammonite-top-menubar 2.2-13, which enables its daemon for graphical sessions. The next Live ISO respin installs the newest published packages. No ISO rebuild or manual injection. The reverted top-menubar login-fade hack remains removed.
