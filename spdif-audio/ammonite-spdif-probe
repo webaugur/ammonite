@@ -24,7 +24,7 @@ import tempfile
 import time
 import wave
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 RATE = 48000
 ALSA_SOUNDS = "/usr/share/sounds/alsa"
 A52_PLUGIN = "/usr/lib/x86_64-linux-gnu/alsa-lib/libasound_module_pcm_a52.so"
@@ -168,6 +168,7 @@ def digital_devices():
         devs.append({
             "card_index": c.get("index"),
             "card": c["name"],
+            "card_desc": (c.get("properties") or {}).get("device.description") or (c.get("properties") or {}).get("alsa.card_name") or c["name"],
             "bus": (c.get("properties") or {}).get("device.bus"),
             "kind": "spdif" if iec else "hdmi",
             "active_profile": active,
@@ -438,7 +439,51 @@ def current_sink(dev, want_profile_prefix):
     return (fresh["sinks"][0] if fresh["sinks"] else None), fresh
 
 
-def set_codecs(sink, codecs):
+NANNY_SCHEMA_DIR = "/usr/share/gnome-shell/extensions/ammonite-sound-nanny@webaugur.com/schemas"
+NANNY_SCHEMA_ID = "org.gnome.shell.extensions.ammonite-sound-nanny"
+
+
+def sync_nanny_preference(dev, profile):
+    if not have("gsettings") or not os.path.isdir(NANNY_SCHEMA_DIR):
+        return
+    base = ["gsettings", "--schemadir", NANNY_SCHEMA_DIR]
+    rc, keys_out, _ = run(base + ["list-keys", NANNY_SCHEMA_ID])
+    if rc != 0:
+        return
+    keys = set(keys_out.split())
+    if "preferred-card" in keys:
+        card_key = dev.get("card_desc") or dev["card"]
+        run(base + ["set", NANNY_SCHEMA_ID, "preferred-card", card_key])
+    if "preferred-profile" in keys and profile:
+        run(base + ["set", NANNY_SCHEMA_ID, "preferred-profile", profile])
+
+
+def _set_route_codecs(card_name, codecs):
+    dump = pw_dump()
+    for o in dump:
+        if o.get("type") != "PipeWire:Interface:Device":
+            continue
+        info = o.get("info") or {}
+        if (info.get("props") or {}).get("device.name") != card_name:
+            continue
+        routes = (info.get("params") or {}).get("Route") or []
+        for r in routes:
+            if r.get("direction") != "Output":
+                continue
+            if "iec958" not in (r.get("name") or ""):
+                continue
+            idx = r.get("index")
+            dev_idx = r.get("device")
+            if idx is None or dev_idx is None:
+                continue
+            arg = "{ index: %d, device: %d, props: { iec958Codecs: [ %s ] }, save: true }" % (
+                int(idx), int(dev_idx), " ".join(codecs))
+            run(["pw-cli", "s", str(o["id"]), "Route", arg])
+            return True
+    return False
+
+
+def set_codecs(sink, codecs, card_name=None):
     node = sink.get("node_id")
     if node is None:
         print("  cannot find PipeWire node id for %s" % sink["name"])
@@ -448,7 +493,35 @@ def set_codecs(sink, codecs):
     if rc != 0:
         print("  could not set codecs: %s" % err.strip())
         return False
+    if card_name:
+        _set_route_codecs(card_name, codecs)
     return True
+
+
+def _run_mixer_guard():
+    guard = shutil.which("ammonite-spdif-mixer-guard")
+    if guard:
+        run([guard, "--once"])
+
+
+def verify_profile_stuck(card_name, want_profile, want_sink_prefix, checks=(0.5, 1.0, 1.0)):
+    last_prof = None
+    last_sink = None
+    for delay in checks:
+        time.sleep(delay)
+        fresh = find_device(digital_devices(), card_name)
+        if not fresh:
+            last_prof = "<card disappeared>"
+            last_sink = None
+            continue
+        last_prof = fresh.get("active_profile")
+        sinks = [s for s in fresh["sinks"] if (s["profile"] or "").startswith(want_sink_prefix)]
+        last_sink = sinks[0] if sinks else None
+        if last_prof != want_profile:
+            return False, last_prof, last_sink
+    if last_prof == want_profile and last_sink is not None:
+        return True, last_prof, last_sink
+    return False, last_prof, last_sink
 
 
 def do_test(kind, dev, dry_dir=None):
@@ -517,45 +590,66 @@ def do_test(kind, dev, dry_dir=None):
             shutil.rmtree(workdir, ignore_errors=True)
 
 
+def _apply_and_verify(dev, prof, sink_prefix):
+    sync_nanny_preference(dev, prof)
+    if dev["active_profile"] != prof and not set_profile(dev, prof):
+        return False, None
+    ok, actual_prof, sink = verify_profile_stuck(dev["card"], prof, sink_prefix)
+    if not ok:
+        print("  ERROR: %s did not stay on %s (active profile is now %s; sink %s)" % (
+            dev["card"], prof, actual_prof or "none",
+            sink["name"] if sink else "missing"))
+        return False, None
+    _run_mixer_guard()
+    return True, sink
+
+
 def do_apply(mode, dev):
     if mode == "passthrough":
         prof = pick_profile(dev, "stereo")
-        if prof and dev["active_profile"] != prof and not set_profile(dev, prof):
+        if not prof:
+            print("  no IEC958 stereo profile on this card")
             return False
-        sink, _ = current_sink(dev, "iec958-stereo")
-        if not sink:
-            print("  no S/PDIF stereo sink")
+        ok, sink = _apply_and_verify(dev, prof, "iec958-stereo")
+        if not ok or not sink:
             return False
-        ok = set_codecs(sink, PASS_CODECS)
+        ok = set_codecs(sink, PASS_CODECS, card_name=dev["card"])
         if ok:
-            print("  %s: profile %s, passthrough codecs PCM AC3 DTS (WirePlumber saves this)" % (dev["card"], prof))
+            print("  %s: profile %s, passthrough codecs PCM AC3 DTS (verified)" % (dev["card"], prof))
         return ok
     if mode == "stereo":
         prof = pick_profile(dev, "stereo")
         if not prof:
+            print("  no IEC958 stereo profile on this card")
             return False
-        ok = dev["active_profile"] == prof or set_profile(dev, prof)
-        sink, _ = current_sink(dev, "iec958-stereo")
-        if ok and sink:
-            set_codecs(sink, ["PCM"])
-        print("  %s: profile %s, PCM only" % (dev["card"], prof))
-        return ok
+        ok, sink = _apply_and_verify(dev, prof, "iec958-stereo")
+        if not ok or not sink:
+            return False
+        set_codecs(sink, ["PCM"], card_name=dev["card"])
+        print("  %s: profile %s, PCM only (verified)" % (dev["card"], prof))
+        return True
     if mode == "live-ac3":
         prof = pick_profile(dev, "ac3")
         if not prof:
             print("  no IEC958/AC3 profile on this card")
             return False
-        ok = dev["active_profile"] == prof or set_profile(dev, prof)
-        print("  %s: profile %s (live 5.1 encoded to Dolby Digital AC-3)" % (dev["card"], prof))
-        return ok
+        ok, sink = _apply_and_verify(dev, prof, "iec958-ac3-surround-51")
+        if not ok:
+            return False
+        print("  %s: profile %s -> %s (live 5.1 encoded to Dolby Digital AC-3, verified)" % (
+            dev["card"], prof, sink["name"]))
+        return True
     if mode == "live-dts":
         prof = pick_profile(dev, "dts")
         if not prof:
             print("  no IEC958/DTS profile on this card (needs ammonite-dcaenc)")
             return False
-        ok = dev["active_profile"] == prof or set_profile(dev, prof)
-        print("  %s: profile %s (live 5.1 encoded to DTS)" % (dev["card"], prof))
-        return ok
+        ok, sink = _apply_and_verify(dev, prof, "iec958-dts-surround-51")
+        if not ok:
+            return False
+        print("  %s: profile %s -> %s (live 5.1 encoded to DTS, verified)" % (
+            dev["card"], prof, sink["name"]))
+        return True
     print("  unknown mode %s" % mode)
     return False
 

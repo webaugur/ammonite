@@ -16,23 +16,42 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/spdif-audio"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-spdif-audio
-DEBVER="${AMMONITE_DEBVER:-0.2.0-1}"
+DEBVER="${AMMONITE_DEBVER:-0.3.0-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 
-python3 -m py_compile "$SRC/ammonite-spdif-probe"
+python3 -m py_compile "$SRC/ammonite-spdif-probe" "$SRC/ammonite-spdif-mixer-guard"
 rm -rf "$SRC/__pycache__"
 spa-json-dump "$SRC/50-ammonite-spdif.conf" >/dev/null
 
 rm -rf "$ROOT"
 mkdir -p "$ROOT/DEBIAN" "$ROOT/usr/bin" \
+  "$ROOT/usr/lib/systemd/user/wireplumber.service.wants" \
   "$ROOT/usr/share/wireplumber/wireplumber.conf.d" "$ROOT/usr/share/doc/$PKG"
 chmod 755 "$ROOT" "$ROOT/DEBIAN"
 install -m 755 "$SRC/ammonite-spdif-probe" "$ROOT/usr/bin/ammonite-spdif-probe"
+install -m 755 "$SRC/ammonite-spdif-mixer-guard" "$ROOT/usr/bin/ammonite-spdif-mixer-guard"
+install -m 644 "$SRC/ammonite-spdif-mixer-guard.service" "$ROOT/usr/lib/systemd/user/ammonite-spdif-mixer-guard.service"
+ln -s ../ammonite-spdif-mixer-guard.service "$ROOT/usr/lib/systemd/user/wireplumber.service.wants/ammonite-spdif-mixer-guard.service"
 install -m 644 "$SRC/50-ammonite-spdif.conf" "$ROOT/usr/share/wireplumber/wireplumber.conf.d/50-ammonite-spdif.conf"
 install -m 644 "$SRC/README.md" "$ROOT/usr/share/doc/$PKG/README.md"
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
+$PKG ($DEBVER) stable; urgency=medium
+
+  * Ship ammonite-spdif-mixer-guard and user unit wanted by wireplumber.service
+    so USB S/PDIF adapters without an IEC958 mixer control keep their hardware
+    Speaker playback switch unmuted at 100% (0 dB) across login, replug, and
+    profile switches without affecting analog profiles (webaugur/ammonite#70).
+  * ammonite-spdif-probe apply now coordinates with ammonite-sound-nanny
+    GSettings, verifies that the requested profile and sink actually stuck
+    (exiting nonzero if reverted or missing), persists iec958Codecs on the
+    WirePlumber Device Route as well as the Node, and runs mixer-guard.
+  * 50-ammonite-spdif.conf adds 1024-frame ALSA headroom/period sizing for
+    live DTS/AC-3 S/PDIF nodes to prevent USB XRUNs (webaugur/ammonite#72).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
 $PKG (0.2.0-1) stable; urgency=medium
 
   * Depend on ammonite-dcaenc (>= 3-1) for live DTS 5.1 encoding, so the
@@ -65,7 +84,7 @@ Version: $DEBVER
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: ammonite-dcaenc (>= 3-1), libasound2-plugins, wireplumber (>= 0.5), pipewire-bin, pipewire-pulse, pulseaudio-utils, ffmpeg, python3
+Depends: ammonite-dcaenc (>= 3-2), alsa-utils, libasound2-plugins, wireplumber (>= 0.5), pipewire-bin, pipewire-pulse, pulseaudio-utils, ffmpeg, python3
 Section: sound
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite

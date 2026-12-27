@@ -1,0 +1,15 @@
+[Unit]
+Description=Keep USB S/PDIF hardware playback controls unmuted at 0 dB (webaugur/ammonite#70)
+After=wireplumber.service pipewire.service
+PartOf=wireplumber.service
+Requisite=wireplumber.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ammonite-spdif-mixer-guard
+Restart=on-failure
+RestartSec=3
+Nice=5
+
+[Install]
+WantedBy=wireplumber.service

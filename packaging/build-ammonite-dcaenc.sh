@@ -27,7 +27,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/spdif-audio/dcaenc"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-dcaenc
-DEBVER="${AMMONITE_DEBVER:-3-1}"
+DEBVER="${AMMONITE_DEBVER:-3-2}"
 WORK="${TMPDIR:-/tmp}/$PKG-build"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 LIBDIR=/usr/lib/x86_64-linux-gnu
@@ -66,6 +66,15 @@ EOC
 install -m 644 README "$ROOT/usr/share/doc/$PKG/README.upstream"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
 $PKG ($DEBVER) stable; urgency=medium
+
+  * alsaplugin.c: destroy any prior dcaenc context and reset bufpos = 0 in
+    dcaplug_init() so ALSA XRUN (snd_pcm_mmap_commit Broken pipe) recovery
+    does not leak encoder contexts or misalign 512-frame DTS blocks
+    (webaugur/ammonite#72).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG (3-1) stable; urgency=medium
 
   * Package upstream dcaenc 3 (commit 9b89d76) for Ammonite OS so PipeWire
     offers live DTS 5.1 encoding on S/PDIF (dca:%f) and HDMI (dcahdmi:%f)

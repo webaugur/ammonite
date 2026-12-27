@@ -130,6 +130,12 @@ static int dcaplug_init(snd_pcm_extplug_t *ext)
                 return -EINVAL;
         }
 
+        if (dcaplug->enc) {
+                dcaenc_destroy(dcaplug->enc, NULL);
+                dcaplug->enc = NULL;
+        }
+        dcaplug->bufpos = 0;
+
         if (dcaplug->iec61937) {
                 dcaplug->enc = dcaenc_create(ext->rate,
                         (ext->channels == 4) ? DCAENC_CHANNELS_2FRONT_2REAR : DCAENC_CHANNELS_3FRONT_2REAR,

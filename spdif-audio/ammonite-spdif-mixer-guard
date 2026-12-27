@@ -1,0 +1,184 @@
+#!/usr/bin/python3
+# ammonite-spdif-mixer-guard - keep USB S/PDIF hardware playback controls
+# unmuted at 100% (0 dB) while an iec958-* profile is active (webaugur/ammonite#70).
+#
+# On C-Media and similar USB audio adapters, ALSA has no separate IEC958 volume
+# or mute element; the hardware "Speaker" playback switch/volume gates the
+# digital output too, while PipeWire's iec958-stereo-output mixer path only
+# touches [Element IEC958]. Leaving Speaker muted or attenuated after login,
+# replug, or profile switch causes silent output or corrupted AC-3/DTS streams.
+#
+# Only USB Audio/Sink nodes whose node.name matches alsa_output.usb-*.iec958-*
+# are touched. Analog profiles and PCI/HDA cards are never modified.
+# SPDX-License-Identifier: GPL-3.0-or-later
+import json
+import os
+import re
+import selectors
+import signal
+import subprocess
+import sys
+import time
+
+ENV = dict(os.environ, LC_ALL="C")
+CANDIDATE_CONTROLS = ("Speaker", "PCM", "Master")
+
+
+def log(*args):
+    print(time.strftime("%Y-%m-%d %H:%M:%S"), *args, flush=True)
+
+
+def run(cmd, timeout=10):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=ENV)
+        return p.returncode, p.stdout, p.stderr
+    except (FileNotFoundError, subprocess.TimeoutExpired) as e:
+        return 127, "", str(e)
+
+
+def usb_spdif_cards():
+    """Return sorted list of (alsa_card_str, node_name) for active USB iec958 sinks."""
+    rc, out, _ = run(["pw-dump"])
+    if rc != 0 or not out:
+        return []
+    try:
+        dump = json.loads(out)
+    except ValueError:
+        return []
+    found = {}
+    for obj in dump:
+        if obj.get("type") != "PipeWire:Interface:Node":
+            continue
+        props = (obj.get("info") or {}).get("props") or {}
+        if props.get("media.class") != "Audio/Sink":
+            continue
+        name = props.get("node.name") or ""
+        if not (name.startswith("alsa_output.usb-") and ".iec958-" in name):
+            continue
+        card = props.get("alsa.card")
+        if card is not None:
+            found[str(card)] = name
+    return sorted(found.items())
+
+
+def simple_controls(card):
+    rc, out, _ = run(["amixer", "-c", str(card), "scontrols"])
+    if rc != 0:
+        return []
+    return re.findall(r"Simple mixer control '([^']+)'", out)
+
+
+def control_needs_unmute(card, ctrl):
+    rc, out, _ = run(["amixer", "-c", str(card), "sget", ctrl])
+    if rc != 0:
+        return False
+    # Check playback lines only (ignore Capture lines).
+    playback_lines = [l for l in out.splitlines() if "Playback" in l and ("[" in l)]
+    if not playback_lines:
+        return False
+    for line in playback_lines:
+        if "[off]" in line:
+            return True
+        m = re.search(r"\[(\d+)%\]", line)
+        if m and int(m.group(1)) < 100:
+            return True
+    return False
+
+
+def ensure_card_unmuted(card, node_name, dry_run=False):
+    ctrls = simple_controls(card)
+    if not ctrls:
+        return False
+    # If the card has its own IEC958 mixer control, PipeWire manages it.
+    if any(c.startswith("IEC958") for c in ctrls):
+        return False
+    changed = False
+    for ctrl in CANDIDATE_CONTROLS:
+        if ctrl not in ctrls:
+            continue
+        if control_needs_unmute(card, ctrl):
+            if dry_run:
+                log(f"[dry-run] card {card} ({node_name}): would set '{ctrl}' to 100% unmute")
+                changed = True
+            else:
+                rc, _, err = run(["amixer", "-c", str(card), "-q", "sset", ctrl, "100%", "unmute"])
+                if rc == 0:
+                    log(f"card {card} ({node_name}): unmuted '{ctrl}' and set to 100% (0 dB)")
+                    changed = True
+                else:
+                    log(f"card {card} ({node_name}): failed to unmute '{ctrl}': {err.strip()}")
+        # On C-Media USB dongles Speaker is the primary output gate; stop after first matched control.
+        break
+    return changed
+
+
+def guard_once(dry_run=False):
+    any_changed = False
+    for card, node_name in usb_spdif_cards():
+        if ensure_card_unmuted(card, node_name, dry_run=dry_run):
+            any_changed = True
+    return any_changed
+
+
+def daemon(dry_run=False):
+    stop = {"v": False}
+
+    def _stop(_sig, _frame):
+        stop["v"] = True
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+
+    def start_monitor():
+        p = subprocess.Popen(
+            ["pw-dump", "--monitor", "--no-colors"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=ENV,
+        )
+        os.set_blocking(p.stdout.fileno(), False)
+        sel = selectors.DefaultSelector()
+        sel.register(p.stdout.fileno(), selectors.EVENT_READ)
+        return p, sel
+
+    proc, sel = start_monitor()
+    dirty = True
+    while not stop["v"]:
+        if dirty:
+            time.sleep(0.35)
+            try:
+                while os.read(proc.stdout.fileno(), 1 << 20):
+                    pass
+            except (BlockingIOError, OSError):
+                pass
+            try:
+                guard_once(dry_run=dry_run)
+            except Exception as e:
+                log("guard error:", e)
+            dirty = False
+            continue
+        ev = sel.select(10.0)
+        if ev:
+            try:
+                data = os.read(proc.stdout.fileno(), 1 << 20)
+            except BlockingIOError:
+                data = b"x"
+            if not data:
+                log("pw-dump monitor exited; restarting")
+                time.sleep(2)
+                proc, sel = start_monitor()
+            dirty = True
+    proc.terminate()
+    return 0
+
+
+def main():
+    dry_run = "--dry-run" in sys.argv
+    if "--once" in sys.argv:
+        guard_once(dry_run=dry_run)
+        return 0
+    return daemon(dry_run=dry_run)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
