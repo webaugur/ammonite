@@ -38,3 +38,12 @@ Check discovery:
 
     packaging/build-ammonite-apt-cache.sh
     python3 packaging/apt-proxy/test-detect.py
+
+## Ubuntu multiverse
+
+ammonite-apt-proxy 0.1.1-1 also ships /etc/apt/sources.list.d/ammonite-multiverse.sources.
+ammonite-desktop 0.4.28-1 depends on midisport-firmware from Ubuntu multiverse.
+Existing systems whose Ubuntu sources only enable main and universe must upgrade
+ammonite-apt-proxy first, then refresh APT and upgrade ammonite-desktop:
+
+    sudo apt update && sudo apt install ammonite-apt-proxy && sudo apt update && sudo apt install ammonite-desktop

@@ -1,0 +1,13 @@
+# ammonite-apt-proxy: Ubuntu multiverse, needed by midisport-firmware
+# (a dependency of ammonite-desktop).
+Types: deb
+URIs: http://archive.ubuntu.com/ubuntu
+Suites: resolute resolute-updates
+Components: multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.ubuntu.com/ubuntu
+Suites: resolute-security
+Components: multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg

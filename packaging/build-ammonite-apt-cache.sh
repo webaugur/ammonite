@@ -6,7 +6,7 @@ umask 022
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
-DEBVER="${AMMONITE_DEBVER:-0.1.0-1}"
+DEBVER="${AMMONITE_DEBVER:-0.1.1-1}"
 CACHEVER="${AMMONITE_CACHE_DEBVER:-0.1.1-1}"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/ammonite-apt-cache.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
@@ -27,6 +27,21 @@ $pkg ($ver) stable; urgency=medium
 
  -- David L Norris <dave@webaugur.com>  $(date -R)
 EOC
+  if [ "$pkg" = ammonite-apt-proxy ]; then
+    {
+      cat <<EOC
+$pkg ($ver) stable; urgency=medium
+
+  * Ship /etc/apt/sources.list.d/ammonite-multiverse.sources to enable Ubuntu
+    multiverse for midisport-firmware, required by ammonite-desktop.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+EOC
+      cat "$root/usr/share/doc/$pkg/changelog.Debian"
+    } > "$TMP/changelog.tmp"
+    mv "$TMP/changelog.tmp" "$root/usr/share/doc/$pkg/changelog.Debian"
+  fi
   gzip -9n -f "$root/usr/share/doc/$pkg/changelog.Debian"
   find "$root/usr" "$root/etc" -type d -exec chmod 755 {} +
   (cd "$root" && find etc -type f | sed 's|^|/|' | LC_ALL=C sort > DEBIAN/conffiles)
@@ -66,7 +81,8 @@ finish ammonite-apt-cache "apt-cacher-ng, avahi-daemon" \
   "Runs apt-cacher-ng on port 3142 and advertises _apt_proxy._tcp on the local network. Install only on the machine that should serve the cache." "$CACHEVER"
 
 C="$TMP/ammonite-apt-proxy"
-mkdir -p "$C/DEBIAN" "$C/etc/apt/apt.conf.d" "$C/usr/lib/ammonite-apt-proxy"
+mkdir -p "$C/DEBIAN" "$C/etc/apt/apt.conf.d" "$C/etc/apt/sources.list.d" "$C/usr/lib/ammonite-apt-proxy"
+install -m 644 "$REPO/packaging/apt-proxy/ammonite-multiverse.sources" "$C/etc/apt/sources.list.d/ammonite-multiverse.sources"
 install -m 644 "$REPO/packaging/apt-proxy/00ammonite-apt-proxy" "$C/etc/apt/apt.conf.d/00ammonite-apt-proxy"
 install -m 755 "$REPO/packaging/apt-proxy/detect" "$C/usr/lib/ammonite-apt-proxy/detect"
 finish ammonite-apt-proxy "avahi-utils, python3, iproute2" \
