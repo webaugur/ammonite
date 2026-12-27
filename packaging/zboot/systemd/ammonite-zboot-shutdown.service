@@ -1,0 +1,17 @@
+[Unit]
+Description=Final ZFSBootMenu kernel and initrd sync at shutdown
+DefaultDependencies=no
+RequiresMountsFor=/boot
+After=local-fs.target
+Before=shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/sbin/ammonite-zboot-sync --quiet
+TimeoutStopSec=300
+
+[Install]
+WantedBy=multi-user.target

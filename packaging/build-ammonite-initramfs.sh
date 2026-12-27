@@ -18,7 +18,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/packaging/initramfs"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-initramfs
-DEBVER="${AMMONITE_DEBVER:-0.2.0-1}"
+DEBVER="${AMMONITE_DEBVER:-0.2.1-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 
 rm -rf "$ROOT"
@@ -46,6 +46,12 @@ else
   printf 'Copyright: 2026 David L Norris <dave@webaugur.com>\n' > "$ROOT/usr/share/doc/$PKG/copyright"
 fi
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
+ammonite-initramfs (0.2.1-1) resolute; urgency=medium
+
+  * Mirror the rebuilt initrd for ZFSBootMenu after running dracut directly.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
 ammonite-initramfs (0.2.0-1) resolute; urgency=medium
 
   * Add 96ammonite-live-zfs: zfs and indiana-be can stay in the unified initrd;
@@ -88,6 +94,9 @@ if [ "$1" = configure ]; then
     if command -v dracut >/dev/null 2>&1; then
       dracut --force || echo "ammonite-initramfs: dracut --force failed; initrd not rebuilt" >&2
     fi
+    if [ -x /usr/sbin/ammonite-zboot-sync ]; then
+      /usr/sbin/ammonite-zboot-sync --quiet || echo "ammonite-initramfs: ZFSBootMenu mirror sync failed; run: sudo ammonite-zboot-sync" >&2
+    fi
     if [ -x /usr/local/sbin/ammonite-uki ]; then
       /usr/local/sbin/ammonite-uki --build-only --quiet || echo "ammonite-initramfs: UKI rebuild failed; run: sudo /usr/local/sbin/ammonite-uki --build-only" >&2
     fi
@@ -103,6 +112,9 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then
   if [ -d /run/systemd/system ] && ! ischroot 2>/dev/null; then
     if command -v dracut >/dev/null 2>&1; then
       dracut --force || echo "ammonite-initramfs: dracut --force failed; initrd not rebuilt" >&2
+    fi
+    if [ -x /usr/sbin/ammonite-zboot-sync ]; then
+      /usr/sbin/ammonite-zboot-sync --quiet || echo "ammonite-initramfs: ZFSBootMenu mirror sync failed; run: sudo ammonite-zboot-sync" >&2
     fi
     if [ -x /usr/local/sbin/ammonite-uki ]; then
       /usr/local/sbin/ammonite-uki --build-only --quiet || echo "ammonite-initramfs: UKI rebuild failed" >&2

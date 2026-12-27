@@ -188,7 +188,7 @@ if [ "$SKIP_EFI" -eq 0 ]; then
   fi
   {
     echo "default $NEW_DEFAULT"
-    echo "timeout 5"
+    echo "timeout 0"
     echo "console-mode keep"
     if [ -f "$LOADER" ]; then
       # preserve any other custom keys
@@ -211,8 +211,10 @@ if [ "$SKIP_EFI" -eq 0 ]; then
         | write_text "$ESP/loader/entries/ammonite-previous.conf"
     fi
   fi
-  printf 'title ZFSBootMenu %s\nefi /EFI/zbm/vmlinuz.efi\n' "${ZBM_VERSION#v}" \
+  printf 'title ZFSBootMenu %s\nefi /EFI/zbm/vmlinuz.efi\noptions quiet loglevel=0 nomodeset zbm.timeout=0\n' "${ZBM_VERSION#v}" \
     | write_text "$ESP/loader/entries/zfsbootmenu.conf"
+  printf 'title ZFSBootMenu %s (show menu)\nefi /EFI/zbm/vmlinuz.efi\noptions quiet loglevel=0 nomodeset zbm.show\n' "${ZBM_VERSION#v}" \
+    | write_text "$ESP/loader/entries/zfsbootmenu-menu.conf"
   printf 'title ZFSBootMenu %s recovery\nefi /EFI/zbm/vmlinuz-recovery.efi\n' "${ZBM_VERSION#v}" \
     | write_text "$ESP/loader/entries/zfsbootmenu-recovery.conf"
   log "other loader entries (if any) are left untouched"
@@ -363,6 +365,21 @@ if [ "$SKIP_SYNC" -eq 0 ]; then
   fi
 else
   log "--skip-sync: kernel mirror not updated"
+fi
+
+# ---------------------------------------------------------------- hidden menu
+if [ "$SKIP_EFI" -eq 0 ]; then
+  DEFAULTS_BIN=/usr/sbin/ammonite-zboot-defaults
+  # Prefer the copy shipped beside this script when running from the source tree.
+  if [ -x "$(dirname "$(readlink -f "$0")")/ammonite-zboot-defaults" ]; then
+    DEFAULTS_BIN="$(dirname "$(readlink -f "$0")")/ammonite-zboot-defaults"
+  fi
+  if [ -x "$DEFAULTS_BIN" ]; then
+    DARGS=(--esp "$ESP")
+    [ "$DRY" -eq 0 ] || DARGS+=(--dry-run)
+    [ "$SKIP_PROPS" -eq 0 ] || DARGS+=(--skip-props)
+    "$DEFAULTS_BIN" "${DARGS[@]}" || warn "could not apply hidden ZFSBootMenu defaults"
+  fi
 fi
 
 echo

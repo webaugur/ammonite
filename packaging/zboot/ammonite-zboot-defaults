@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# ammonite-zboot-defaults - hide ZFSBootMenu on normal boots and boot the newest kernel.
+#
+# Hold Space while the computer starts to show systemd-boot, then choose
+# "ZFSBootMenu ... (show menu)". From a running system:
+#   sudo systemctl reboot --boot-loader-entry=zfsbootmenu-menu.conf
+#
+# Usage: ammonite-zboot-defaults [--dry-run] [--esp DIR] [--skip-props]
+set -euo pipefail
+
+PROG=ammonite-zboot-defaults
+DRY=0
+ESP=/boot/efi
+SKIP_PROPS=0
+while [ $# -gt 0 ]; do
+  case $1 in
+    --dry-run|-n) DRY=1 ;;
+    --esp) [ $# -ge 2 ] || { echo "$PROG: --esp needs DIR" >&2; exit 2; }; ESP=$2; shift ;;
+    --esp=*) ESP=${1#--esp=} ;;
+    --skip-props) SKIP_PROPS=1 ;;
+    -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "$PROG: unknown option: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+if [ "$DRY" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
+  echo "$PROG: must run as root (try --dry-run)" >&2
+  exit 1
+fi
+
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/ammonite-zboot-defaults.XXXXXX")
+trap 'rm -rf "$WORK"' EXIT
+
+put() {
+  local dst=$1
+  cat > "$WORK/new"
+  if [ -f "$dst" ] && cmp -s "$WORK/new" "$dst"; then
+    echo "$PROG: unchanged $dst"
+  elif [ "$DRY" -eq 1 ]; then
+    echo "$PROG: [dry-run] write $dst:"
+    sed 's/^/    | /' "$WORK/new"
+  else
+    mkdir -p "$(dirname "$dst")"
+    cp "$WORK/new" "$dst.ammonite-zboot.tmp"
+    mv -f "$dst.ammonite-zboot.tmp" "$dst"
+    echo "$PROG: wrote $dst"
+  fi
+}
+
+run() {
+  if [ "$DRY" -eq 1 ]; then
+    echo "$PROG: [dry-run] $*"
+  else
+    echo "$PROG: + $*"
+    "$@"
+  fi
+}
+
+if [ ! -f "$ESP/EFI/zbm/vmlinuz.efi" ] || [ ! -f "$ESP/loader/entries/zfsbootmenu.conf" ]; then
+  echo "$PROG: ZFSBootMenu is not set up on $ESP; nothing to change"
+  exit 0
+fi
+if [ "$ESP" = /boot/efi ] && [ "$DRY" -eq 0 ] && ! mountpoint -q "$ESP"; then
+  echo "$PROG: $ESP is not mounted" >&2
+  exit 1
+fi
+
+# ZFSBootMenu always shows its menu unless the pool has a bootfs.
+ROOT_DS=${AMMONITE_ZBOOT_ROOT_DS:-}
+if [ -z "$ROOT_DS" ] && [ "$(findmnt -n -o FSTYPE / 2>/dev/null || true)" = zfs ]; then
+  ROOT_DS=$(findmnt -n -o SOURCE /)
+fi
+if [ -z "$ROOT_DS" ]; then
+  echo "$PROG: root is not ZFS; leaving boot menu unchanged"
+  exit 0
+fi
+POOL=${ROOT_DS%%/*}
+BOOTFS=$(zpool get -H -o value bootfs "$POOL")
+if [ -z "$BOOTFS" ] || [ "$BOOTFS" = - ] || ! zfs list -H -o name "$BOOTFS" >/dev/null 2>&1; then
+  if [ "$SKIP_PROPS" -eq 1 ]; then
+    echo "$PROG: $POOL has no usable bootfs and --skip-props was given; leaving boot menu unchanged" >&2
+    exit 0
+  fi
+  run zpool set "bootfs=$ROOT_DS" "$POOL"
+  BOOTFS=$ROOT_DS
+else
+  # Keep a boot environment that was deliberately selected for the next boot.
+  echo "$PROG: $POOL bootfs remains $BOOTFS"
+fi
+
+if [ "$SKIP_PROPS" -eq 0 ]; then
+  declare -A SEEN=()
+  for start in "$ROOT_DS" "$BOOTFS"; do
+    ds=$start
+    while [ -n "$ds" ]; do
+      if [ -z "${SEEN[$ds]:-}" ]; then
+        SEEN[$ds]=1
+        src=$(zfs get -H -o source org.zfsbootmenu:kernel "$ds" 2>/dev/null || true)
+        if [ "$src" = local ]; then
+          run zfs inherit org.zfsbootmenu:kernel "$ds"
+        elif [ "$src" = received ]; then
+          run zfs inherit -S org.zfsbootmenu:kernel "$ds"
+        fi
+      fi
+      case $ds in
+        */*) ds=${ds%/*} ;;
+        *) ds="" ;;
+      esac
+    done
+  done
+fi
+
+ENTRY="$ESP/loader/entries/zfsbootmenu.conf"
+TITLE=$(sed -n 's/^[[:space:]]*title[[:space:]][[:space:]]*//p' "$ENTRY" | head -n1)
+[ -n "$TITLE" ] || TITLE="ZFSBootMenu"
+EFI=$(sed -n 's/^[[:space:]]*efi[[:space:]][[:space:]]*//p' "$ENTRY" | head -n1)
+[ -n "$EFI" ] || EFI=/EFI/zbm/vmlinuz.efi
+
+# systemd-stub replaces the embedded command line with the loader entry's
+# options (when Secure Boot is off), so retain the original arguments.
+OLD_OPTS=$(sed -n 's/^[[:space:]]*options[[:space:]][[:space:]]*//p' "$ENTRY" | tr '\n' ' ')
+[ -n "${OLD_OPTS// /}" ] || OLD_OPTS="quiet loglevel=0 nomodeset"
+BASE_OPTS=""
+for t in $OLD_OPTS; do
+  case $t in
+    zbm.timeout=*|timeout=*|zbm.show|zbm.show=*|zbm.skip|zbm.skip=*) ;;
+    *) BASE_OPTS="${BASE_OPTS:+$BASE_OPTS }$t" ;;
+  esac
+done
+
+{
+  grep -v -E '^[[:space:]]*options([[:space:]]|$)' "$ENTRY" || true
+  echo "options ${BASE_OPTS:+$BASE_OPTS }zbm.timeout=0"
+} | put "$ENTRY"
+
+{
+  echo "title $TITLE (show menu)"
+  echo "efi $EFI"
+  echo "options ${BASE_OPTS:+$BASE_OPTS }zbm.show"
+} | put "$ESP/loader/entries/zfsbootmenu-menu.conf"
+
+LOADER="$ESP/loader/loader.conf"
+{
+  if [ -f "$LOADER" ]; then
+    grep -v -E '^[[:space:]]*timeout([[:space:]]|$)' "$LOADER" || true
+  fi
+  echo "timeout 0"
+} | put "$LOADER"
+
+EFIVAR=/sys/firmware/efi/efivars/LoaderConfigTimeout-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+if [ "$ESP" = /boot/efi ] && [ -e "$EFIVAR" ]; then
+  echo "$PROG: warning: EFI LoaderConfigTimeout overrides loader.conf" >&2
+fi

@@ -202,3 +202,28 @@ Once ZFSBootMenu has been the daily driver for a while:
 6. Optionally remove the old `bpool` partition.
 
 Phase 2 is not automated by 0.1.0.
+
+## Hidden boot menus and automatic mirroring (0.1.2-1)
+
+Normal boots hide both systemd-boot (timeout 0) and ZFSBootMenu
+(zbm.timeout=0). ZFSBootMenu automatically boots the pool's bootfs; if it is
+unset, the package sets it to the current root dataset. The newest kernel with a
+matching initrd is used, and saved org.zfsbootmenu:kernel pins are cleared.
+
+To open the menu, hold **Space** while the computer starts, then select
+**ZFSBootMenu 3.1.0 (show menu)**. From the running system:
+
+```bash
+sudo systemctl reboot --boot-loader-entry=zfsbootmenu-menu.conf
+```
+
+The recovery entry remains unchanged. Preview or reapply these defaults with:
+
+```bash
+ammonite-zboot-defaults --dry-run
+sudo ammonite-zboot-defaults
+```
+
+Direct dracut --force does not run /etc/initramfs/post-update.d.
+ammonite-zboot-sync.path therefore watches /boot; APT also syncs after each
+transaction, and ammonite-zboot-shutdown.service syncs before shutdown.

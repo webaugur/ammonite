@@ -403,3 +403,7 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
 - ammonite-live-config 0.1.2-1 opens ammonite-recovery when ammonite.recovery=1. ammonite-desktop 0.4.25-1 requires the new packages and conflicts with initramfs-tools, zfs-initramfs and casper.
 - Before building, changed the live ZFS generator from masks to no-op units: initrd-root-fs.target requires zfs-nonroot-necessities.service, so masking it could fail the live boot.
 - Fixed the actual ammonite-desktop dependency to ammonite-splash (>= 0.1.17-1); the earlier edit changed only a historical changelog entry, which is restored.
+
+## 2026-12-26 — Desktop fade, hidden ZFSBootMenu, newest kernel and initrd (#15, #24)
+- **Why**: David reported that the desktop appeared abruptly, and confirmed hiding ZFSBootMenu behind a hotkey by default and always booting the most current kernel. The 19:33 EST boot used an old initrd because direct dracut --force rebuilt bpool /boot without running initramfs post-update hooks, leaving the hidden /boot in rpool/ROOT/ubuntu_cortt9 stale. rpool had no bootfs, so ZFSBootMenu always showed its menu.
+- **Change**: ammonite-desktop 0.4.26-1 adds a separate 550 ms startup cover (4 s failsafe) and depends on ammonite-zboot >= 0.1.2-1 and ammonite-initramfs >= 0.2.1-1. ammonite-zboot 0.1.2-1 hides both menus, adds a Space-accessible menu entry, sets bootfs, clears kernel pins, and mirrors /boot through a path unit, APT hook and shutdown service. ammonite-initramfs 0.2.1-1 syncs immediately after dracut.

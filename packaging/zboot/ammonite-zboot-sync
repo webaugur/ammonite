@@ -119,6 +119,12 @@ else
     exit 0
   fi
 
+  # Serialize hook, path-unit, APT and shutdown syncs.
+  if [ "$DRY" -eq 0 ]; then
+    exec 9>/run/ammonite-zboot-sync.lock
+    flock -w 300 9 || die "another sync is still running"
+  fi
+
   TMP=$(mktemp -d "${TMPDIR:-/tmp}/ammonite-zboot.XXXXXX")
   # Non-recursive bind: submounts of / (including bpool at /boot) are NOT copied.
   mount --bind / "$TMP" || die "bind mount of / failed"
@@ -142,6 +148,10 @@ for p in "${PATTERNS[@]}"; do
   for f in "$SRC"/$p; do
     if [ -L "$f" ]; then vlog "skip symlink $(basename "$f")"; continue; fi
     [ -f "$f" ] || continue
+    case $(basename "$f") in
+      *.tmp|*.dpkg-new|*.dpkg-tmp|*.dpkg-old)
+        vlog "skip temporary file $(basename "$f")"; continue ;;
+    esac
     WANT[$(basename "$f")]=$f
   done
 done
@@ -201,15 +211,50 @@ if [ "$DRY" -eq 1 ]; then
   exit 0
 fi
 
-for n in "${COPIES[@]}"; do
+# Copy initrds before kernels so a newly mirrored kernel already has its initrd.
+ORDERED=()
+for n in "${COPIES[@]}"; do case $n in vmlinuz-*) ;; *) ORDERED+=("$n") ;; esac; done
+for n in "${COPIES[@]}"; do case $n in vmlinuz-*) ORDERED+=("$n") ;; esac; done
+
+for n in "${ORDERED[@]}"; do
   tmpf="$DEST/.$n.ammonite-zboot.tmp"
-  rm -f "$tmpf"
-  cp -p "${WANT[$n]}" "$tmpf"
-  mv -f "$tmpf" "$DEST/$n"
+  done_copy=0
+  for attempt in 1 2 3; do
+    before=$(stat -c '%d:%i:%s:%Y:%Z' -- "${WANT[$n]}")
+    rm -f "$tmpf"
+    cp -p "${WANT[$n]}" "$tmpf"
+    after=$(stat -c '%d:%i:%s:%Y:%Z' -- "${WANT[$n]}" 2>/dev/null || true)
+    if [ "$before" = "$after" ] && cmp -s "$tmpf" "${WANT[$n]}"; then
+      mv -f "$tmpf" "$DEST/$n"
+      done_copy=1
+      break
+    fi
+    rm -f "$tmpf"
+    warn "$n changed while copying; retrying"
+  done
+  [ "$done_copy" -eq 1 ] || die "$n kept changing; leaving the previous mirror"
 done
 for n in "${REMOVES[@]}"; do
   rm -f -- "$DEST/$n"
 done
+
+# ZFSBootMenu boots the newest kernel with a matching initrd unless a kernel is
+# pinned. Keep the default on the newest kernel.
+if [ "$TESTMODE" -eq 0 ] && [ -f /boot/efi/EFI/zbm/vmlinuz.efi ]; then
+  ds=$(findmnt -n -o SOURCE / || true)
+  while [ -n "$ds" ]; do
+    pin=$(zfs get -H -o source org.zfsbootmenu:kernel "$ds" 2>/dev/null || true)
+    if [ "$pin" = local ]; then
+      zfs inherit org.zfsbootmenu:kernel "$ds" || warn "could not clear kernel pin on $ds"
+      log "cleared org.zfsbootmenu:kernel on $ds; ZFSBootMenu will use the newest kernel"
+    fi
+    case $ds in
+      */*) ds=${ds%/*} ;;
+      *) ds="" ;;
+    esac
+  done
+  sync -f "$DEST" 2>/dev/null || sync
+fi
 
 log "sync complete: ${#COPIES[@]} copied, ${#REMOVES[@]} stale removed, ${#SKIPS[@]} unchanged"
 exit 0

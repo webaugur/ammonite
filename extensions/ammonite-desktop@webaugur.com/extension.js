@@ -20,7 +20,7 @@
  * (Ubuntu's default), LayoutManager._prepareStartupAnimation() shrinks
  * uiGroup to 75% at opacity 0 and _startupAnimationSession() grows it back
  * over 500 ms. When Ammonite's desktop-skip-shell-startup-animation key is on
- * we replace that with a 200 ms fade (no zoom), then the desktop icons beam
+ * we replace that with a 550 ms fade (no zoom) of a separate cover, then the desktop icons beam
  * in from ammonite-shell itself. The start-in-overview path is left alone.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -33,6 +33,7 @@ import Clutter from 'gi://Clutter';
 import Graphene from 'gi://Graphene';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {StartupFade, claimInitialStartup} from './startupFade.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Background from 'resource:///org/gnome/shell/ui/background.js';
 import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js';
@@ -49,7 +50,7 @@ const SHELL_BINARY = GLib.file_test(SYSTEM_SHELL_BINARY, GLib.FileTest.IS_EXECUT
 const MAX_QUICK_FAILURES = 5;
 const PREFS_SCHEMA = 'com.webaugur.ammonite.preferences';
 const SKIP_STARTUP_KEY = 'desktop-skip-shell-startup-animation';
-const STARTUP_FADE_MS = 200;
+const STARTUP_FADE_MS = 550;
 
 let managed = new Set();
 
@@ -122,12 +123,23 @@ export default class AmmoniteDesktopExtension extends Extension {
         for (const window of global.display.list_all_windows())
             this._watch(window);
 
-        if (Main.layoutManager._startingUp) {
+        const lm = Main.layoutManager;
+        const initial = !Main.sessionMode.isGreeter && claimInitialStartup();
+        if (this._skipStartupWanted() && !Main.sessionMode.isGreeter &&
+            (lm._startingUp || initial)) {
+            this._startupFade = new StartupFade();
+            this._startupFade.start();
+        }
+
+        if (lm._startingUp) {
             this._replaceStartupAnimation();
-            this._connect(Main.layoutManager, 'startup-complete', () => {
+            this._connect(lm, 'startup-complete', () => {
                 this._restoreStartupAnimation();
                 this._launch();
             });
+            // Draw the desktop underneath the cover so it is ready when the fade starts.
+            if (this._startupFade)
+                this._launch();
         } else {
             this._launch();
         }
@@ -155,6 +167,12 @@ export default class AmmoniteDesktopExtension extends Extension {
         const fadeIn = () => {
             lm.uiGroup.remove_all_transitions();
             lm.uiGroup.set({scale_x: 1, scale_y: 1});
+            // Make the desktop fully visible underneath the separate cover;
+            // only the cover then fades away.
+            if (this._startupFade?._cover) {
+                lm.uiGroup.set({opacity: 255});
+                return Promise.resolve();
+            }
             return lm.uiGroup.easeAsync({
                 opacity: 255,
                 duration: STARTUP_FADE_MS,
@@ -364,6 +382,8 @@ export default class AmmoniteDesktopExtension extends Extension {
 
     disable() {
         this._enabled = false;
+        this._startupFade?.destroy();
+        this._startupFade = null;
         Main.panel.statusArea.activities?.show();
         this._disableOverviewBackdrop();
         this._disableOverviewRow();
@@ -470,6 +490,7 @@ export default class AmmoniteDesktopExtension extends Extension {
         window.stick();
         window.lower();
         this._fit(window);
+        this._startupFade?.desktopReady();
         console.log('Ammonite Desktop: pinned desktop window ' +
             `"${window.get_title()}" (trusted: ${trusted})`);
     }

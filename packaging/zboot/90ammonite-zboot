@@ -1,0 +1,3 @@
+// Mirror kernels and initrds for ZFSBootMenu after every APT/dpkg transaction,
+// including packages that rebuild the initrd with dracut directly.
+DPkg::Post-Invoke { "if [ -x /usr/sbin/ammonite-zboot-sync ]; then /usr/sbin/ammonite-zboot-sync --quiet || echo 'ammonite-zboot: kernel mirror sync failed' >&2; fi"; };

@@ -1,0 +1,10 @@
+[Unit]
+Description=Mirror /boot kernels and initrds for ZFSBootMenu
+After=local-fs.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sleep 2
+ExecStart=/usr/sbin/ammonite-zboot-sync --quiet
+TimeoutStartSec=300
