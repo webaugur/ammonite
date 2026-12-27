@@ -544,6 +544,52 @@ Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
  windows. DING is not disabled automatically; switch with gnome-extensions.
 
 Package: ammonite-desktop
+Version: 0.4.25-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 24
+Depends: ammonite-spdif-audio (>= 0.2.0-1), ammonite-shell (>= 0.4.16-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-5), ammonite-splash (>= 0.1.17-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.0-1), dracut, ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Enhances: ammonite-shell
+Conflicts: initramfs-tools, zfs-initramfs, casper
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.25-1_all.deb
+Size: 28968
+MD5sum: 5bc103c98777ba8358f028a145a88f80
+SHA1: 0088cab087d1835cd5564e2e84ff5732a3a81e29
+SHA256: 6968ca94ddb8cff955417b6464c192e88e7a493d42f5ac62f6388b01679843a5
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-desktop
+Version: 0.4.26-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 96
+Depends: ammonite-spdif-audio (>= 0.2.0-1), ammonite-shell (>= 0.4.16-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-5), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Enhances: ammonite-shell
+Conflicts: initramfs-tools, zfs-initramfs, casper
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.26-1_all.deb
+Size: 30588
+MD5sum: 1dd52ace8ec3e1eb166ced6bd99536df
+SHA1: 9f05ce0f677a7ef89acb22e6cd2a15da9fa6d00b
+SHA256: 810fd7506a5f45ff090cb0d54419dd6b4b846d2f66ef0a96593a5426421d330f
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-desktop
 Version: 0.4.7-1
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
@@ -811,6 +857,54 @@ Description: early initramfs display and audio driver preload for Ammonite
  Allowlist only: PERC/RAID/HBA/storage/ZFS drivers (mpt3sas, mpt2sas,
  megaraid_sas, ahci, nvme, zfs, spl, md_*, dm_*, scsi_*) are never preloaded.
 
+Package: ammonite-initramfs
+Version: 0.2.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 26
+Depends: dracut-core | dracut, kmod, systemd
+Filename: pool/main/a/ammonite-initramfs/ammonite-initramfs_0.2.0-1_all.deb
+Size: 19792
+MD5sum: 1b6c80d409dbf59ab801b3d197c7c373
+SHA1: a60945f3c6a85dec5d2923409f2324f891188f65
+SHA256: c0e2e8e1c1c8ded34110a6d971dd5e8800291cb7ddeb36144ee1ec1aeabf5758
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: early initramfs display and audio driver preload for Ammonite
+ Adds the dracut module 80ammonite-initramfs, which puts snd-seq and the safe
+ built-in ALSA and DRM drivers into the initrd, and an initrd-only service that
+ loads them before udev coldplug and before ammonite-splash starts. This fixes
+ the initrd "install snd" failure (modprobe snd-seq, retcode 1) and lets the
+ boot chime start together with the boot animation.
+ .
+ Allowlist only: PERC/RAID/HBA/storage/ZFS drivers (mpt3sas, mpt2sas,
+ megaraid_sas, ahci, nvme, zfs, spl, md_*, dm_*, scsi_*) are never preloaded.
+
+Package: ammonite-initramfs
+Version: 0.2.1-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 88
+Depends: dracut-core | dracut, kmod, systemd
+Filename: pool/main/a/ammonite-initramfs/ammonite-initramfs_0.2.1-1_all.deb
+Size: 19856
+MD5sum: ebbe81f7ff553e33116da8b558be3be7
+SHA1: d052e6dc7f29ee0e8ac2092bf649c955342ff7b3
+SHA256: eba53cb680eedaacee72fe782f74b1132ff2d61860f1a98a0651db795d58731c
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: early initramfs display and audio driver preload for Ammonite
+ Adds the dracut module 80ammonite-initramfs, which puts snd-seq and the safe
+ built-in ALSA and DRM drivers into the initrd, and an initrd-only service that
+ loads them before udev coldplug and before ammonite-splash starts. This fixes
+ the initrd "install snd" failure (modprobe snd-seq, retcode 1) and lets the
+ boot chime start together with the boot animation.
+ .
+ Allowlist only: PERC/RAID/HBA/storage/ZFS drivers (mpt3sas, mpt2sas,
+ megaraid_sas, ahci, nvme, zfs, spl, md_*, dm_*, scsi_*) are never preloaded.
+
 Package: ammonite-installer
 Version: 0.1.0-1
 Architecture: all
@@ -996,6 +1090,31 @@ Size: 17476
 MD5sum: 6ec144c4af996a6a2b04c78d00adc274
 SHA1: e1648327889f3ab88b76ec7ebcba10b04b98696f
 SHA256: a9a011fd14cc0ef5fc2f450a7b1f5c6e661f421dc38e4c541dca693abc2aa2ce
+Section: misc
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Live ISO session configuration for Ammonite OS (Live ISO only)
+ Provides the gdm3-free Wayland autologin stack (ammonite-autologin.service
+ and PAM config), D-Bus org.gnome.DisplayManager presence daemon, desktop
+ launcher icon/activation helpers, lock-screen warning suppression, Live APT
+ pins/norecommends, and NetworkManager manage-all configuration for the
+ Ammonite Live ISO.
+ .
+ Intended only for the Live ISO (and display-manager-free installs made from
+ it). Do not install on regular GDM workstations.
+
+Package: ammonite-live-config
+Version: 0.1.2-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 48
+Depends: ammonite-tracker-schemas (>= 0.1.0-1), python3, python3-gi, gir1.2-glib-2.0, dconf-cli, desktop-file-utils
+Conflicts: gdm3
+Filename: pool/main/a/ammonite-live-config/ammonite-live-config_0.1.2-1_all.deb
+Size: 17844
+MD5sum: 7602ab7a778c6dcb9d9e731a05009b34
+SHA1: ab5f2cae6c39909e3c432b13e2771c8b1cee2b55
+SHA256: 740ed3248e09926c7b5410a087bef809201597ce020c5543dd6e817b0589f443
 Section: misc
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite
@@ -1740,6 +1859,56 @@ Description: lean zero-flicker boot splash (Plymouth replacement) for Ammonite
  Installed side by side with Plymouth: nothing is enabled until you run
  systemctl enable (see /usr/share/doc/ammonite-splash/README.md).
 
+Package: ammonite-splash
+Version: 0.1.17-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 24028
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), ammonite-initramfs (>= 0.2.0-1), dracut-core | dracut
+Recommends: libasound2t64 | libasound2, python3-gi, gir1.2-gtk-4.0, pipewire-bin
+Suggests: ffmpeg
+Filename: pool/main/a/ammonite-splash/ammonite-splash_0.1.17-1_amd64.deb
+Size: 21687932
+MD5sum: 8ff6d42c920e3f054a015e076fcf2d7d
+SHA1: 8f910708ad911d9292ee1003fb04298c28cc2b68
+SHA256: c4241d2cd726f50fac65e99836abfdb482653620bb9413b5f6f6dd7bcd6bda82
+Section: misc
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: lean zero-flicker boot splash (Plymouth replacement) for Ammonite
+ ammonite-splash draws an animated frame-sequence theme straight to DRM/KMS
+ (fbdev fallback), plays a startup chime through ALSA the moment a sound card
+ appears, and hands the screen to the display manager without a black flash by
+ dropping DRM master over /run/ammonite-splash.sock.
+ .
+ Installed side by side with Plymouth: nothing is enabled until you run
+ systemctl enable (see /usr/share/doc/ammonite-splash/README.md).
+
+Package: ammonite-splash
+Version: 0.1.18-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 24071
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), ammonite-initramfs (>= 0.2.0-1), dracut-core | dracut
+Recommends: libasound2t64 | libasound2, python3-gi, gir1.2-gtk-4.0, pipewire-bin
+Suggests: ffmpeg
+Filename: pool/main/a/ammonite-splash/ammonite-splash_0.1.18-1_amd64.deb
+Size: 21687564
+MD5sum: 379e919415f18591e16ea016e8117c04
+SHA1: 372a68d839a8b340a35a07c0c0474240712cfab3
+SHA256: 5a207ba7f6f99d57787e74df2a10e15f0dfd2fa7df217420eb58409f434f0d76
+Section: misc
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: lean zero-flicker boot splash (Plymouth replacement) for Ammonite
+ ammonite-splash draws an animated frame-sequence theme straight to DRM/KMS
+ (fbdev fallback), plays a startup chime through ALSA the moment a sound card
+ appears, and hands the screen to the display manager without a black flash by
+ dropping DRM master over /run/ammonite-splash.sock.
+ .
+ Installed side by side with Plymouth: nothing is enabled until you run
+ systemctl enable (see /usr/share/doc/ammonite-splash/README.md).
+
 Package: ammonite-themes-unix
 Version: 0.1.0-1
 Architecture: all
@@ -2360,6 +2529,37 @@ Description: ZFSBootMenu behind systemd-boot for Ammonite OS (bridge mode)
  The upstream ZFSBootMenu EFI images are not bundled. The systemd-boot apt
  package is not required; the binary comes from systemd-boot-efi.
 
+Package: ammonite-zboot
+Version: 0.1.2-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 136
+Depends: zfsutils-linux, systemd, systemd-boot-efi, efibootmgr, util-linux, coreutils, curl, bash
+Filename: pool/main/a/ammonite-zboot/ammonite-zboot_0.1.2-1_all.deb
+Size: 29116
+MD5sum: cc253899ea6d3380b7b7c4270627febb
+SHA1: f50625fafcf95303b17f35a8579f218c100f83c6
+SHA256: b87462ebfe435c4969bdc8a2627f3ae6dc57afb96f5b39d6a1c41383f0a9303d
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: ZFSBootMenu behind systemd-boot for Ammonite OS (bridge mode)
+ Sets up ZFSBootMenu behind systemd-boot while Ubuntu's separate bpool stays
+ mounted at /boot and the existing GRUB and Ammonite Direct EFI boot entries
+ stay intact (webaugur/ammonite#24, Option 1).
+ .
+ ammonite-zboot-sync mirrors kernels and initrds from /boot into the hidden
+ /boot inside the ZFS root dataset, where ZFSBootMenu looks for them, and
+ kernel/initramfs hooks keep the mirror current. ammonite-zboot-setup is an
+ explicit admin tool (with --dry-run) that installs systemd-boot and the
+ pinned ZFSBootMenu images on the EFI System Partition, writes loader
+ entries, sets org.zfsbootmenu:* properties and creates a systemd-boot NVRAM
+ entry without changing BootOrder. An opt-in daily timer snapshots the root
+ dataset and prunes only its own zbm-daily snapshots.
+ .
+ The upstream ZFSBootMenu EFI images are not bundled. The systemd-boot apt
+ package is not required; the binary comes from systemd-boot-efi.
+
 Package: ammonite-zram
 Version: 0.1.0-1
 Architecture: all
@@ -2499,99 +2699,3 @@ Description: GNOME Shell extension showing the focused app's menubar in the top 
  owns com.webaugur.TopMenubar on the session bus so applications such as
  Ammonite can hide their in-window menu bar.
 
-Package: ammonite-initramfs
-Version: 0.2.0-1
-Architecture: all
-Maintainer: David L Norris <dave@webaugur.com>
-Installed-Size: 26
-Depends: dracut-core | dracut, kmod, systemd
-Section: admin
-Priority: optional
-Homepage: https://github.com/webaugur/ammonite
-Filename: pool/main/a/ammonite-initramfs/ammonite-initramfs_0.2.0-1_all.deb
-Size: 19792
-MD5sum: 1b6c80d409dbf59ab801b3d197c7c373
-SHA1: a60945f3c6a85dec5d2923409f2324f891188f65
-SHA256: c0e2e8e1c1c8ded34110a6d971dd5e8800291cb7ddeb36144ee1ec1aeabf5758
-Description: early initramfs display and audio driver preload for Ammonite
- Adds the dracut module 80ammonite-initramfs, which puts snd-seq and the safe
- built-in ALSA and DRM drivers into the initrd, and an initrd-only service that
- loads them before udev coldplug and before ammonite-splash starts. This fixes
- the initrd "install snd" failure (modprobe snd-seq, retcode 1) and lets the
- boot chime start together with the boot animation.
- .
- Allowlist only: PERC/RAID/HBA/storage/ZFS drivers (mpt3sas, mpt2sas,
- megaraid_sas, ahci, nvme, zfs, spl, md_*, dm_*, scsi_*) are never preloaded.
-
-Package: ammonite-live-config
-Version: 0.1.2-1
-Architecture: all
-Maintainer: David L Norris <dave@webaugur.com>
-Installed-Size: 48
-Depends: ammonite-tracker-schemas (>= 0.1.0-1), python3, python3-gi, gir1.2-glib-2.0, dconf-cli, desktop-file-utils
-Conflicts: gdm3
-Section: misc
-Priority: optional
-Homepage: https://github.com/webaugur/ammonite
-Filename: pool/main/a/ammonite-live-config/ammonite-live-config_0.1.2-1_all.deb
-Size: 17844
-MD5sum: 7602ab7a778c6dcb9d9e731a05009b34
-SHA1: ab5f2cae6c39909e3c432b13e2771c8b1cee2b55
-SHA256: 740ed3248e09926c7b5410a087bef809201597ce020c5543dd6e817b0589f443
-Description: Live ISO session configuration for Ammonite OS (Live ISO only)
- Provides the gdm3-free Wayland autologin stack (ammonite-autologin.service
- and PAM config), D-Bus org.gnome.DisplayManager presence daemon, desktop
- launcher icon/activation helpers, lock-screen warning suppression, Live APT
- pins/norecommends, and NetworkManager manage-all configuration for the
- Ammonite Live ISO.
- .
- Intended only for the Live ISO (and display-manager-free installs made from
- it). Do not install on regular GDM workstations.
-
-Package: ammonite-desktop
-Version: 0.4.25-1
-Architecture: all
-Maintainer: David L Norris <dave@webaugur.com>
-Installed-Size: 24
-Depends: ammonite-spdif-audio (>= 0.2.0-1), ammonite-shell (>= 0.4.16-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-5), ammonite-splash (>= 0.1.17-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.0-1), dracut, ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
-Conflicts: initramfs-tools, zfs-initramfs, casper
-Enhances: ammonite-shell
-Section: utils
-Priority: optional
-Homepage: https://github.com/webaugur/ammonite
-Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.25-1_all.deb
-Size: 28968
-MD5sum: 5bc103c98777ba8358f028a145a88f80
-SHA1: 0088cab087d1835cd5564e2e84ff5732a3a81e29
-SHA256: 6968ca94ddb8cff955417b6464c192e88e7a493d42f5ac62f6388b01679843a5
-Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
- Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
- GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
- transparent ~/Desktop window to the desktop layer, so the desktop gets the
- same freeform icon canvas, Clean Up commands and menus as Ammonite folder
- windows. DING is not disabled automatically; switch with gnome-extensions.
-
-Package: ammonite-splash
-Version: 0.1.17-1
-Architecture: amd64
-Maintainer: David L Norris <dave@webaugur.com>
-Installed-Size: 24028
-Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), ammonite-initramfs (>= 0.2.0-1), dracut-core | dracut
-Recommends: libasound2t64 | libasound2, python3-gi, gir1.2-gtk-4.0, pipewire-bin
-Suggests: ffmpeg
-Section: misc
-Priority: optional
-Homepage: https://github.com/webaugur/ammonite
-Filename: pool/main/a/ammonite-splash/ammonite-splash_0.1.17-1_amd64.deb
-Size: 21687932
-MD5sum: 8ff6d42c920e3f054a015e076fcf2d7d
-SHA1: 8f910708ad911d9292ee1003fb04298c28cc2b68
-SHA256: c4241d2cd726f50fac65e99836abfdb482653620bb9413b5f6f6dd7bcd6bda82
-Description: lean zero-flicker boot splash (Plymouth replacement) for Ammonite
- ammonite-splash draws an animated frame-sequence theme straight to DRM/KMS
- (fbdev fallback), plays a startup chime through ALSA the moment a sound card
- appears, and hands the screen to the display manager without a black flash by
- dropping DRM master over /run/ammonite-splash.sock.
- .
- Installed side by side with Plymouth: nothing is enabled until you run
- systemctl enable (see /usr/share/doc/ammonite-splash/README.md).
