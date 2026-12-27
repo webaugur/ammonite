@@ -542,7 +542,7 @@ Version: $DEBVER
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.2.0-1), ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-5), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Depends: ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.2.0-1), ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-12), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
 Conflicts: initramfs-tools, zfs-initramfs, casper
 Enhances: ammonite-shell
 Section: utils
