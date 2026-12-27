@@ -14,7 +14,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/packaging/live-config"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-live-config
-DEBVER="${AMMONITE_DEBVER:-0.1.2-1}"
+DEBVER="${AMMONITE_DEBVER:-0.1.3-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 
 python3 -m py_compile "$SRC/ammonite-dm-presence"
@@ -77,6 +77,13 @@ EOCF
 
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
+$PKG (0.1.3-1) stable; urgency=medium
+
+  * Require ammonite-apt-proxy (>= 0.1.0-1) so the Live ISO discovers a private
+    LAN APT cache automatically (webaugur/ammonite#65).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
 $PKG (0.1.2-1) stable; urgency=medium
 
   * Open ammonite-recovery automatically when booted with ammonite.recovery=1
@@ -84,7 +91,7 @@ $PKG (0.1.2-1) stable; urgency=medium
 
  -- David L Norris <dave@webaugur.com>  $(date -R)
 
-$PKG ($DEBVER) stable; urgency=medium
+$PKG (0.1.1-1) stable; urgency=medium
 
   * 0.1.1 (webaugur/ammonite#47): ship /etc/sudoers.d/90-ammonite-live (mode 0440,
     "user ALL=(ALL) NOPASSWD: ALL"), which the Live ISO build wrote by hand in
@@ -176,7 +183,7 @@ Version: $DEBVER
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: ammonite-tracker-schemas (>= 0.1.0-1), python3, python3-gi, gir1.2-glib-2.0, dconf-cli, desktop-file-utils
+Depends: ammonite-apt-proxy (>= 0.1.0-1), ammonite-tracker-schemas (>= 0.1.0-1), python3, python3-gi, gir1.2-glib-2.0, dconf-cli, desktop-file-utils
 Conflicts: gdm3
 Section: misc
 Priority: optional

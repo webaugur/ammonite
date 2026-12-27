@@ -1,0 +1,2 @@
+// Discover a private LAN APT cache for HTTP downloads. HTTPS remains direct.
+Acquire::http::Proxy-Auto-Detect "/usr/lib/ammonite-apt-proxy/detect";

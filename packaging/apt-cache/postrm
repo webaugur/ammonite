@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+case "$1" in
+  remove|purge)
+    if [ -d /run/systemd/system ]; then
+      systemctl try-reload-or-restart avahi-daemon.service >/dev/null 2>&1 || true
+      systemctl try-reload-or-restart apt-cacher-ng.service >/dev/null 2>&1 || true
+    fi
+    ;;
+esac
+exit 0

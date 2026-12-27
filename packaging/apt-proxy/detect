@@ -1,0 +1,120 @@
+#!/usr/bin/python3 -I
+# APT Acquire::http::Proxy-Auto-Detect helper (webaugur/ammonite#65).
+# Only a local cache or an RFC 1918 IPv4 cache advertised over Avahi is used.
+import ipaddress
+import json
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+
+NETWORKS = tuple(ipaddress.IPv4Network(n) for n in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+OCTET = r"(?:0|[1-9][0-9]{0,2})"
+IPV4 = re.compile(OCTET + r"(?:\." + OCTET + r"){3}")
+
+
+def private_ipv4(value):
+    if not isinstance(value, str) or not IPV4.fullmatch(value):
+        return False
+    try:
+        addr = ipaddress.IPv4Address(value)
+    except ValueError:
+        return False
+    return any(addr in network for network in NETWORKS)
+
+
+def reachable(address, port, timeout):
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.settimeout(timeout)
+            sock.connect((address, port))
+        return True
+    except OSError:
+        return False
+
+
+def tool(name):
+    found = shutil.which(name)
+    if found:
+        return found
+    return shutil.which(name, path="/usr/sbin:/usr/bin:/sbin:/bin")
+
+
+def has_private_lan():
+    ip = tool("ip")
+    if not ip:
+        return False
+    result = subprocess.run(
+        [ip, "-j", "-4", "addr", "show", "up"],
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL, timeout=0.5, check=True,
+        text=True, encoding="utf-8", errors="replace")
+    for iface in json.loads(result.stdout):
+        flags = iface.get("flags", [])
+        if ("UP" not in flags or "LOOPBACK" in flags or "NO-CARRIER" in flags
+                or iface.get("ifname") == "lo"
+                or iface.get("operstate") in ("DOWN", "LOWERLAYERDOWN")):
+            continue
+        for addr in iface.get("addr_info", []):
+            if addr.get("family") == "inet" and private_ipv4(addr.get("local")):
+                return True
+    return False
+
+
+def detect():
+    if reachable("127.0.0.1", 3142, 0.2):
+        return "http://127.0.0.1:3142"
+    if not has_private_lan():
+        return "DIRECT"
+    browse = tool("avahi-browse")
+    if not browse:
+        return "DIRECT"
+    result = subprocess.run(
+        [browse, "-rtpk", "_apt_proxy._tcp"],
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL, timeout=2, check=True,
+        text=True, encoding="utf-8", errors="replace")
+    seen = set()
+    for line in result.stdout.split("\n"):
+        fields = line.split(";")
+        if (len(fields) < 9 or fields[0] != "=" or fields[2] != "IPv4"
+                or fields[4] != "_apt_proxy._tcp"):
+            continue
+        address, port = fields[7], fields[8]
+        # Validate before opening any connection to an advertised address.
+        if not private_ipv4(address):
+            continue
+        if not re.fullmatch(r"[1-9][0-9]{0,4}", port) or int(port) > 65535:
+            continue
+        key = (address, int(port))
+        if key in seen:
+            continue
+        seen.add(key)
+        if reachable(address, int(port), 0.3):
+            return "http://%s:%d" % key
+    return "DIRECT"
+
+
+def expired(signum, frame):
+    raise TimeoutError("proxy detection timed out")
+
+
+def main():
+    result = "DIRECT"
+    try:
+        signal.signal(signal.SIGALRM, expired)
+        signal.setitimer(signal.ITIMER_REAL, 5)
+        result = detect()
+    except (Exception, KeyboardInterrupt):
+        result = "DIRECT"
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+    print(result)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
