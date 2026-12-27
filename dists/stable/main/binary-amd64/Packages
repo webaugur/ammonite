@@ -15,6 +15,23 @@ Homepage: https://github.com/webaugur/ammonite
 Description: LAN APT cache server advertised over Avahi
  Runs apt-cacher-ng on port 3142 and advertises _apt_proxy._tcp on the local network. Install only on the machine that should serve the cache.
 
+Package: ammonite-apt-cache
+Version: 0.1.1-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 48
+Depends: apt-cacher-ng, avahi-daemon
+Filename: pool/main/a/ammonite-apt-cache/ammonite-apt-cache_0.1.1-1_all.deb
+Size: 13696
+MD5sum: 8458d34b0883922ab7c6ee4968414799
+SHA1: 223d8421cdab15a97c513e873ff619b68e1591c4
+SHA256: 697dd4d3512a1335b0d04eae6d8ab40228f1c3bb072b37f8379d8b558eee23bd
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: LAN APT cache server advertised over Avahi
+ Runs apt-cacher-ng on port 3142 and advertises _apt_proxy._tcp on the local network. Install only on the machine that should serve the cache.
+
 Package: ammonite-apt-proxy
 Version: 0.1.0-1
 Architecture: all
