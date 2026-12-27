@@ -10,7 +10,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/packaging/installer"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-installer
-DEBVER="${AMMONITE_DEBVER:-0.1.3-1}"
+DEBVER="${AMMONITE_DEBVER:-0.1.4-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 
 bash -n "$SRC/ammonite-install"
@@ -30,9 +30,8 @@ cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
 $PKG ($DEBVER) stable; urgency=medium
 
-  * Initial Debian package: ships /usr/sbin/ammonite-install,
-    /usr/share/ammonite-install/setup-efi-uki.sh, installer icon, and
-    application/Desktop launchers (webaugur/ammonite#46).
+  * Keep the existing live user and set its password instead of creating a
+    second user account (webaugur/ammonite#67).
 
  -- David L Norris <dave@webaugur.com>  $(date -R)
 EOC

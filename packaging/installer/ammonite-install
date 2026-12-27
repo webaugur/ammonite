@@ -24,16 +24,17 @@
 # bootable BE source: sudo beadm create -e ammonite@install fresh), then both pools are exported cleanly.
 #
 # Usage:
-#   sudo ammonite-install                          guided (asks for disk, hostname, user, password, timezone)
-#   sudo ammonite-install --disk /dev/vda --hostname ammonite --user demo --password-stdin \
+#   sudo ammonite-install                          guided (asks for disk, hostname, existing user's password, timezone)
+#   sudo ammonite-install --disk /dev/vda --hostname ammonite --password-stdin \
 #        --timezone America/Indiana/Indianapolis --yes     unattended (password = first line of stdin)
 #   ammonite-install --dry-run --disk /dev/sdX ... validate everything and print the exact plan (no root needed)
 # Options:
 #   --disk DEV             whole target disk (ALL DATA ON IT IS DESTROYED)
 #   --hostname NAME        default: ammonite
-#   --user NAME            login name of the first user (member of sudo, adm, plugdev, netdev, audio, video, render)
-#   --fullname "Real Name" GECOS name (default: the login name)
-#   --password-stdin       read the user's password from the first line of stdin
+#   --user NAME            optional; must match the existing live user, which is kept (member of sudo, adm, plugdev,
+#                          netdev, audio, video, render). The installer never creates a new user.
+#   --fullname "Real Name" optional new GECOS name (default: keep the existing user's name)
+#   --password-stdin       read the existing user's new password from the first line of stdin
 #   --timezone ZONE        e.g. America/Indiana/Indianapolis (default: the live session's zone, else UTC)
 #   --rpool NAME / --bpool NAME   pool names (default rpool / bpool; change them if another disk already has those)
 #   --no-autologin         text login on tty1 instead of starting GNOME for the user automatically
@@ -46,7 +47,7 @@
 #   -h, --help | --version
 # 2026-12-13 Grok Bot: first version (David: "write the zfs installer. also make sure we have zram setup").
 set -euo pipefail
-VERSION=0.1.0
+VERSION=0.1.4
 export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
@@ -151,6 +152,76 @@ disk_in_use() { # prints one reason per line, if any
 }
 part_dev() { case $1 in *[0-9]) echo "${1}p$2" ;; *) echo "$1$2" ;; esac; }
 
+# Source tree: the squashfs behind casper (dm-verity checked), mounted read-only a second time.
+SRC=""; SRC_KIND="(none)"
+if [ -n "$SOURCE" ]; then
+  if [ -d "$SOURCE" ]; then SRC=$SOURCE; SRC_KIND="directory $SOURCE"
+  elif [ -f "$SOURCE" ] || [ -b "$SOURCE" ]; then SRC=$SOURCE; SRC_KIND="squashfs $SOURCE"
+  else die "--source $SOURCE not found"; fi
+elif [ -b /dev/mapper/ammonite-rootfs ]; then SRC=/dev/mapper/ammonite-rootfs; SRC_KIND="dm-verity squashfs /dev/mapper/ammonite-rootfs"
+else
+  while read -r d m; do
+    if [ "$m" != / ] && [ -x "$m/usr/bin/dpkg" ]; then SRC=$m; SRC_KIND="mounted squashfs $m ($d)"; break; fi
+  done < <(awk '$3 == "squashfs" {print $1, $2}' /proc/mounts)
+  if [ -z "$SRC" ]; then
+    for m in /cdrom/casper/filesystem.squashfs /run/live/medium/casper/filesystem.squashfs; do
+      if [ -f "$m" ]; then SRC=$m; SRC_KIND="squashfs image $m (not dm-verity checked)"; break; fi
+    done
+  fi
+fi
+[ -n "$SRC" ] || blocker "cannot find the live squashfs (not booted from the Ammonite Live ISO?); use --source"
+
+# Read the account database of the tree that will be copied. The Live ISO does not ship unsquashfs,
+# so a real install mounts the squashfs read-only for a moment; a dry run uses the running live system.
+source_passwd() {
+  local tmp rc=0 mounted=0
+  if [ -d "$SRC" ]; then
+    cat "$SRC/etc/passwd"
+    return $?
+  fi
+  if command -v unsquashfs >/dev/null 2>&1 && [ -r "$SRC" ]; then
+    unsquashfs -cat "$SRC" etc/passwd 2>/dev/null && return 0
+  fi
+  if [ "$(id -u)" -eq 0 ] && [ "$DRY" -eq 0 ]; then
+    tmp=$(mktemp -d /run/ammonite-install-source.XXXXXX) || return 1
+    if [ -b "$SRC" ]; then
+      if mount -t squashfs -o ro "$SRC" "$tmp"; then mounted=1; fi
+    else
+      if mount -t squashfs -o ro,loop "$SRC" "$tmp"; then mounted=1; fi
+    fi
+    if [ "$mounted" -eq 1 ]; then
+      cat "$tmp/etc/passwd" || rc=1
+      umount "$tmp" || rc=1
+    else
+      rc=1
+    fi
+    rmdir "$tmp" 2>/dev/null || true
+    return "$rc"
+  fi
+  if [ -z "$SOURCE" ]; then
+    cat /etc/passwd
+    return $?
+  fi
+  return 1
+}
+
+# Print the live user's passwd entry: the account marked as the live session user, else UID 1000,
+# else the lowest normal login account with a home under /home.
+detect_live_user() {
+  awk -F: '
+    NF == 7 && $3 ~ /^[0-9]+$/ && $3 + 0 >= 1000 && $3 + 0 < 60000 &&
+    $6 ~ /^\/home\/[^\/]+$/ && $7 !~ /(nologin|false)$/ {
+      score = 3
+      if ($3 + 0 == 1000) score = 2
+      if ($5 == "Live session user") score = 1
+      if (!best || score < best || (score == best && $3 + 0 < bestuid)) {
+        best = score; bestuid = $3 + 0; entry = $0
+      }
+    }
+    END { if (best) print entry }
+  '
+}
+
 # ---------- guided questions ----------
 if [ -z "$DISK" ]; then
   [ "$DRY" -eq 0 ] || die "--dry-run needs --disk"
@@ -170,12 +241,27 @@ if [ -z "$DISK" ]; then
 fi
 INTERACTIVE=0; [ "$YES" -eq 0 ] && [ "$DRY" -eq 0 ] && INTERACTIVE=1
 if [ -z "$HOST" ]; then if [ "$INTERACTIVE" -eq 1 ]; then ask HOST "Computer name (hostname)" ammonite; else HOST=ammonite; fi; fi
-if [ -z "$UNAME" ]; then
-  [ "$INTERACTIVE" -eq 1 ] || die "--user is required with --yes / --dry-run"
-  ask FULLNAME "Your full name" ""
-  ask UNAME "Login name" "$(printf '%s' "${FULLNAME%% *}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')"
+# Keep the existing live user copied into the new system (webaugur/ammonite#67).
+LIVE_ENTRY=""
+if [ -n "$SRC" ]; then
+  if SOURCE_PASSWD=$(source_passwd); then
+    LIVE_ENTRY=$(printf '%s\n' "$SOURCE_PASSWD" | detect_live_user)
+    [ -n "$LIVE_ENTRY" ] || blocker "no existing live user account found in $SRC"
+  else
+    blocker "cannot read the user accounts from $SRC"
+  fi
 fi
-[ -n "$FULLNAME" ] || FULLNAME=$UNAME
+if [ -n "$LIVE_ENTRY" ]; then
+  LIVE_USER=${LIVE_ENTRY%%:*}
+  if [ -n "$UNAME" ] && [ "$UNAME" != "$LIVE_USER" ]; then
+    die "--user $UNAME: the installer keeps the existing live user '$LIVE_USER' and does not create new users; omit --user"
+  fi
+  UNAME=$LIVE_USER
+  [ -n "$FULLNAME" ] || FULLNAME=$(printf '%s\n' "$LIVE_ENTRY" | cut -d: -f5)
+  if [ "$INTERACTIVE" -eq 1 ]; then
+    say "The existing user account '$UNAME' and its files will be kept. Set a password for this account."
+  fi
+fi
 if [ -z "$TZONE" ]; then
   det=$(timedatectl show -p Timezone --value 2>/dev/null || true); [ -n "$det" ] || det=$(cat /etc/timezone 2>/dev/null || true); [ -n "$det" ] || det=UTC
   if [ "$INTERACTIVE" -eq 1 ]; then ask TZONE "Time zone" "$det"; else TZONE=$det; fi
@@ -186,7 +272,7 @@ if [ "$PW_STDIN" -eq 1 ]; then
 elif [ "$DRY" -eq 0 ]; then
   [ -r /dev/tty ] || die "no terminal for the password: use --password-stdin"
   while :; do
-    printf 'Password for %s: ' "$UNAME" > /dev/tty; IFS= read -rs PASS < /dev/tty; echo > /dev/tty
+    printf 'New password for %s: ' "$UNAME" > /dev/tty; IFS= read -rs PASS < /dev/tty; echo > /dev/tty
     printf 'Repeat password: ' > /dev/tty; IFS= read -rs p2 < /dev/tty; echo > /dev/tty
     if [ -z "$PASS" ]; then say "Empty password, try again."; elif [ "$PASS" != "$p2" ]; then say "Passwords differ, try again."; else break; fi
   done
@@ -206,8 +292,10 @@ while read -r r; do
   case $r in "") ;; *"(it is wiped)") say "note: $r" ;; *) blocker "$DISK is in use: $r" ;; esac
 done < <(disk_in_use "$DISK")
 printf '%s' "$HOST" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$' || die "bad hostname '$HOST' (letters, digits, -; max 63)"
+if [ -n "$UNAME" ] || [ "$DRY" -eq 0 ]; then
 printf '%s' "$UNAME" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' || die "bad login name '$UNAME' (lowercase letters, digits, _ -; max 32)"
 case $UNAME in root|daemon|bin|sys|sync|games|man|lp|mail|news|uucp|proxy|www-data|backup|list|irc|nobody|systemd-*|messagebus|polkitd|syslog) die "login name '$UNAME' is reserved" ;; esac
+fi
 case $FULLNAME in *:*) die "full name must not contain ':'" ;; esac
 [ -f "/usr/share/zoneinfo/$TZONE" ] || die "unknown time zone '$TZONE' (see /usr/share/zoneinfo)"
 for p in "$RPOOL" "$BPOOL"; do printf '%s' "$p" | grep -Eq '^[A-Za-z][A-Za-z0-9_.-]{0,30}$' || die "bad pool name '$p'"; done
@@ -220,25 +308,6 @@ for t in sgdisk mkfs.fat wipefs zpool zfs zgenhostid rsync chroot efibootmgr par
 compgen -G "$SHARE/debs/dracut_*.deb" >/dev/null || missing+=("$SHARE/debs/dracut_*.deb")
 compgen -G "$SHARE/debs/zfs-dracut_*.deb" >/dev/null || missing+=("$SHARE/debs/zfs-dracut_*.deb")
 [ ${#missing[@]} -eq 0 ] || blocker "missing on this live system: ${missing[*]}"
-
-# Source tree: the squashfs behind casper (dm-verity checked), mounted read-only a second time.
-SRC=""; SRC_KIND="(none)"
-if [ -n "$SOURCE" ]; then
-  if [ -d "$SOURCE" ]; then SRC=$SOURCE; SRC_KIND="directory $SOURCE"
-  elif [ -f "$SOURCE" ] || [ -b "$SOURCE" ]; then SRC=$SOURCE; SRC_KIND="squashfs $SOURCE"
-  else die "--source $SOURCE not found"; fi
-elif [ -b /dev/mapper/ammonite-rootfs ]; then SRC=/dev/mapper/ammonite-rootfs; SRC_KIND="dm-verity squashfs /dev/mapper/ammonite-rootfs"
-else
-  while read -r d m; do
-    if [ "$m" != / ] && [ -x "$m/usr/bin/dpkg" ]; then SRC=$m; SRC_KIND="mounted squashfs $m ($d)"; break; fi
-  done < <(awk '$3 == "squashfs" {print $1, $2}' /proc/mounts)
-  if [ -z "$SRC" ]; then
-    for m in /cdrom/casper/filesystem.squashfs /run/live/medium/casper/filesystem.squashfs; do
-      if [ -f "$m" ]; then SRC=$m; SRC_KIND="squashfs image $m (not dm-verity checked)"; break; fi
-    done
-  fi
-fi
-[ -n "$SRC" ] || blocker "cannot find the live squashfs (not booted from the Ammonite Live ISO?); use --source"
 
 P1=$(part_dev "$DISK" 1); P2=$(part_dev "$DISK" 2); P3=$(part_dev "$DISK" 3)
 RP_GIB=$(( (SIZE_B / 1048576 - ESP_MIB - BPOOL_MIB - 2) / 1024 ))
@@ -261,7 +330,7 @@ Ammonite OS install plan ($MODE)
   Datasets:  $RPOOL/ROOT/$BE -> / (canmount=noauto, bootfs)   $BPOOL/BOOT/$BE -> /boot
              $RPOOL/USERDATA/home -> /home   $RPOOL/USERDATA/root -> /root   ($RPOOL/ROOT, $BPOOL/BOOT, $RPOOL/USERDATA: canmount=off)
   Copy from: $SRC_KIND
-  System:    hostname $HOST, user $UNAME ("$FULLNAME"; groups: $USER_GROUPS), time zone $TZONE
+  System:    hostname $HOST, existing user $UNAME ("$FULLNAME"; groups: $USER_GROUPS), time zone $TZONE
              $SESSION
   initramfs: dracut + zfs-dracut (casper, initramfs-tools, zfs-initramfs removed), hostonly; modules:
              zfs, 90indiana-be (beadm pre-pivot), 90ammonite-splash (DRM: ${DRM:-simpledrm only}), plymouth omitted
@@ -292,7 +361,7 @@ Commands a real run executes, in order:
   rsync -aHAX --numeric-ids --info=progress2 <source>/ $TARGET/   (skips proc sys dev run tmp mnt media cdrom rofs boot/efi)
   chroot $TARGET: zgenhostid -f; hostname, hosts, timezone, fstab (ESP by UUID, no disk swap)
                   apt-get purge casper initramfs-tools zfs-initramfs; dpkg -i $SHARE/debs/*.deb
-                  useradd -m -s /bin/bash -G <groups> $UNAME; chpasswd; ammonite-autologin User=$UNAME; zram-swap.service enabled
+                  usermod -a -G <groups> $UNAME; chpasswd (existing user); remove live-only passwordless sudo; ammonite-autologin User=$UNAME; zram-swap.service enabled
                   /etc/ammonite/snapshot.conf [$RPOOL/USERDATA/home]; /etc/default/indiana-be; zfs-import-cache/-mount/-zed + zfs-import-bpool
                   /etc/dracut.conf.d/{10-ammonite-install,90-ammonite-splash,91-indiana-be}.conf; dracut --force (every kernel); lsinitrd checks
                   /etc/kernel/cmdline; ammonite-uki --build-only -> EFI/Linux/ammonite-current.efi; cp -> EFI/BOOT/BOOTX64.EFI
@@ -452,15 +521,35 @@ inch dpkg-query -W dracut zfs-dracut ammonite-splash
 if inch dpkg-query -W -f='${db:Status-Status}' casper 2>/dev/null | grep -qx installed; then die "casper is still installed in the new system"; fi
 
 step "user $UNAME"
+USER_ENTRY=$(awk -F: -v u="$UNAME" '$1 == u {print; exit}' "$TARGET/etc/passwd")
+[ -n "$USER_ENTRY" ] || die "existing user $UNAME not found in the copied system"
+IFS=: read -r _ _ USER_UID USER_GID _ USER_HOME USER_SHELL <<< "$USER_ENTRY"
+{ [ "$USER_UID" -ge 1000 ] && [ "$USER_UID" -lt 60000 ]; } || die "existing user $UNAME is not a normal user account"
+case $USER_HOME in /home/?*) ;; *) die "unexpected home directory '$USER_HOME' for $UNAME" ;; esac
+case $USER_HOME in */../*|*/..|*/./*|*/.) die "unexpected home directory '$USER_HOME' for $UNAME" ;; esac
+inch getent group sudo >/dev/null || die "sudo group is missing in the copied system"
 grps=""; for g in $USER_GROUPS; do if inch getent group "$g" >/dev/null; then grps="$grps,$g"; fi; done; grps=${grps#,}
-if inch getent passwd "$UNAME" >/dev/null; then die "user $UNAME already exists in the copied system"; fi
-inch useradd -m -s /bin/bash -c "$FULLNAME" -G "$grps" "$UNAME"
+inch usermod -a -G "$grps" "$UNAME"
+case $USER_SHELL in ""|*/nologin|*/false) inch usermod -s /bin/bash "$UNAME" ;; esac
+if [ -n "$FULLNAME" ] && [ "$FULLNAME" != "$(printf '%s\n' "$USER_ENTRY" | cut -d: -f5)" ]; then
+  inch usermod -c "$FULLNAME" "$UNAME"
+fi
 printf '%s:%s\n' "$UNAME" "$PASS" | inch chpasswd
 unset PASS
 inch passwd -l root >/dev/null
-inch install -d -m 700 -o "$UNAME" -g "$UNAME" "/home/$UNAME/.config"
-echo yes > "$TARGET/home/$UNAME/.config/gnome-initial-setup-done"
-inch chown "$UNAME:$UNAME" "/home/$UNAME/.config/gnome-initial-setup-done"
+# The installed system asks for the new password for sudo; the live session's passwordless rule goes away.
+rm -f "$TARGET/etc/sudoers.d/90-ammonite-live" "$TARGET/etc/sudoers.d/casper"
+if [ ! -d "$TARGET$USER_HOME" ]; then
+  inch install -d -m 750 -o "$USER_UID" -g "$USER_GID" "$USER_HOME"
+fi
+if [ ! -d "$TARGET$USER_HOME/.config" ]; then
+  inch install -d -m 700 -o "$USER_UID" -g "$USER_GID" "$USER_HOME/.config"
+fi
+echo yes > "$TARGET$USER_HOME/.config/gnome-initial-setup-done"
+inch chown "$USER_UID:$USER_GID" "$USER_HOME/.config/gnome-initial-setup-done"
+# Previously these were removed from /etc/skel before creating a new user; remove them from the kept home too.
+rm -f "$TARGET$USER_HOME/Desktop/Install Ammonite OS.desktop" "$TARGET$USER_HOME/Desktop/Ammonite Recovery.desktop"
+rmdir "$TARGET$USER_HOME/Desktop" 2>/dev/null || true
 
 step "desktop session"
 AL=$TARGET/etc/systemd/system/ammonite-autologin.service
