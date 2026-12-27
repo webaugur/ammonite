@@ -6,10 +6,13 @@ Install on the one machine that should cache packages:
 
     sudo apt update && sudo apt install ammonite-apt-cache ammonite-apt-proxy
 
-ammonite-apt-cache installs apt-cacher-ng (port 3142) and advertises
-_apt_proxy._tcp through /etc/avahi/services/apt-cacher-ng.service.
-/etc/apt-cacher-ng/zz_ammonite.conf allows HTTPS passthrough. Reinstalling
-this package recreates the discovery service.
+ammonite-apt-cache installs apt-cacher-ng (port 3142). Upstream
+apt-cacher-ng already ships /etc/avahi/services/apt-cacher-ng.service,
+which advertises _apt_proxy._tcp (and _apt-proxy._tcp) on port 3142, so
+this package does not ship its own copy (0.1.0-1 did, and dpkg refused to
+unpack it over the upstream file). /etc/apt-cacher-ng/zz_ammonite.conf
+allows HTTPS passthrough. Reinstalling apt-cacher-ng recreates the
+discovery service.
 
 ## Clients
 

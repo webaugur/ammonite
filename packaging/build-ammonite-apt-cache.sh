@@ -7,19 +7,20 @@ umask 022
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 DEBVER="${AMMONITE_DEBVER:-0.1.0-1}"
+CACHEVER="${AMMONITE_CACHE_DEBVER:-0.1.1-1}"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/ammonite-apt-cache.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$OUT"
 
 finish() {
-  local pkg="$1" depends="$2" short="$3" long="$4"
+  local pkg="$1" depends="$2" short="$3" long="$4" ver="${5:-$DEBVER}"
   local root="$TMP/$pkg"
   mkdir -p "$root/DEBIAN" "$root/usr/share/doc/$pkg"
   chmod 755 "$root" "$root/DEBIAN"
   install -m 644 "$REPO/LICENSE" "$root/usr/share/doc/$pkg/copyright"
   install -m 644 "$REPO/packaging/apt-cache/README.md" "$root/usr/share/doc/$pkg/README.md"
   cat > "$root/usr/share/doc/$pkg/changelog.Debian" <<EOC
-$pkg ($DEBVER) stable; urgency=medium
+$pkg ($ver) stable; urgency=medium
 
   * Initial release: LAN APT cache with Avahi auto-discovery, restricted to
     private IPv4 addresses (webaugur/ammonite#65).
@@ -34,7 +35,7 @@ EOC
   size="$(du -ks "$root/usr" "$root/etc" | awk '{s+=$1} END{print s}')"
   cat > "$root/DEBIAN/control" <<EOC
 Package: $pkg
-Version: $DEBVER
+Version: $ver
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $size
@@ -45,23 +46,24 @@ Homepage: https://github.com/webaugur/ammonite
 Description: $short
  $long
 EOC
-  local deb="$OUT/${pkg}_${DEBVER}_all.deb"
+  local deb="$OUT/${pkg}_${ver}_all.deb"
   SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "$REPO" log -1 --format=%ct)}" \
     dpkg-deb --root-owner-group -Zxz --build "$root" "$deb" >/dev/null
   echo "Built: $deb"
 }
 
 S="$TMP/ammonite-apt-cache"
-mkdir -p "$S/DEBIAN" "$S/etc/apt-cacher-ng" "$S/etc/avahi/services"
+mkdir -p "$S/DEBIAN" "$S/etc/apt-cacher-ng"
 install -m 644 "$REPO/packaging/apt-cache/zz_ammonite.conf" "$S/etc/apt-cacher-ng/zz_ammonite.conf"
-install -m 644 "$REPO/packaging/apt-cache/apt-cacher-ng.service" "$S/etc/avahi/services/apt-cacher-ng.service"
+# No Avahi file here: upstream apt-cacher-ng 3.7.5-1.1 already ships
+# /etc/avahi/services/apt-cacher-ng.service advertising _apt_proxy._tcp on 3142.
 for script in postinst postrm; do
   install -m 755 "$REPO/packaging/apt-cache/$script" "$S/DEBIAN/$script"
   sh -n "$S/DEBIAN/$script"
 done
 finish ammonite-apt-cache "apt-cacher-ng, avahi-daemon" \
   "LAN APT cache server advertised over Avahi" \
-  "Runs apt-cacher-ng on port 3142 and advertises _apt_proxy._tcp on the local network. Install only on the machine that should serve the cache."
+  "Runs apt-cacher-ng on port 3142 and advertises _apt_proxy._tcp on the local network. Install only on the machine that should serve the cache." "$CACHEVER"
 
 C="$TMP/ammonite-apt-proxy"
 mkdir -p "$C/DEBIAN" "$C/etc/apt/apt.conf.d" "$C/usr/lib/ammonite-apt-proxy"

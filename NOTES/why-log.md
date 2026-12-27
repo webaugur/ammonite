@@ -414,3 +414,8 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
 - ammonite-live scripts/respin-latest.sh installs the newest version of every package in the APT pool, so it now excludes ammonite-apt-cache; only Tower5810 should run the server.
 - Published ammonite-apt-cache 0.1.0-1, ammonite-apt-proxy 0.1.0-1, ammonite-desktop 0.4.27-1 and ammonite-live-config 0.1.3-1 in gh-pages 2d408d817; 14 unit tests passed and live HTTP, SHA-256 and GPG checks passed.
 - David (t1045u) wants Tower5810's cache in a new Library/apt-cache dataset mounted at /var/cache/apt-cacher-ng (atime=off, compression=off). The upstream apt-cacher-ng postinst sets ownership only when it creates the directory itself, so the proposed install command creates the same system user and sets ownership before installing. Existing ammonite-snapshot entries are non-recursive, so the new dataset is not snapshotted.
+
+## 2026-12-26 — ammonite-apt-cache 0.1.1-1: stop shipping upstream's Avahi service file (#65)
+- **Why**: David (t1047u) hit "trying to overwrite '/etc/avahi/services/apt-cacher-ng.service', which is also in package apt-cacher-ng (3.7.5-1.1)" while installing ammonite-apt-cache 0.1.0-1 on Tower5810.
+- **Finding**: upstream apt-cacher-ng 3.7.5-1.1 already ships /etc/avahi/services/apt-cacher-ng.service (a conffile) advertising _apt_proxy._tcp and _apt-proxy._tcp on port 3142 for both IPv4 and IPv6, so our duplicate was unnecessary.
+- **Change**: removed packaging/apt-cache/apt-cacher-ng.service and stopped installing it; ammonite-apt-cache bumped to 0.1.1-1 (ammonite-apt-proxy stays 0.1.0-1 via separate CACHEVER). README updated.
