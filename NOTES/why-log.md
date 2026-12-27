@@ -438,3 +438,7 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
   - ammonite-spdif-audio 0.3.0-1: ship ammonite-spdif-mixer-guard (+ wireplumber.service.wants user unit) for USB iec958 sinks, add 1024-frame headroom/period in 50-ammonite-spdif.conf, update ammonite-spdif-probe apply to coordinate with sound-nanny, verify profile/sink stuck, and persist Device Route iec958Codecs (#70, #72).
   - ammonite-sound-nanny 0.2.0-1 (~/Documents/Grok_Automation/ammonite-sound-nanny commit 5070ebc): follow same-card profile changes, remember/restore preferred-profile across login/replug, fall back to iec958-stereo if surround fails, and yield to ammonite-preferred-audio (#71).
   - ammonite-desktop 0.4.30-1: bump Depends on ammonite-spdif-audio (>= 0.3.0-1) and ammonite-sound-nanny (>= 0.2.0-1).
+
+## 2026-12-27 — ammonite-sound-nanny 0.2.1-1 & ammonite-desktop 0.4.31-1 (#73)
+- **Why**: Live GJS inspection proved Gvc.MixerUIDevice.card is a non-introspectable gpointer that throws in GJS, so 0.2.0-1 always got null for the card, failed to restore preferred-profile at login, and misclassified portless AC-3 outputs as another card (reverting to iec958-stereo).
+- **Change**: ammonite-sound-nanny 0.2.1-1 (commit 6bfd526) resolves Gvc.MixerCard via control.get_cards() + stream.get_card_index()/origin, handles portless AC-3 outputs and transient profile swaps, and switches back via set_default_sink(); verified with 6-scenario mock-Gvc test suite. ammonite-desktop 0.4.31-1 bumps Depends to ammonite-sound-nanny (>= 0.2.1-1).
