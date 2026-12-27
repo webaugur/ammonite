@@ -2857,3 +2857,49 @@ Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
  same freeform icon canvas, Clean Up commands and menus as Ammonite folder
  windows. DING is not disabled automatically; switch with gnome-extensions.
 
+Package: ammonite-top-menubar
+Version: 2.2-12
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 2736
+Depends: gnome-shell (>= 50), libc6
+Replaces: gnome-shell-extension-top-menubar
+Conflicts: gnome-shell-extension-top-menubar
+Provides: gnome-shell-extension-top-menubar
+Section: gnome
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-top-menubar
+Description: Ammonite Top Menubar: unified Applications, Favorites, and global app menus
+ top-menubar@webaugur.com integrates the Ammonite Favorites (Places) icon at
+ 0px left, Applications menu, and the focused GTK application's exported
+ menubar (org.gtk.Menus / org.gtk.Actions) on a shared Rust D-Bus backend
+ (ammonite-menubar-daemon).
+Filename: pool/main/a/ammonite-top-menubar/ammonite-top-menubar_2.2-12_amd64.deb
+Size: 982084
+MD5sum: ee0e2d8c7018b96c27d24219dfdef3c6
+SHA1: 9160307a32a1b63bb92b33afd86e3e65e6d33813
+SHA256: 80f8a013eb462fc7577b598be61757c128f5d8b306f921d33c59235de5c71bd2
+
+Package: ammonite-desktop
+Version: 0.4.29-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 96
+Depends: ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.2.0-1), ammonite-shell (>= 0.4.16-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-12), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Conflicts: initramfs-tools, zfs-initramfs, casper
+Enhances: ammonite-shell
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.29-1_all.deb
+Size: 31220
+MD5sum: 36ad2c7ba545396e700d0bb623326c2c
+SHA1: fdf5bd6b67323db47b20cffcb89cede2c32e6414
+SHA256: bc297ccf858d19f844cb45047791e361eefb3239b69bc1f6af3661f37487745d
+
