@@ -1,3 +1,37 @@
+Package: ammonite-apt-cache
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 52
+Depends: apt-cacher-ng, avahi-daemon
+Filename: pool/main/a/ammonite-apt-cache/ammonite-apt-cache_0.1.0-1_all.deb
+Size: 13832
+MD5sum: b0861d9b2e21afa1bc2e368e431bb9fc
+SHA1: 3db0200e515721aa302bc296a4291c435ec57850
+SHA256: 4ae1a1cc588727662b6ccaea6542cbc715c6ffd4b5033e952ed83c85e4e51d39
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: LAN APT cache server advertised over Avahi
+ Runs apt-cacher-ng on port 3142 and advertises _apt_proxy._tcp on the local network. Install only on the machine that should serve the cache.
+
+Package: ammonite-apt-proxy
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 52
+Depends: avahi-utils, python3, iproute2
+Filename: pool/main/a/ammonite-apt-proxy/ammonite-apt-proxy_0.1.0-1_all.deb
+Size: 14724
+MD5sum: 5e5faba906f2cd153afbde32ba0b782a
+SHA1: 80d9bf25ccf7653a52da85cf75e85481987e4a02
+SHA256: af7539b0246c1e4961a69f12120714ce96aa25d5b62e4015c3fe33ea788ee128
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Automatic discovery of a local LAN APT cache
+ Discovers an APT cache over Avahi and uses it only on a private RFC 1918 IPv4 address. Falls back to direct downloads when no cache is available.
+
 Package: ammonite-beadm
 Version: 0.1.0-1
 Architecture: all
@@ -590,6 +624,29 @@ Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
  windows. DING is not disabled automatically; switch with gnome-extensions.
 
 Package: ammonite-desktop
+Version: 0.4.27-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 96
+Depends: ammonite-apt-proxy (>= 0.1.0-1), ammonite-spdif-audio (>= 0.2.0-1), ammonite-shell (>= 0.4.16-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-5), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Enhances: ammonite-shell
+Conflicts: initramfs-tools, zfs-initramfs, casper
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.27-1_all.deb
+Size: 30644
+MD5sum: b5b0306f4344b23f59d744d396fe159b
+SHA1: a0592c595de69dee72e718c81e1f30616954b421
+SHA256: 1f67f19ae9d2194a1b14ea2c7e41108f15b73795ea46bc8b9f716f430847077f
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-desktop
 Version: 0.4.7-1
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
@@ -1115,6 +1172,31 @@ Size: 17844
 MD5sum: 7602ab7a778c6dcb9d9e731a05009b34
 SHA1: ab5f2cae6c39909e3c432b13e2771c8b1cee2b55
 SHA256: 740ed3248e09926c7b5410a087bef809201597ce020c5543dd6e817b0589f443
+Section: misc
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Live ISO session configuration for Ammonite OS (Live ISO only)
+ Provides the gdm3-free Wayland autologin stack (ammonite-autologin.service
+ and PAM config), D-Bus org.gnome.DisplayManager presence daemon, desktop
+ launcher icon/activation helpers, lock-screen warning suppression, Live APT
+ pins/norecommends, and NetworkManager manage-all configuration for the
+ Ammonite Live ISO.
+ .
+ Intended only for the Live ISO (and display-manager-free installs made from
+ it). Do not install on regular GDM workstations.
+
+Package: ammonite-live-config
+Version: 0.1.3-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 100
+Depends: ammonite-apt-proxy (>= 0.1.0-1), ammonite-tracker-schemas (>= 0.1.0-1), python3, python3-gi, gir1.2-glib-2.0, dconf-cli, desktop-file-utils
+Conflicts: gdm3
+Filename: pool/main/a/ammonite-live-config/ammonite-live-config_0.1.3-1_all.deb
+Size: 17924
+MD5sum: e7c35d869506f65ef86cbdcb5d5e8a34
+SHA1: 144b54e151d07584b3be30a2182c73a1cc95a996
+SHA256: 2b05203a810bc2c910e1a1c1f9b9b95bac384b071c5510c1e3faf4d91d1f481a
 Section: misc
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite

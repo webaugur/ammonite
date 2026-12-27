@@ -7,21 +7,21 @@ Suite: stable
 Codename: stable
 Architectures: amd64
 Components: main
-Date: Sun, 27 Dec 2026 00:53:52 UTC
+Date: Sun, 27 Dec 2026 02:09:30 UTC
 Description: Ammonite OS APT Repository
 MD5Sum:
- 82f4ccb01e52869a93f3708cb674581f   137312 main/binary-amd64/Packages
- febcee1815cb26adec18270e50664d95    26470 main/binary-amd64/Packages.gz
+ 9298a49b7637bb7937e11929714787e0   141548 main/binary-amd64/Packages
+ bedbe71322ca2f17f44df67fb48ed96d    27201 main/binary-amd64/Packages.gz
 SHA256:
- 2e05738b121a26d2da53083e4666e7a91923450f1bd8548aaaddd3752f454b44   137312 main/binary-amd64/Packages
- 0c492a063659f8405b026450a0217ead3e522b2543021b07c5ccfd5cda1e40ca    26470 main/binary-amd64/Packages.gz
+ 9cd5ec716e25862b13ec68b66e978fc860c336e6ac55bbb5e609aecfb5d7f97d   141548 main/binary-amd64/Packages
+ 9c5bfd67c19df6bf27debc033705c7a26d35b84a62e271e0cc9ab775e8a55189    27201 main/binary-amd64/Packages.gz
 SHA512:
- e070bea526b828f665f40efbfb8822c09e914e77434aba127bf3eebd48da21c6c49b3bdd884df86cfc6bd879105cee5eaccdb48040e92b3fe1f865324233a7e0   137312 main/binary-amd64/Packages
- dfc91419216846d3f481ca0336989f6939deddb2a6d1b540c0f6e2e9700f5c633c17573a9a8b0fa7486bcc3d818180bc1297a06c093f3d7a3cc71a1edc3152b5    26470 main/binary-amd64/Packages.gz
+ 09073196ead57d7cd5b59a1ef2c542d1c7cd4d2cec1ebda63c6e06658c91f99bd2c91b5b3530d53aff67c3bf96fa106b9ab1691030061fff9d3bff8dda54b493   141548 main/binary-amd64/Packages
+ 77720c1a8b85967cb56b07d2570e48d47638f265478b69ad2b4683952797b46b9ef223afdef46de3918a4ff957e7223661bcc4622e6f4eca571325da1a9f5aec    27201 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCazBhoAAKCRClnaRgsZWL
-9k8vAP4l91mrCLzp1sgk2if+gD/LQisKEKU1977b0NjBh1f6AwD8DW7HGNHwLhEK
-ORKS1mfQLaeQCCKGoplU+2TIET9djgQ=
-=bBkX
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCazBzWgAKCRClnaRgsZWL
+9ip9AQCiZN7vBUjHy6uR/8XIcGLTVuuWYgsI2aoKPWqvh+NETQEApcOFQTfyF1D5
+JE/SsrTE/ezDQx//lopLgP0g/P1nmQQ=
+=gaU6
 -----END PGP SIGNATURE-----
