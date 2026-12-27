@@ -2798,3 +2798,22 @@ Description: GNOME Shell extension showing the focused app's menubar in the top 
  owns com.webaugur.TopMenubar on the session bus so applications such as
  Ammonite can hide their in-window menu bar.
 
+Package: ammonite-installer
+Version: 0.1.4-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 444
+Depends: zfsutils-linux, dosfstools, gdisk, efibootmgr, systemd-ukify, systemd-boot-efi, rsync, debootstrap
+Filename: pool/main/a/ammonite-installer_0.1.4-1_all.deb
+Size: 373448
+MD5sum: cc9741bd070ac72de871632d11286853
+SHA1: a935a4b718ba5d0c42978597d77dc8e34553817b
+SHA256: 41fabf7f0e6551eed7b1b663f220ea3b87202ccb1ce4cd2a92acb27b652b7dc6
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite OS Live ISO ZFS-root installer
+ Whole-disk ZFS-root installer for Ammonite OS Live media, setting up ZFS
+ pools, boot environments, Time Slider, zram, and direct-EFI UKI boot.
+ Intended for Live ISO images rather than installed systems.
+
