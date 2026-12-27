@@ -2996,3 +2996,48 @@ Size: 31240
 MD5sum: 77d10eabc4b347763a39fdf12e1b4892
 SHA1: 8d6f5e1f3ca71efda0a1104d5a89e9825116bca6
 SHA256: e649731585a9243620a9629247b1d36237c444fb5eb93ea93458946f31c7c452
+
+Package: ammonite-sound-nanny
+Version: 0.2.1-1
+Architecture: all
+Maintainer: David L Norris <ammonite@webaugur.com>
+Section: gnome
+Priority: optional
+Depends: gnome-shell (>= 50~), gnome-shell (<< 51~)
+Description: Top-panel sound output switcher and watchdog for GNOME Shell 50
+ Ammonite Sound Nanny adds a top-panel button that shows GNOME's own icon for
+ the active sound output (speakers, headphones, headset, HDMI/DisplayPort...).
+ .
+ Its menu lists every output device; clicking one switches to it and pins it.
+ The nanny then watches Gvc audio events and polls every few seconds, and
+ switches back if the output drifts to another port. A "Pause Watchdog"
+ toggle in the menu suspends enforcement.
+Installed-Size: 7
+Filename: pool/main/a/ammonite-sound-nanny/ammonite-sound-nanny_0.2.1-1_all.deb
+Size: 9442
+MD5sum: b318d79f7a964c838c2ac4ce181b1b78
+SHA1: 9dfc1c6f854ee9efb55b6e74945fc45653ae1a37
+SHA256: 714349a46b8c5f4e19e876703c559ed1ee1b71af0608609aae1ce728320b64c3
+
+Package: ammonite-desktop
+Version: 0.4.31-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 96
+Depends: ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.3.0-1), ammonite-shell (>= 0.4.16-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-12), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny (>= 0.2.1-1), ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Conflicts: initramfs-tools, zfs-initramfs, casper
+Enhances: ammonite-shell
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.31-1_all.deb
+Size: 31236
+MD5sum: 4d570f9e49c9f695ebf9a73a56708921
+SHA1: f32a11077034c295538f4b98237499ac80ced0d9
+SHA256: cdd81225c1973d34e28b7d8e7ae9774000c95932ed08aad0906530caac0dfe5e
