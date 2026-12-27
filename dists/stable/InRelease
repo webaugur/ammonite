@@ -7,21 +7,21 @@ Suite: stable
 Codename: stable
 Architectures: amd64
 Components: main
-Date: Sun, 27 Dec 2026 07:09:16 UTC
+Date: Sun, 27 Dec 2026 13:48:57 UTC
 Description: Ammonite OS APT Repository
 MD5Sum:
- 7d0173d41e84a49b923c4f1aaa756a59   143054 main/binary-amd64/Packages
- d2f454b190db4b4bd26f3e216629da03    27588 main/binary-amd64/Packages.gz
+ 4e0d70f687e439988dab310bf5f15a95           145458 main/binary-amd64/Packages
+ 0d0aedce8dddb00913d4fc023832e7e9            28456 main/binary-amd64/Packages.gz
 SHA256:
- f960cdcb8dca6e1ca1f3f769cc32b919b62f08170d8b0d23d1bdef05f7d344d6           143054 main/binary-amd64/Packages
- d2716e058aaaf99ad54bbf474152b80c252bac7397a660237f4390c72f649ccc            27588 main/binary-amd64/Packages.gz
+ 35c4faeaae73b923d4ecf2abbeee8c0dbe1c8dab3cabb424627f9d47f7de4b50           145458 main/binary-amd64/Packages
+ f21db5f839b16b5dbcb88c431b1d1d561ec6f1d7c619faa80818109022a73baa            28456 main/binary-amd64/Packages.gz
 SHA512:
- 7a6a5f21510bf88ef788220fbebef171160c90e01caf8953bafe73ebe6e20392cf50fa4e8b6753445931e0d96492119fc30eada85442b7b85ee4b52d6b8455f2           143054 main/binary-amd64/Packages
- 6ae88d495cd8192c4398a992b49d7332ea42951bd7c6c553cf7285c9476a73caeb6414b71c1910f8b74fa3ed55c4fc9b3330c48d903798c26a32d5bc2b6bb1ad            27588 main/binary-amd64/Packages.gz
+ 5c512631d91d742a85bdac80dd77dbfb36f03fc813acb10489104f3c64af8903db1a5a013caaea71f55f35c993d4bfdfb6d2bb73d3af7b6970f5fbfcb7e78623           145458 main/binary-amd64/Packages
+ eb5c3a4197d54b76716089fa635318f49e23b845bca592ff869f474aa3fff10a2b5982b4b948e478dad63d154daf710b036769bb2afabbbd43ff76b2be872e61            28456 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCazC5nQAKCRClnaRgsZWL
-9vV0AQCKYmkIa8ko1MeDP83CO+5Mj7xRFx3B9bOWWD9jW70OMgD8C+p473b/0cI1
-U8gAc6PEKVYSDkuH52wD6Pqud+5lkQs=
-=U7zC
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCazEXSQAKCRClnaRgsZWL
+9o7oAP9C9mtkWYaOGFqqPZ4gPg7kENg56NwOVWUu1L+PxLNrXwD8DoTZQW6A55kR
+mPmjz5KHN6M6bb622+NaSUSw+tIacQ0=
+=0YhF
 -----END PGP SIGNATURE-----

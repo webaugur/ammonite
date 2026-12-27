@@ -2817,3 +2817,43 @@ Description: Ammonite OS Live ISO ZFS-root installer
  pools, boot environments, Time Slider, zram, and direct-EFI UKI boot.
  Intended for Live ISO images rather than installed systems.
 
+Package: ammonite-apt-proxy
+Version: 0.1.1-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 56
+Depends: avahi-utils, python3, iproute2
+Filename: pool/main/a/ammonite-apt-proxy/ammonite-apt-proxy_0.1.1-1_all.deb
+Size: 15284
+MD5sum: 89169705800cba65c4ea26ef31663820
+SHA1: f74a7d4ec1339e4f1826c931ce2502fa1381aca2
+SHA256: 4dd01173ae2f8d781077aa1b4fc087de59847fa180e7c6da7056e30aa701d33b
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Automatic discovery of a local LAN APT cache
+ Discovers an APT cache over Avahi and uses it only on a private RFC 1918 IPv4 address. Falls back to direct downloads when no cache is available.
+
+Package: ammonite-desktop
+Version: 0.4.28-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 96
+Depends: ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.2.0-1), ammonite-shell (>= 0.4.16-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-5), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny, ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Conflicts: initramfs-tools, zfs-initramfs, casper
+Enhances: ammonite-shell
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.28-1_all.deb
+Size: 30792
+MD5sum: e9a139e406281d12d655c6b51a5a1fc5
+SHA1: 42acd0a33b058f6ae82fa26b0e72d43e30294a54
+SHA256: c068b80d65e5026e73a5c30db7017b5cb7010cac3053cba30152e0255fb419da
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+
