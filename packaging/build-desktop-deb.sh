@@ -8,7 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-desktop
-UPSTREAM=0.4.28
+UPSTREAM=0.4.29
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 # --desktop / --close-desktop were added in ammonite-shell 0.4.0-1; the
 # transporter beam-in this package turns on at login was ported from the boot
@@ -52,6 +52,22 @@ for u in grub-initrd-fallback.service grub2-common.service lvm2-monitor.service 
          wpa_supplicant.service; do
   ln -s /dev/null "$ROOT/etc/systemd/system/$u"
 done
+
+# 2026-12-27 (webaugur/ammonite#69): wpa_supplicant.service is intentionally masked
+# above to disable Wi-Fi at boot. Tell NetworkManager not to manage Wi-Fi devices so
+# machines with a Wi-Fi adapter (such as Thumper's unused USB dongle) do not loop
+# retrying D-Bus activation of the masked wpa_supplicant service on every boot/resume.
+# Uses a [device-*] section instead of [keyfile] unmanaged-devices so Ubuntu's
+# /usr/lib/NetworkManager/conf.d/10-globally-managed-devices.conf is not clobbered.
+mkdir -p "$ROOT/etc/NetworkManager/conf.d"
+cat > "$ROOT/etc/NetworkManager/conf.d/90-ammonite-unmanaged-wifi.conf" <<'EOF'
+# ammonite-desktop (webaugur/ammonite#69): wpa_supplicant.service is masked to
+# disable Wi-Fi at boot; keep NetworkManager from managing Wi-Fi devices so it
+# does not repeatedly try to D-Bus-activate the masked wpa_supplicant service.
+[device-ammonite-unmanaged-wifi]
+match-device=type:wifi
+managed=0
+EOF
 cat > "$ROOT/etc/apt/preferences.d/ammonite-desktop-ssh-only-files.pref" <<'EOF'
 # ammonite-desktop: inbound filesystem access only over SSH and encrypted tunnels.
 # Never install SMB/NFS server, discovery or mount daemons (client libraries stay).
@@ -187,6 +203,9 @@ if [ "$1" = configure ]; then
       lvm2-monitor.service gpu-manager.service cups.service cups.socket cups.path \
       cups-browsed.service wpa_supplicant.service >/dev/null 2>&1 || true
   fi
+  if [ -d /run/systemd/system ] && command -v nmcli >/dev/null 2>&1; then
+    nmcli general reload conf >/dev/null 2>&1 || true
+  fi
   left=
   for p in samba samba-common-bin wsdd nfs-common nfs-kernel-server rpcbind; do
     if [ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null || true)" = installed ]; then
@@ -240,6 +259,18 @@ sh -n "$ROOT/DEBIAN/postinst"
 
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
+$PKG (0.4.29-1) stable; urgency=medium
+
+  * Ship /etc/NetworkManager/conf.d/90-ammonite-unmanaged-wifi.conf
+    ([device-ammonite-unmanaged-wifi] match-device=type:wifi, managed=0) and
+    reload NetworkManager config in postinst so machines with a Wi-Fi adapter
+    no longer loop retrying D-Bus activation of the intentionally masked
+    wpa_supplicant.service (webaugur/ammonite#69).
+  * Require ammonite-top-menubar (>= 2.2-12) for the no-Bluetooth-hardware fix
+    (webaugur/ammonite-top-menubar#11) and Power -> Wake submenu.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
 $PKG (0.4.28-1) stable; urgency=medium
 
   * Depend on midisport-firmware (Ubuntu multiverse) so M-Audio MidiSport USB
@@ -337,7 +368,7 @@ $PKG (0.4.17-1) stable; urgency=medium
 
 $PKG (0.4.16-1) stable; urgency=medium
 
-  * Depend on ammonite-chrome (>= 0.2.9-1), ammonite-top-menubar (>= 2.2-5) and
+  * Depend on ammonite-chrome (>= 0.2.9-1), ammonite-top-menubar (>= 2.2-12) and
     ammonite-themes-unix (>= 0.1.0-1) so fresh installs and the Live ISO get the
     dynamic Light/Dark switching (GTK4/GTK3 clan palettes, top bar, menus, dock).
 
