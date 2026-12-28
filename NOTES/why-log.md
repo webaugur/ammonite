@@ -459,3 +459,5 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
 ## 2026-12-27 — ammonite-ssh-config 0.1.0-1 & ammonite-desktop 0.4.35-1 (#68)
 - **Why**: David asked to build milestone 1 of ammonite-ssh-config, a Rust GNOME app for local SSH key management.
 - **Change**: ammonite-desktop 0.4.35-1 depends on ammonite-ssh-config (>= 0.1.0-1), so installed systems and the next Live ISO respin include it. The Live ISO respin script installs the newest package of every non-excluded package in the APT pool. No manual ISO injection.
+
+- 2026-12-27 — Published and verified ammonite-ssh-config 0.1.0-1 and ammonite-desktop 0.4.35-1 in APT gh-pages commit d24507214. All 135 previous .debs preserved (137 total). Live HTTP 200, SHA-256, and GPG checks passed. Five integration tests passed; isolated GUI test created a key and displayed both key lists. No local installation and no ISO rebuild.
