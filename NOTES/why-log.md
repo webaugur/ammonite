@@ -477,3 +477,5 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
 ## 2026-12-28 — ammonite-ssh-config 0.3.0-1, ammonite-top-menubar 2.2-14 & ammonite-desktop 0.4.38-1
 - **Why**: David could not distribute a key to Thumper while it was in deep sleep and asked for automatic waking and MAC addresses stored in SSH config.
 - **Change**: ammonite-desktop requires both updated packages so they share the # ammonite-mac entries in ~/.ssh/config.
+
+- 2026-12-28 — Published and verified ammonite-ssh-config 0.3.0-1 (9ca9de8), ammonite-top-menubar 2.2-14 (3727338), and ammonite-desktop 0.4.38-1 (a48b978cd) in APT gh-pages commit e6bbbde5c. All 141 previous .debs preserved (144 total). Live HTTP 200, SHA-256, and GPG checks passed. 21 menubar tests and 13 SSH app tests passed; isolated GUI showed MAC addresses and the optional MAC field. No local installation and no ISO rebuild.
