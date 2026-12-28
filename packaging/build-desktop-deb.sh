@@ -270,7 +270,7 @@ $PKG ($DEBVER) stable; urgency=medium
 
  -- David L Norris <dave@webaugur.com>  $(date -R)
 
-$PKG ($DEBVER) stable; urgency=medium
+$PKG (0.4.32-1) stable; urgency=medium
 
   * Enable Ammonite Sound Nanny, Help (including its top-bar button), Dumper
     and TV Remote by default alongside the top menubar, for Live ISO and
