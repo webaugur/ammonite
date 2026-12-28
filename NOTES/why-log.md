@@ -465,3 +465,5 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
 ## 2026-12-27 — ammonite-ssh-config 0.2.0-1 & ammonite-desktop 0.4.36-1 (#68)
 - **Why**: David asked for a Hosts tab to discover SSH servers and to regenerate and redistribute keys. Avahi is the only automatic discovery; subnet scanning starts only when the user clicks Scan Network.
 - **Change**: ammonite-desktop requires ammonite-ssh-config 0.2.0-1. That package announces SSH through /etc/avahi/services/ammonite-ssh.service, because OpenSSH did not advertise itself. Manual hosts are saved separately, preserving ~/.ssh/config.
+
+- 2026-12-27 — Published and verified ammonite-ssh-config 0.2.0-1 (cebfa2a) and ammonite-desktop 0.4.36-1 (054786eed) in APT gh-pages commit ac6aafca8. All 137 previous .debs preserved (139 total). Live HTTP 200, SHA-256, and GPG checks passed. Eight integration tests passed, including distribution and rotation against a throwaway local sshd. Isolated GUI showed saved, SSH config, and Avahi hosts at 1366x768. No local installation and no ISO rebuild.
