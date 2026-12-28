@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for Brave browser installation or removal
+
+[Path]
+PathChanged=/usr/share/applications/brave-browser.desktop
+Unit=ammonite-brave-sync.service
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,7 @@
+[Unit]
+Description=Update Ammonite Brave desktop launcher and dash pin
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ammonite-brave --sync

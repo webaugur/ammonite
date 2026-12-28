@@ -1,0 +1,269 @@
+#!/usr/bin/python3 -I
+# Ammonite Brave launcher: install Brave on demand, then open it as the user.
+import fcntl
+import importlib.machinery
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+sys.dont_write_bytecode = True
+import threading
+from pathlib import Path
+
+HELPER = "/usr/libexec/ammonite-brave-system"
+INSTALLER_ID = "ammonite-brave.desktop"
+BRAVE_ID = "brave-browser.desktop"
+
+
+def load_helper():
+    path = Path(__file__).resolve().parent / "ammonite-brave-system"
+    if not path.is_file():
+        path = Path(HELPER)
+    loader = importlib.machinery.SourceFileLoader("ammonite_brave_system", str(path))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+H = load_helper()
+
+
+def home():
+    return Path(os.environ.get("HOME") or str(Path.home()))
+
+
+def state_dir():
+    base = os.environ.get("XDG_STATE_HOME")
+    return (Path(base) if base else home() / ".local/state") / "ammonite"
+
+
+def desktop_dir():
+    cfg = Path(os.environ.get("XDG_CONFIG_HOME") or str(home() / ".config"))
+    f = cfg / "user-dirs.dirs"
+    if f.is_file():
+        for line in f.read_text(errors="replace").splitlines():
+            if line.startswith("XDG_DESKTOP_DIR="):
+                value = line.split("=", 1)[1].strip().strip('"')
+                if value.startswith("$HOME"):
+                    value = str(home()) + value[5:]
+                if value.startswith("/"):
+                    return Path(value)
+    return home() / "Desktop"
+
+
+def updated_favorites(favorites, initialized, previous_installed, is_installed):
+    fav = list(favorites)
+    target = BRAVE_ID if is_installed else INSTALLER_ID
+    other = INSTALLER_ID if is_installed else BRAVE_ID
+    if not initialized:
+        if target not in fav and other not in fav:
+            fav.append(target)
+    if not initialized or previous_installed != is_installed:
+        if other in fav:
+            result = []
+            for item in fav:
+                item = target if item == other else item
+                if item == target and item in result:
+                    continue
+                result.append(item)
+            fav = result
+    return fav
+
+
+def set_custom_icon(path, icon):
+    if not icon.startswith("/"):
+        return
+    try:
+        import gi
+        gi.require_version("Gio", "2.0")
+        from gi.repository import Gio
+        f = Gio.File.new_for_path(str(path))
+        uri = Path(icon).as_uri()
+        try:
+            info = f.query_info("metadata::custom-icon", Gio.FileQueryInfoFlags.NONE, None)
+            if info.get_attribute_string("metadata::custom-icon") == uri:
+                return
+        except Exception:
+            pass
+        f.set_attribute_string("metadata::custom-icon", uri, Gio.FileQueryInfoFlags.NONE, None)
+    except Exception as e:
+        print("ammonite-brave: could not set desktop icon: " + str(e), file=sys.stderr)
+
+
+def get_settings():
+    import gi
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio
+    return Gio.Settings.new("org.gnome.shell")
+
+
+def sync_user(settings=None):
+    if os.geteuid() == 0:
+        return
+    sd = state_dir()
+    sd.mkdir(parents=True, exist_ok=True)
+    with open(sd / "brave-launcher.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        sf = sd / "brave-launcher.json"
+        state = json.loads(sf.read_text()) if sf.exists() else {}
+        initialized = bool(state.get("initialized"))
+        is_installed = H.installed()
+        d = desktop_dir()
+        if d != home():
+            target = d / "Brave.desktop"
+            content = H.launcher_content(is_installed)
+            if not initialized and not target.exists() and not target.is_symlink():
+                d.mkdir(parents=True, exist_ok=True)
+                H.atomic_write(target, content, 0o755)
+            if target.is_file() and not target.is_symlink():
+                current = H.parse_desktop(target)
+                if current.get("X-Ammonite-Brave") == "true":
+                    if target.read_text() != content:
+                        H.atomic_write(target, content, 0o755)
+                    set_custom_icon(target, H.parse_desktop(target).get("Icon", ""))
+
+        if settings is None:
+            settings = get_settings()
+        if settings.is_writable("favorite-apps"):
+            old = list(settings.get_strv("favorite-apps"))
+            new = updated_favorites(old, initialized, bool(state.get("installed")), is_installed)
+            if new != old:
+                settings.set_strv("favorite-apps", new)
+                import gi
+                gi.require_version("Gio", "2.0")
+                from gi.repository import Gio
+                Gio.Settings.sync()
+        H.atomic_write(sf, json.dumps({"initialized": True, "installed": is_installed}) + "\n")
+
+
+def privilege_command():
+    # The Live ISO user has no password; use its existing passwordless sudo.
+    try:
+        live = "rd.live.image" in Path("/proc/cmdline").read_text().split()
+    except OSError:
+        live = False
+    if live and Path("/etc/sudoers.d/90-ammonite-live").is_file():
+        r = subprocess.run(["/usr/bin/sudo", "-n", "-l", HELPER, "install"],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+        if r.returncode == 0:
+            return ["/usr/bin/sudo", "-n", "--", HELPER, "install"], True
+    return ["/usr/bin/pkexec", HELPER, "install"], False
+
+
+def open_brave(args):
+    cmd = ["/usr/bin/brave-browser"] + list(args)
+    subprocess.Popen(cmd, stdin=subprocess.DEVNULL, start_new_session=True)
+
+
+def run_install():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk, GLib
+
+    command, live = privilege_command()
+    if live:
+        dialog = Gtk.MessageDialog(
+            transient_for=None, modal=True, message_type=Gtk.MessageType.QUESTION,
+            buttons=Gtk.ButtonsType.OK_CANCEL,
+            text="Install Brave from Brave's official repository?")
+        dialog.format_secondary_text("Brave will be downloaded and installed, then opened.")
+        response = dialog.run()
+        dialog.destroy()
+        if response != Gtk.ResponseType.OK:
+            return 1
+
+    window = Gtk.Window(title="Install Brave")
+    window.set_default_size(440, 140)
+    window.set_position(Gtk.WindowPosition.CENTER)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+    box.set_border_width(20)
+    label = Gtk.Label(label="Installing Brave from Brave's official repository…")
+    label.set_line_wrap(True)
+    bar = Gtk.ProgressBar()
+    box.pack_start(label, True, True, 0)
+    box.pack_start(bar, False, False, 0)
+    window.add(box)
+    window.connect("delete-event", lambda *_: True)
+    window.show_all()
+
+    result = {"code": 1, "log": ""}
+
+    def worker():
+        try:
+            proc = subprocess.Popen(command, stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, errors="replace")
+            lines = []
+            for line in proc.stdout:
+                lines.append(line)
+                lines = lines[-80:]
+            result["code"] = proc.wait()
+            result["log"] = "".join(lines)
+        except Exception as e:
+            result["log"] = str(e)
+        GLib.idle_add(Gtk.main_quit)
+
+    def pulse():
+        bar.pulse()
+        return True
+
+    timer = GLib.timeout_add(120, pulse)
+    threading.Thread(target=worker, daemon=True).start()
+    Gtk.main()
+    GLib.source_remove(timer)
+    window.destroy()
+
+    if result["code"] == 0 and H.installed():
+        return 0
+    if result["code"] in (126, 127) and not H.installed():
+        # Authentication was cancelled or could not be obtained.
+        if result["code"] == 126:
+            return 1
+    log = state_dir() / "brave-install.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text(result["log"])
+    dialog = Gtk.MessageDialog(
+        transient_for=None, modal=True, message_type=Gtk.MessageType.ERROR,
+        buttons=Gtk.ButtonsType.CLOSE, text="Brave was not installed.")
+    dialog.format_secondary_text("You can click the Brave launcher to try again.\nDetails: " + str(log))
+    dialog.run()
+    dialog.destroy()
+    return 1
+
+
+def main():
+    args = sys.argv[1:]
+    if args == ["--sync"]:
+        sync_user()
+        return 0
+    if H.installed():
+        try:
+            sync_user()
+        except Exception as e:
+            print("ammonite-brave: " + str(e), file=sys.stderr)
+        open_brave(args)
+        return 0
+
+    sd = state_dir()
+    sd.mkdir(parents=True, exist_ok=True)
+    with open(sd / "brave-install.lock", "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0
+        code = run_install()
+        if code:
+            return code
+        try:
+            sync_user()
+        except Exception as e:
+            print("ammonite-brave: " + str(e), file=sys.stderr)
+        open_brave(args)
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

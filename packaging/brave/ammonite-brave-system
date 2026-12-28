@@ -1,0 +1,331 @@
+#!/usr/bin/python3 -I
+# Root-side repository, MIME and installation helper for ammonite-brave.
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path("/")
+BRAVE_HOST = "brave-browser-apt-release.s3.brave.com"
+MIMES = ["text/html", "application/xhtml+xml", "x-scheme-handler/http",
+         "x-scheme-handler/https", "x-scheme-handler/about"]
+
+
+def p(path):
+    return ROOT / path.lstrip("/")
+
+
+def atomic_write(path, data, mode=0o644):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(data, str):
+        data = data.encode()
+    fd, tmp = tempfile.mkstemp(prefix="." + path.name + ".", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def exists(path):
+    return path.exists() or path.is_symlink()
+
+
+def installed():
+    r = subprocess.run(["/usr/bin/dpkg-query", "-W", "-f=$" + "{Status}", "brave-browser"],
+                       text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return r.returncode == 0 and r.stdout.strip() == "install ok installed" \
+        and p("/usr/share/applications/brave-browser.desktop").is_file()
+
+
+def owner(path):
+    r = subprocess.run(["/usr/bin/dpkg-query", "-S", "/" + str(path.relative_to(ROOT))],
+                       text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def state_load(name):
+    f = p("/var/lib/ammonite-brave/" + name)
+    if f.exists():
+        return json.loads(f.read_text())
+    return {}
+
+
+def state_save(name, data):
+    atomic_write(p("/var/lib/ammonite-brave/" + name), json.dumps(data, indent=2) + "\n")
+
+
+def active_brave_sources():
+    files = [p("/etc/apt/sources.list")]
+    d = p("/etc/apt/sources.list.d")
+    if d.is_dir():
+        files += sorted(f for f in d.iterdir() if f.suffix in (".list", ".sources"))
+    found = []
+    for f in files:
+        if f.is_file():
+            for line in f.read_text(errors="replace").splitlines():
+                if BRAVE_HOST in line.split("#", 1)[0]:
+                    found.append(f)
+                    break
+    return found
+
+
+def setup_repo():
+    share = p("/usr/share/ammonite-brave")
+    key = p("/usr/share/keyrings/brave-browser-archive-keyring.gpg")
+    src = p("/etc/apt/sources.list.d/brave-browser-release.sources")
+    state = state_load("repo.json")
+    existing = active_brave_sources()
+
+    # These official paths are generated, not owned by ammonite-brave:
+    # brave-keyring owns the official keyring and can take over the identical file.
+    if not existing or src in existing:
+        if not exists(key):
+            data = (share / "brave-browser-archive-keyring.gpg").read_bytes()
+            atomic_write(key, data)
+            state["key_created"] = True
+
+    if not existing and not exists(src):
+        atomic_write(src, (share / "brave-browser-release.sources").read_bytes())
+        state["source_created"] = True
+    state_save("repo.json", state)
+
+
+def parse_desktop(path):
+    result = {}
+    section = None
+    if not path.is_file():
+        return result
+    for line in path.read_text(errors="replace").splitlines():
+        if line.startswith("["):
+            section = line.strip()
+        elif section == "[Desktop Entry]" and "=" in line and not line.startswith("#"):
+            k, v = line.split("=", 1)
+            result[k] = v
+    return result
+
+
+def brave_icon():
+    icon = parse_desktop(p("/usr/share/applications/brave-browser.desktop")).get("Icon", "")
+    if icon.startswith("/") and p(icon).is_file():
+        return icon
+    for candidate in ["/opt/brave.com/brave/product_logo_256.png",
+                      "/opt/brave.com/brave/product_logo_128.png"]:
+        if p(candidate).is_file():
+            return candidate
+    return icon or "brave-browser"
+
+
+def launcher_content(is_installed):
+    icon = brave_icon() if is_installed else "/usr/share/ammonite-brave/web-browser.svg"
+    lines = [
+        "[Desktop Entry]",
+        "Type=Application",
+        "Name=Brave" if is_installed else "Name=Install Brave",
+        "GenericName=Web Browser",
+        "Comment=Open Brave" if is_installed else "Comment=Install Brave from Brave's official repository",
+        "Exec=/usr/bin/ammonite-brave %U",
+        "Icon=" + icon,
+        "Terminal=false",
+        "Categories=Network;WebBrowser;",
+        "StartupWMClass=Brave-browser",
+        "X-Ammonite-Brave=true",
+    ]
+    if is_installed:
+        lines.append("NoDisplay=true")
+    return "\n".join(lines) + "\n"
+
+
+def mime_get(text, key):
+    section = None
+    value = None
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("[") and s.endswith("]"):
+            section = s
+        elif section == "[Default Applications]" and "=" in line and not s.startswith("#"):
+            k, v = line.split("=", 1)
+            if k.strip() == key:
+                value = v
+    return value
+
+
+def mime_set(text, changes):
+    lines = text.splitlines(keepends=True)
+    out = []
+    section = None
+    seen = set()
+    found_section = False
+
+    def append_missing():
+        for k, v in changes.items():
+            if k not in seen and v is not None:
+                if out and not out[-1].endswith("\n"):
+                    out[-1] += "\n"
+                out.append(k + "=" + v + "\n")
+                seen.add(k)
+
+    for line in lines:
+        s = line.strip()
+        if s.startswith("[") and s.endswith("]"):
+            if section == "[Default Applications]":
+                append_missing()
+            section = s
+            if section == "[Default Applications]":
+                found_section = True
+            out.append(line)
+            continue
+        if section == "[Default Applications]" and "=" in line and not s.startswith("#"):
+            k = line.split("=", 1)[0].strip()
+            if k in changes:
+                if k not in seen and changes[k] is not None:
+                    out.append(k + "=" + changes[k] + "\n")
+                seen.add(k)
+                continue
+        out.append(line)
+    if section == "[Default Applications]":
+        append_missing()
+    elif not found_section and any(v is not None for v in changes.values()):
+        if out and not out[-1].endswith("\n"):
+            out[-1] += "\n"
+        out.append("[Default Applications]\n")
+        append_missing()
+    return "".join(out)
+
+
+def sync_system(force_remove=False):
+    is_installed = False if force_remove else installed()
+    mime = p("/etc/xdg/mimeapps.list")
+    text = mime.read_text() if mime.exists() else ""
+    state = state_load("mime.json")
+    if is_installed:
+        if state.get("active"):
+            # Apply only when Brave becomes installed; preserve later admin changes.
+            new = text
+        else:
+            previous = {key: mime_get(text, key) for key in MIMES}
+            state_save("mime.json", {"active": True, "previous": previous})
+            new = mime_set(text, {key: "brave-browser.desktop" for key in MIMES})
+    else:
+        new = text
+        if state.get("active"):
+            changes = {}
+            for key, old in state.get("previous", {}).items():
+                if mime_get(text, key) == "brave-browser.desktop":
+                    changes[key] = old
+            new = mime_set(text, changes)
+            state_save("mime.json", {})
+    if new != text:
+        atomic_write(mime, new)
+
+    if not force_remove:
+        content = launcher_content(is_installed)
+        app = p("/usr/share/applications/ammonite-brave.desktop")
+        if app.parent.is_dir() and (not app.exists() or app.read_text() != content):
+            atomic_write(app, content)
+        skel = p("/etc/skel/Desktop/Brave.desktop")
+        if skel.parent.is_dir() and (not skel.exists() or skel.read_text() != content):
+            atomic_write(skel, content, 0o755)
+
+
+def remove_integration():
+    sync_system(force_remove=True)
+    state = state_load("repo.json")
+    share = p("/usr/share/ammonite-brave")
+    src = p("/etc/apt/sources.list.d/brave-browser-release.sources")
+    key = p("/usr/share/keyrings/brave-browser-archive-keyring.gpg")
+    # Keep the repository if Brave itself remains installed, so it still updates.
+    if installed():
+        return
+    if state.get("source_created") and src.is_file() and not src.is_symlink():
+        if src.read_bytes() == (share / "brave-browser-release.sources").read_bytes():
+            src.unlink()
+    if state.get("key_created") and key.is_file() and not key.is_symlink() and not owner(key):
+        if key.read_bytes() == (share / "brave-browser-archive-keyring.gpg").read_bytes():
+            key.unlink()
+    state_save("repo.json", {})
+
+
+def run(cmd, env):
+    print("+ " + " ".join(cmd), flush=True)
+    r = subprocess.run(cmd, env=env, stdin=subprocess.DEVNULL)
+    if r.returncode:
+        raise SystemExit(r.returncode)
+
+
+def candidate_from_brave(output):
+    candidate = None
+    for line in output.splitlines():
+        s = line.strip()
+        if s.startswith("Candidate:"):
+            candidate = s.split(":", 1)[1].strip()
+    if not candidate or candidate == "(none)":
+        return False
+    in_candidate = False
+    for line in output.splitlines():
+        s = line.strip()
+        if s.startswith("*** "):
+            s = s[4:].strip()
+        parts = s.split()
+        if len(parts) == 2 and parts[1].lstrip("-").isdigit():
+            in_candidate = parts[0] == candidate
+        elif in_candidate and ("https://" + BRAVE_HOST) in s:
+            return True
+    return False
+
+
+def install():
+    setup_repo()
+    env = os.environ.copy()
+    env.update({"DEBIAN_FRONTEND": "noninteractive", "LC_ALL": "C",
+                "PATH": "/usr/sbin:/usr/bin:/sbin:/bin"})
+    # An unrelated repository failure should not prevent installing Brave;
+    # verify below that the selected Brave package comes from Brave itself.
+    subprocess.run(["/usr/bin/apt-get", "-o", "DPkg::Lock::Timeout=120", "update"],
+                   env=env, stdin=subprocess.DEVNULL)
+    policy = subprocess.run(["/usr/bin/apt-cache", "policy", "brave-browser"],
+                            env=env, text=True, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT)
+    print(policy.stdout, flush=True)
+    if policy.returncode or not candidate_from_brave(policy.stdout):
+        print("Brave is not available from its official repository. Check the network connection.",
+              file=sys.stderr, flush=True)
+        raise SystemExit(1)
+    run(["/usr/bin/apt-get", "-y", "--no-install-recommends", "--no-remove",
+         "-o", "DPkg::Lock::Timeout=120",
+         "-o", "Dpkg::Options::=--force-confdef",
+         "-o", "Dpkg::Options::=--force-confold",
+         "install", "brave-browser"], env)
+    sync_system()
+    if not installed():
+        raise SystemExit(1)
+
+
+def main():
+    if os.geteuid() != 0:
+        print("This helper must run as root.", file=sys.stderr)
+        return 1
+    if len(sys.argv) != 2:
+        return 2
+    action = sys.argv[1]
+    if action == "install":
+        install()
+    elif action == "configure":
+        setup_repo()
+        sync_system()
+    elif action == "sync":
+        sync_system()
+    elif action == "remove":
+        remove_integration()
+    else:
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

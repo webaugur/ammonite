@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Install Brave
+GenericName=Web Browser
+Comment=Install Brave from Brave's official repository
+Exec=/usr/bin/ammonite-brave %U
+Icon=/usr/share/ammonite-brave/web-browser.svg
+Terminal=false
+Categories=Network;WebBrowser;
+StartupWMClass=Brave-browser
+X-Ammonite-Brave=true

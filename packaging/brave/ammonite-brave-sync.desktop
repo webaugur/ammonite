@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Ammonite Brave launcher setup
+Exec=/usr/bin/ammonite-brave --sync
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
