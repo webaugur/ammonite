@@ -473,3 +473,7 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
 - **Change**: ammonite-desktop requires ammonite-ssh-config 0.2.1-1 (d20c036), which releases the borrow before updating the status, so upgrades and the next Live ISO respin include the fix.
 
 - 2026-12-28 — Published and verified ammonite-ssh-config 0.2.1-1 (d20c036) and ammonite-desktop 0.4.37-1 (7e499fb0c) in APT gh-pages commit 072b46956, fixing webaugur/ammonite-ssh-config#1. All 139 previous .debs preserved (141 total). Live HTTP 200, SHA-256, and GPG checks passed. One new regression unit test and eight integration tests passed. The crash reproduced in sandbox-gui on 0.2.0-1; the fixed package survived seven checkbox clicks and updated the selection status correctly. No local installation and no ISO rebuild.
+
+## 2026-12-28 — ammonite-ssh-config 0.3.0-1, ammonite-top-menubar 2.2-14 & ammonite-desktop 0.4.38-1
+- **Why**: David could not distribute a key to Thumper while it was in deep sleep and asked for automatic waking and MAC addresses stored in SSH config.
+- **Change**: ammonite-desktop requires both updated packages so they share the # ammonite-mac entries in ~/.ssh/config.
