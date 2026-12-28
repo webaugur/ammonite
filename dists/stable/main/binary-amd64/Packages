@@ -3174,3 +3174,44 @@ MD5sum: 464fab298c68b4c1d835fdd2ca5f1240
 SHA1: d556178219c2120980865765e4f765c395262e5b
 SHA256: 2d808d5a9ceac952b52a4059cb14d396bfa369267c782b729eade378240216c2
 
+Package: ammonite-ssh-config
+Version: 0.1.0-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 892
+Depends: libadwaita-1-0 (>= 1.7~alpha), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgtk-4-1 (>= 4.9.2), openssh-client, adwaita-icon-theme
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-ssh-config
+Description: SSH key manager for the Ammonite desktop
+ Create, import, list, rotate, and remove SSH keys, and manage which public
+ keys are authorized to sign in to the local user's account.
+Filename: pool/main/a/ammonite-ssh-config/ammonite-ssh-config_0.1.0-1_amd64.deb
+Size: 322144
+MD5sum: 63630cd0cd555575cb1616f9b22b2ae2
+SHA1: dc9fe966c0fea22ce109a190396889d67b2fdc15
+SHA256: 7f0888eff82d5b06e8be3835eb21b4d18f8a653a18111c7fd4f0fb64a6e9689d
+
+Package: ammonite-desktop
+Version: 0.4.35-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 100
+Depends: ammonite-ssh-config (>= 0.1.0-1), ammonite-brave (>= 0.1.0-1), ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.3.0-1), ammonite-shell (>= 0.4.19-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-13), ammonite-dumper (>= 0.2.0-1), ammonite-tv-remote (>= 0.1.2-1), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny (>= 0.2.1-1), ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Conflicts: initramfs-tools, zfs-initramfs, casper
+Enhances: ammonite-shell
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.35-1_all.deb
+Size: 32144
+MD5sum: 51d55f76e11d21dddb29f4cca18cda94
+SHA1: 14ded4da4acff4de670c06fdffb5a2314cd7f8c1
+SHA256: dc11debeae127c8845c58048ee872891927097a13c840d1535da00cfcd7f9dbb
+
