@@ -461,3 +461,7 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
 - **Change**: ammonite-desktop 0.4.35-1 depends on ammonite-ssh-config (>= 0.1.0-1), so installed systems and the next Live ISO respin include it. The Live ISO respin script installs the newest package of every non-excluded package in the APT pool. No manual ISO injection.
 
 - 2026-12-27 — Published and verified ammonite-ssh-config 0.1.0-1 and ammonite-desktop 0.4.35-1 in APT gh-pages commit d24507214. All 135 previous .debs preserved (137 total). Live HTTP 200, SHA-256, and GPG checks passed. Five integration tests passed; isolated GUI test created a key and displayed both key lists. No local installation and no ISO rebuild.
+
+## 2026-12-27 — ammonite-ssh-config 0.2.0-1 & ammonite-desktop 0.4.36-1 (#68)
+- **Why**: David asked for a Hosts tab to discover SSH servers and to regenerate and redistribute keys. Avahi is the only automatic discovery; subnet scanning starts only when the user clicks Scan Network.
+- **Change**: ammonite-desktop requires ammonite-ssh-config 0.2.0-1. That package announces SSH through /etc/avahi/services/ammonite-ssh.service, because OpenSSH did not advertise itself. Manual hosts are saved separately, preserving ~/.ssh/config.
