@@ -3128,3 +3128,49 @@ Size: 31540
 MD5sum: 0e7bc4eae47a65aa98612bb99d63529b
 SHA1: c9124e33d260847997246e3f94e53d3d1d49524a
 SHA256: 715f424c798292aabcbd287c19e7b112bb791822c96367532361ef0913cec0dd
+
+Package: ammonite-shell
+Version: 0.4.19-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 9182
+Depends: libadwaita-1-0 (>= 1.7~alpha), libc6 (>= 2.38), libcairo2 (>= 1.2.4), libcloudproviders0 (>= 0.2.5), libgdk-pixbuf-2.0-0 (>= 2.25.2), libglib2.0-0t64 (>= 2.83.0), libglycin-2-0 (>= 2.0~beta), libglycin-gtk4-2-0 (>= 2.0~beta), libgnome-autoar-0-0 (>= 0.4.0), libgnome-desktop-4-2t64 (>= 42~beta), libgraphene-1.0-0 (>= 1.5.4), libgtk-4-1 (>= 4.19.3), libicu78 (>= 78.1-1~), libnautilus-extension4 (>= 43~beta), libpango-1.0-0 (>= 1.37.5), libportal-gtk4-1 (>= 0.5), libportal1 (>= 0.7), libselinux1 (>= 3.1~), libsqlite3-0 (>= 3.5.9), libtinysparql-3.0-0 (>= 3.8.1), libwayland-client0 (>= 1.20.0), libx11-6, gsettings-desktop-schemas, gvfs, libglib2.0-bin, dconf-gsettings-backend | gsettings-backend, nautilus-data, desktop-file-utils, hicolor-icon-theme, shared-mime-info
+Recommends: zfsutils-linux
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial file manager (GNOME 2 style Nautilus fork)
+ Ammonite is a fork of GNOME Files (Nautilus 50) that restores the classic
+ GNOME 2 spatial file-manager experience: one window per folder, a classic
+ menu bar, a status bar, freeform icon positioning, per-folder colors and
+ patterns, and an emblems picker. It installs side by side with stock
+ Nautilus as /usr/bin/ammonite-shell.
+Filename: pool/main/a/ammonite-shell/ammonite-shell_0.4.19-1_amd64.deb
+Size: 3253644
+MD5sum: 9db7079f528547e99e27156cdac23ccb
+SHA1: f3d196cbf9229f665df80f34da2a84698a211ea3
+SHA256: 7f0d881ab922f64884af648211578de12d53fd1ecae94e0f63264f8196f90a30
+
+Package: ammonite-desktop
+Version: 0.4.34-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 25
+Depends: ammonite-brave (>= 0.1.0-1), ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.3.0-1), ammonite-shell (>= 0.4.19-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-13), ammonite-dumper (>= 0.2.0-1), ammonite-tv-remote (>= 0.1.2-1), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny (>= 0.2.1-1), ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Conflicts: initramfs-tools, zfs-initramfs, casper
+Enhances: ammonite-shell
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.34-1_all.deb
+Size: 32108
+MD5sum: 464fab298c68b4c1d835fdd2ca5f1240
+SHA1: d556178219c2120980865765e4f765c395262e5b
+SHA256: 2d808d5a9ceac952b52a4059cb14d396bfa369267c782b729eade378240216c2
+
