@@ -3087,3 +3087,44 @@ Size: 982248
 MD5sum: 1b779fefc8af5734c18d51af9d61f16d
 SHA1: 69b44526ce35b227fb151a5cdc338505a3014d32
 SHA256: 4a72f1b245e1ea2345ed44d153c0f0aae0e3ae92f6ac66fb2c53d7d66c8e60c8
+
+Package: ammonite-brave
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 96
+Depends: ammonite-apt-proxy (>= 0.1.1-1), apt, ca-certificates, pkexec | policykit-1, python3, python3-gi, gir1.2-gtk-3.0, dpkg (>= 1.17.21)
+Section: web
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: On-demand Brave browser installer for Ammonite
+ Configures Brave's official signed APT repository without installing or
+ redistributing the browser. The launcher installs Brave when requested.
+Filename: pool/main/a/ammonite-brave/ammonite-brave_0.1.0-1_all.deb
+Size: 23628
+MD5sum: e9aa6e3f521793adfd531e8732d1edf3
+SHA1: 69e3331ef815c31557e6258c9f767da314b4e446
+SHA256: a46dc5a008c89f34aea205797b74b36bc50d38dd4c9c3d1ac1a663d1e8d475d6
+
+Package: ammonite-desktop
+Version: 0.4.33-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 96
+Depends: ammonite-brave (>= 0.1.0-1), ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.3.0-1), ammonite-shell (>= 0.4.16-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-13), ammonite-dumper (>= 0.2.0-1), ammonite-tv-remote (>= 0.1.2-1), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny (>= 0.2.1-1), ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Conflicts: initramfs-tools, zfs-initramfs, casper
+Enhances: ammonite-shell
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.33-1_all.deb
+Size: 31540
+MD5sum: 0e7bc4eae47a65aa98612bb99d63529b
+SHA1: c9124e33d260847997246e3f94e53d3d1d49524a
+SHA256: 715f424c798292aabcbd287c19e7b112bb791822c96367532361ef0913cec0dd
