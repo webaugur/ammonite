@@ -3299,3 +3299,68 @@ MD5sum: 7cb7fe9cb6beaa6b4ad995d44c452496
 SHA1: dd15a9b3b2c8cd07879b5cf166eac46284567f0b
 SHA256: 8ee8fd947aa41dda459c087d9c7bce1efda7952b4e435ecabcbac81a8e7e4a96
 
+Package: ammonite-ssh-config
+Version: 0.3.0-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 1568
+Depends: libadwaita-1-0 (>= 1.7~alpha), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgtk-4-1 (>= 4.9.2), openssh-client, adwaita-icon-theme, avahi-utils, iproute2
+Recommends: avahi-daemon
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-ssh-config
+Description: SSH key manager for the Ammonite desktop
+ Create, import, list, rotate, and remove SSH keys, and manage which public
+ keys are authorized to sign in to the local user's account.
+Filename: pool/main/a/ammonite-ssh-config/ammonite-ssh-config_0.3.0-1_amd64.deb
+Size: 553812
+MD5sum: 45d01828dc1a7d486abd0d0c455944a1
+SHA1: 9df00a8faa983e59f50f963dc8b47919e83dec44
+SHA256: 6f3e9482087a77107a0d39a6b746a41459be6bd514c6f715bdbe3deebee7a491
+
+Package: ammonite-top-menubar
+Version: 2.2-14
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 2804
+Depends: gnome-shell (>= 50), libc6
+Replaces: gnome-shell-extension-top-menubar
+Conflicts: gnome-shell-extension-top-menubar
+Provides: gnome-shell-extension-top-menubar
+Section: gnome
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-top-menubar
+Description: Ammonite Top Menubar: unified Applications, Favorites, and global app menus
+ top-menubar@webaugur.com integrates the Ammonite Favorites (Places) icon at
+ 0px left, Applications menu, and the focused GTK application's exported
+ menubar (org.gtk.Menus / org.gtk.Actions) on a shared Rust D-Bus backend
+ (ammonite-menubar-daemon).
+Filename: pool/main/a/ammonite-top-menubar/ammonite-top-menubar_2.2-14_amd64.deb
+Size: 1010328
+MD5sum: f06fc517354911c946f51ca967e96c2e
+SHA1: 9c5cab47847c9e2a9b1a4f63d363d7be059d45dd
+SHA256: e9b6e31a0c3ebe902db99804aeff9249ab8db446ae1ba8253eadfe925ff3681a
+
+Package: ammonite-desktop
+Version: 0.4.38-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 100
+Depends: ammonite-ssh-config (>= 0.3.0-1), ammonite-brave (>= 0.1.0-1), ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.3.0-1), ammonite-shell (>= 0.4.19-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-14), ammonite-dumper (>= 0.2.0-1), ammonite-tv-remote (>= 0.1.2-1), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny (>= 0.2.1-1), ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Conflicts: initramfs-tools, zfs-initramfs, casper
+Enhances: ammonite-shell
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.38-1_all.deb
+Size: 32304
+MD5sum: eae4922dda505639bff7b60b635253b8
+SHA1: c5cc8c419b6d8c724e96dcf337ab8d5b4c1bc79c
+SHA256: a085684969499f3ca7bad361921c8a675e212e3eff0e28ca95e1770c0a8549f3
+
