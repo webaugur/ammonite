@@ -467,3 +467,7 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
 - **Change**: ammonite-desktop requires ammonite-ssh-config 0.2.0-1. That package announces SSH through /etc/avahi/services/ammonite-ssh.service, because OpenSSH did not advertise itself. Manual hosts are saved separately, preserving ~/.ssh/config.
 
 - 2026-12-27 — Published and verified ammonite-ssh-config 0.2.0-1 (cebfa2a) and ammonite-desktop 0.4.36-1 (054786eed) in APT gh-pages commit ac6aafca8. All 137 previous .debs preserved (139 total). Live HTTP 200, SHA-256, and GPG checks passed. Eight integration tests passed, including distribution and rotation against a throwaway local sshd. Isolated GUI showed saved, SSH config, and Avahi hosts at 1366x768. No local installation and no ISO rebuild.
+
+## 2026-12-28 — ammonite-ssh-config 0.2.1-1 & ammonite-desktop 0.4.37-1
+- **Why**: Selecting a host checkbox crashed ammonite-ssh-config 0.2.0-1 because the callback held a mutable borrow while updating the status (webaugur/ammonite-ssh-config#1).
+- **Change**: ammonite-desktop requires ammonite-ssh-config 0.2.1-1 (d20c036), which releases the borrow before updating the status, so upgrades and the next Live ISO respin include the fix.

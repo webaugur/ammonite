@@ -8,7 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-desktop
-UPSTREAM=0.4.36
+UPSTREAM=0.4.37
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 # --desktop / --close-desktop were added in ammonite-shell 0.4.0-1; the
 # transporter beam-in this package turns on at login was ported from the boot
@@ -263,6 +263,13 @@ sh -n "$ROOT/DEBIAN/postinst"
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
 $PKG ($DEBVER) stable; urgency=medium
+
+  * Require ammonite-ssh-config (>= 0.2.1-1), fixing the crash when selecting
+    a host on the Hosts tab (webaugur/ammonite-ssh-config#1).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG (0.4.36-1) stable; urgency=medium
 
   * Require ammonite-ssh-config (>= 0.2.0-1), adding the Hosts tab for
     discovering SSH servers and distributing and rotating SSH keys
@@ -587,7 +594,7 @@ Version: $DEBVER
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: ammonite-ssh-config (>= 0.2.0-1), ammonite-brave (>= 0.1.0-1), ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.3.0-1), ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-13), ammonite-dumper (>= 0.2.0-1), ammonite-tv-remote (>= 0.1.2-1), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny (>= 0.2.1-1), ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Depends: ammonite-ssh-config (>= 0.2.1-1), ammonite-brave (>= 0.1.0-1), ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.3.0-1), ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-13), ammonite-dumper (>= 0.2.0-1), ammonite-tv-remote (>= 0.1.2-1), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny (>= 0.2.1-1), ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
 Conflicts: initramfs-tools, zfs-initramfs, casper
 Enhances: ammonite-shell
 Section: utils
