@@ -8,12 +8,12 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-desktop
-UPSTREAM=0.4.33
+UPSTREAM=0.4.34
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 # --desktop / --close-desktop were added in ammonite-shell 0.4.0-1; the
 # transporter beam-in this package turns on at login was ported from the boot
 # preview in ammonite-shell 0.4.11-1.
-MINSHELL="${AMMONITE_MIN_SHELL:-0.4.16-1}"
+MINSHELL="${AMMONITE_MIN_SHELL:-0.4.19-1}"
 UUID=ammonite-desktop@webaugur.com
 SRC="$REPO/extensions/$UUID"
 ROOT="${TMPDIR:-/tmp}/ammonite-desktop-root"
@@ -263,6 +263,15 @@ sh -n "$ROOT/DEBIAN/postinst"
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
 $PKG ($DEBVER) stable; urgency=medium
+
+  * Keep hot corners active in fullscreen by default, controlled by
+    com.webaugur.ammonite.preferences hot-corners-in-fullscreen. Require
+    ammonite-shell (>= 0.4.19-1), which provides the setting and its toggle
+    in Preferences > Mutter (webaugur/ammonite#66).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG (0.4.33-1) stable; urgency=medium
 
   * Depend on ammonite-brave (>= 0.1.0-1), which configures Brave's official
     APT repository and adds an on-demand installer to the desktop and dash.

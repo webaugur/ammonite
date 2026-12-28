@@ -36,6 +36,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {StartupFade, claimInitialStartup} from './startupFade.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Background from 'resource:///org/gnome/shell/ui/background.js';
+import {HotCorner} from 'resource:///org/gnome/shell/ui/layout.js';
 import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js';
 import {WorkspaceBackground} from 'resource:///org/gnome/shell/ui/workspace.js';
 import {WorkspaceThumbnail} from 'resource:///org/gnome/shell/ui/workspaceThumbnail.js';
@@ -50,6 +51,7 @@ const SHELL_BINARY = GLib.file_test(SYSTEM_SHELL_BINARY, GLib.FileTest.IS_EXECUT
 const MAX_QUICK_FAILURES = 5;
 const PREFS_SCHEMA = 'com.webaugur.ammonite.preferences';
 const SKIP_STARTUP_KEY = 'desktop-skip-shell-startup-animation';
+const HOT_CORNERS_KEY = 'hot-corners-in-fullscreen';
 const STARTUP_FADE_MS = 550;
 
 let managed = new Set();
@@ -74,6 +76,7 @@ export default class AmmoniteDesktopExtension extends Extension {
         this._overrides = [];
         // Hide the Activities workspace-dots pill; hot corner and workspaces are unaffected.
         Main.panel.statusArea.activities?.hide();
+        this._enableHotCorners();
         this._enableOverviewBackdrop();
         this._enableOverviewRow();
         this._client = null;
@@ -143,6 +146,61 @@ export default class AmmoniteDesktopExtension extends Extension {
         } else {
             this._launch();
         }
+    }
+
+    // --- Hot corners in fullscreen (webaugur/ammonite#66) -------------------
+
+    _enableHotCorners() {
+        this._hotCornerSettings = null;
+        this._hotCornerBindings = [];
+        try {
+            const schema = Gio.SettingsSchemaSource.get_default()?.lookup(PREFS_SCHEMA, true);
+            if (schema?.has_key(HOT_CORNERS_KEY))
+                this._hotCornerSettings = new Gio.Settings({settings_schema: schema});
+        } catch (e) {
+            console.warn('Ammonite Desktop: cannot read hot corner setting: ' + e.message);
+        }
+
+        const ext = this;
+        this._override(HotCorner.prototype, '_toggleOverview',
+            orig => function (...args) {
+                if (this._monitor.inFullscreen && !Main.overview.visible &&
+                    ext._hotCornerSettings?.get_boolean(HOT_CORNERS_KEY)) {
+                    if (Main.overview.shouldToggleByCornerOrButton()) {
+                        Main.overview.toggle();
+                        if (Main.overview.animationInProgress)
+                            this._ripples.playAnimation(this._x, this._y);
+                    }
+                    return;
+                }
+                return orig.apply(this, args);
+            });
+
+        // GNOME binds _toggleOverview when constructing each HotCorner, and
+        // the corners already exist when this extension starts. The first
+        // trigger connection is the one made by HotCorner._init().
+        for (const corner of Main.layoutManager.hotCorners) {
+            const barrier = corner?._pressureBarrier;
+            const id = barrier?._signalConnectionsByName?.trigger?.[0];
+            const connection = id ? barrier._signalConnections[id] : null;
+            if (!connection)
+                continue;
+            const previous = connection.callback;
+            const replacement = function (...args) {
+                return corner._toggleOverview(...args);
+            };
+            connection.callback = replacement;
+            this._hotCornerBindings.push({connection, previous, replacement});
+        }
+    }
+
+    _disableHotCorners() {
+        for (const {connection, previous, replacement} of this._hotCornerBindings ?? []) {
+            if (connection.callback === replacement)
+                connection.callback = previous;
+        }
+        this._hotCornerBindings = [];
+        this._hotCornerSettings = null;
     }
 
     // --- Login animation ---------------------------------------------------
@@ -382,6 +440,7 @@ export default class AmmoniteDesktopExtension extends Extension {
 
     disable() {
         this._enabled = false;
+        this._disableHotCorners();
         this._startupFade?.destroy();
         this._startupFade = null;
         Main.panel.statusArea.activities?.show();

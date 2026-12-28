@@ -339,6 +339,22 @@ nautilus_mutter_settings_page_add (AdwPreferencesDialog *dialog)
     /* Tie the GSettings object's lifetime to the page. */
     g_object_set_data_full (G_OBJECT (page), "ammonite-mutter-settings", settings, g_object_unref);
 
+    {
+        g_autoptr (GSettingsSchema) desktop_schema = NULL;
+
+        desktop_schema = g_settings_schema_source_lookup (source, "com.webaugur.ammonite.preferences", TRUE);
+        if (desktop_schema != NULL && g_settings_schema_has_key (desktop_schema, "hot-corners-in-fullscreen"))
+        {
+            GSettings *desktop_settings = g_settings_new_full (desktop_schema, NULL, NULL);
+
+            g_object_set_data_full (G_OBJECT (page), "ammonite-hot-corner-settings", desktop_settings, g_object_unref);
+            g = add_group (page, _("Hot Corners"), NULL);
+            add_switch (g, desktop_settings, desktop_schema, "hot-corners-in-fullscreen",
+                        _("Hot corners are never disabled"),
+                        _("On: hot corners open Overview even when a window is fullscreen. Off: hot corners are disabled for fullscreen windows."));
+        }
+    }
+
     g = add_group (page, _("Window Placement &amp; Behavior"), MUTTER_SCHEMA);
     add_switch (g, settings, schema, "attach-modal-dialogs",
                 _("Attach Modal Dialogs"),

@@ -218,6 +218,11 @@
       <summary>Replace GNOME Shell's login zoom with a short fade</summary>
       <description>If true, the Ammonite Desktop GNOME Shell extension replaces GNOME Shell's login animation (the whole screen growing out of the middle from 75%) with a 200 ms fade, so the desktop icons can beam in. Takes effect at the next login.</description>
     </key>
+    <key type="b" name="hot-corners-in-fullscreen">
+      <default>true</default>
+      <summary>Hot corners are never disabled</summary>
+      <description>If true, the Ammonite Desktop GNOME Shell extension keeps hot corners active when a window is fullscreen. If false, GNOME Shell disables hot corners for fullscreen windows. This does not override the global org.gnome.desktop.interface enable-hot-corners setting.</description>
+    </key>
     <key name="date-time-format" enum="com.webaugur.ammonite.DateTimeFormat">
       <default>'simple'</default>
       <summary>How to display file timestamps in the views</summary>
