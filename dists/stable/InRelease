@@ -7,21 +7,21 @@ Suite: stable
 Codename: stable
 Architectures: amd64
 Components: main
-Date: Mon, 28 Dec 2026 02:25:59 GMT
+Date: Mon, 28 Dec 2026 02:41:37 GMT
 Description: Ammonite OS APT Repository
 MD5Sum:
- 16ae1e20a362a51a9b98255cb5d7c63f           167302 main/binary-amd64/Packages
- 9c2e1dbcdfeca0d0f3cf0bd15a6e898c            32135 main/binary-amd64/Packages.gz
+ 4b010004a5a59b161f1889cc283ad322           170026 main/binary-amd64/Packages
+ bf415ecbe856542be738a6c109fc142b            32386 main/binary-amd64/Packages.gz
 SHA1:
- 2c40afb182b029e20b5181288a903c087cc99a0c           167302 main/binary-amd64/Packages
- dc8e20eea72b90235aa14bb96352847040b9442e            32135 main/binary-amd64/Packages.gz
+ a31ae95c02c749e3af8342e08fa31be4d0173b77           170026 main/binary-amd64/Packages
+ e309e51b30ba7d0fcd5cc2212285f6d41895a5dd            32386 main/binary-amd64/Packages.gz
 SHA256:
- 4203ec93ad32eeaa1957e6c1d3f691c6e8cbf32e3c59923b58d286342fad6ec0           167302 main/binary-amd64/Packages
- 5e17a1403441998f210d15cfe6f377acb14054752e701fd8cfa11f750dfd4451            32135 main/binary-amd64/Packages.gz
+ 84a60cd0fce3751ae024ab5d9f124540616a38db8fb9c9c2f11ddcb45551c3b5           170026 main/binary-amd64/Packages
+ 07a3daf7fdce541002aff9655d461356885338aad8511a23c522c59ad3980164            32386 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCazHItwAKCRClnaRgsZWL
-9mypAP9lgcpmLXMPK05y5igWzdkk+qObqc87ARAmmVFSREjqFAD+NaUfvRORwGQj
-V3XSG0ylCI1A9egtJlwT/kEhtVH5hAs=
-=pUnU
+iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCazHMYQAKCRClnaRgsZWL
+9h5jAP4yhLUXOrvs7XbNsKnvy+nfmxDStVaqc+sjK/4OEjs1dwD/XnhbKhXWjD89
+PT4/yMaM4rPbNpYVf9XnDkBtlabkowk=
+=qSCS
 -----END PGP SIGNATURE-----
