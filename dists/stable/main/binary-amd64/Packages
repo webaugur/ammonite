@@ -3406,3 +3406,28 @@ Description: Graphical universal recovery root, ZFS snapshot selector, and disk 
  plus firmware flashing (fwupd, flashrom), Secure Boot/TPM tools, hardware
  diagnostics, simple benchmarks, and SAS/SCSI tools (lsscsi, sg3-utils, ledmon).
 
+Package: ammonite-live-config
+Version: 0.2.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 124
+Depends: ammonite-apt-proxy (>= 0.1.0-1), ammonite-tracker-schemas (>= 0.1.0-1), python3, python3-gi, gir1.2-glib-2.0, dconf-cli, desktop-file-utils, systemd-repart, e2fsprogs, util-linux
+Conflicts: gdm3
+Filename: pool/main/a/ammonite-live-config/ammonite-live-config_0.2.0-1_all.deb
+Size: 21312
+MD5sum: 87879fc8b8f7e50845d93d88bf7dee97
+SHA1: 9ba133d9144a3ba985ae3f0a5251c8fd724df96b
+SHA256: ad9ed9d8f9abc6fd725fa87ec3c1f32c0383c56f0000aa26c2ab3033c4eee36f
+Section: misc
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Live ISO session configuration for Ammonite OS (Live ISO only)
+ Provides the gdm3-free Wayland autologin stack (ammonite-autologin.service
+ and PAM config), D-Bus org.gnome.DisplayManager presence daemon, desktop
+ launcher icon/activation helpers, lock-screen warning suppression, Live APT
+ pins/norecommends, and NetworkManager manage-all configuration for the
+ Ammonite Live ISO, plus the 97ammonite-persist dracut module for a growable
+ persistent overlay on Live USB media.
+ .
+ Intended only for the Live ISO (and display-manager-free installs made from
+ it). Do not install on regular GDM workstations.
