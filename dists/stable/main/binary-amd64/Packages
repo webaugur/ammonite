@@ -3529,3 +3529,50 @@ Size: 18108
 MD5sum: 876682e57219365cf762521ec054d625
 SHA1: 65408440d2bf6466781b8330319474683854afd4
 SHA256: b2cf6005ec1b9f5604d63cfe5e23da2f87976752db77c05becd4a8cec516a62a
+
+Package: lan-mouse
+Version: 0.12.0-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 8868
+Depends: libadwaita-1-0 (>= 1.0.1), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgtk-4-1 (>= 4.0.0), libx11-6, libxtst6 (>= 2:1.2.5)
+Section: gnome
+Priority: optional
+Homepage: https://github.com/feschber/lan-mouse
+Description: Mouse and keyboard sharing between computers on the LAN
+ Lan Mouse is a software KVM switch: it shares one mouse and keyboard with
+ other computers on the local network. It supports Wayland on GNOME 45 and
+ later and KDE Plasma 6.1 and later (through libei and the desktop portals),
+ wlroots compositors, and X11 on the receiving end. Traffic is encrypted with
+ DTLS, and remote machines must be authorized by certificate fingerprint.
+ .
+ Listens on UDP port 4242 by default. Includes a GTK4/libadwaita window, a
+ command-line daemon mode (lan-mouse daemon) and a systemd user unit.
+Filename: pool/main/l/lan-mouse/lan-mouse_0.12.0-1_amd64.deb
+Size: 2647612
+MD5sum: 4f28ff00a33052678233cc4f33a4f0ef
+SHA1: b7d4154cd02a3dd62a5b2abfe5937be5c42fcbfa
+SHA256: 93aa39f62bd38888f436df1686f14b5ddebcdc572d826bdebb3c50e08bb7ed47
+
+Package: ammonite-desktop
+Version: 0.4.40-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 100
+Depends: ammonite-ssh-config (>= 0.3.0-1), ammonite-brave (>= 0.1.0-1), ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.3.0-1), ammonite-shell (>= 0.4.19-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-14), ammonite-dumper (>= 0.2.0-1), ammonite-tv-remote (>= 0.1.2-1), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny (>= 0.3.0-1), lan-mouse (>= 0.12.0-1), ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Conflicts: initramfs-tools, zfs-initramfs, casper
+Enhances: ammonite-shell
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.40-1_all.deb
+Size: 32432
+MD5sum: 31bb34f05bad714703cf3ad93955c8fe
+SHA1: 1a68bc1bc80bc53e5cc48f7bcbbc985b234c9253
+SHA256: 48bf880db95095cceb85107622117f52100bb73664abab27a8e996adb96ff71c
