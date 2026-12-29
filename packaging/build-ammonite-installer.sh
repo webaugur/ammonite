@@ -10,7 +10,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/packaging/installer"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-installer
-DEBVER="${AMMONITE_DEBVER:-0.1.4-1}"
+DEBVER="${AMMONITE_DEBVER:-0.1.5-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 
 bash -n "$SRC/ammonite-install"
@@ -30,8 +30,14 @@ cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
 $PKG ($DEBVER) stable; urgency=medium
 
-  * Keep the existing live user and set its password instead of creating a
-    second user account (webaugur/ammonite#67).
+  * Optional rpool special vdev on a second disk (--special-vdev), with
+    special_small_blocks=32K like Tower5810, and a non-redundancy warning.
+  * Disk picker shows model, serial, size, transport, HDD/SSD and SMART health,
+    and never preselects a disk.
+  * SMART check warns and requires explicit confirmation before installing onto
+    a disk that fails SMART (overall FAILED, or reallocated, pending or
+    offline-uncorrectable sectors), including the special vdev disk
+    (webaugur/ammonite#75).
 
  -- David L Norris <dave@webaugur.com>  $(date -R)
 EOC
@@ -46,7 +52,7 @@ Version: $DEBVER
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: zfsutils-linux, dosfstools, gdisk, efibootmgr, systemd-ukify, systemd-boot-efi, rsync, debootstrap
+Depends: zfsutils-linux, dosfstools, gdisk, efibootmgr, systemd-ukify, systemd-boot-efi, rsync, debootstrap, smartmontools
 Section: admin
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite

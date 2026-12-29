@@ -30,6 +30,14 @@
 #   ammonite-install --dry-run --disk /dev/sdX ... validate everything and print the exact plan (no root needed)
 # Options:
 #   --disk DEV             whole target disk (ALL DATA ON IT IS DESTROYED)
+#   --special-vdev DEV     optional second whole disk (usually an SSD) used as the rpool special vdev for
+#                          metadata, small files and small blocks (special_small_blocks=32K, like Tower5810).
+#                          ALL DATA ON IT IS DESTROYED. It is NOT redundant: if it dies, rpool is lost.
+#   --no-special-vdev      do not ask about a special vdev (guided mode)
+#   --list-disks           list the installable disks with model, serial, size, transport, HDD/SSD and SMART, then exit
+#   --accept-unhealthy-disk  allow a disk whose SMART health is bad (overall FAILED, or reallocated, pending or
+#                          offline-uncorrectable sectors). Without it, guided mode asks you to type the disk serial
+#                          and unattended mode (--yes) refuses.
 #   --hostname NAME        default: ammonite
 #   --user NAME            optional; must match the existing live user, which is kept (member of sudo, adm, plugdev,
 #                          netdev, audio, video, render). The installer never creates a new user.
@@ -47,7 +55,7 @@
 #   -h, --help | --version
 # 2026-12-13 Grok Bot: first version (David: "write the zfs installer. also make sure we have zram setup").
 set -euo pipefail
-VERSION=0.1.4
+VERSION=0.1.5
 export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
@@ -57,7 +65,7 @@ RUN=/run/ammonite-install
 ESP_MIB=1024; BPOOL_MIB=2048; MIN_DISK_GIB=16
 BE=ammonite
 RPOOL=rpool; BPOOL=bpool
-DISK=""; HOST=""; UNAME=""; FULLNAME=""; PASS=""; TZONE=""; SOURCE=""
+DISK=""; SPECIAL=""; SPECIAL_SET=0; NO_SPECIAL=0; LIST=0; ACCEPT_BAD=0; GUIDED_DISK=0; HOST=""; UNAME=""; FULLNAME=""; PASS=""; TZONE=""; SOURCE=""
 PW_STDIN=0; YES=0; DRY=0; HOLD=0; AUTOLOGIN=1; NVRAM=1
 LOG=/var/log/ammonite-install.log
 BLOCKERS=()
@@ -83,6 +91,10 @@ ask() { # ask VAR "prompt" [default]
 while [ $# -gt 0 ]; do
   case $1 in
     --disk) DISK=${2:?--disk needs a value}; shift 2 ;;
+    --special-vdev) SPECIAL=${2:?--special-vdev needs a value}; SPECIAL_SET=1; shift 2 ;;
+    --no-special-vdev) NO_SPECIAL=1; shift ;;
+    --list-disks) LIST=1; shift ;;
+    --accept-unhealthy-disk) ACCEPT_BAD=1; shift ;;
     --hostname) HOST=${2:?--hostname needs a value}; shift 2 ;;
     --user) UNAME=${2:?--user needs a value}; shift 2 ;;
     --fullname) FULLNAME=${2:?--fullname needs a value}; shift 2 ;;
@@ -102,7 +114,7 @@ while [ $# -gt 0 ]; do
     *) printf 'ERROR: unknown option %s (try --help)\n' "$1" >&2; exit 2 ;;
   esac
 done
-[ "$DRY" -eq 1 ] || [ "$(id -u)" -eq 0 ] || die "run as root: sudo ammonite-install   (or add --dry-run to only see the plan)"
+[ "$DRY" -eq 1 ] || [ "$LIST" -eq 1 ] || [ "$(id -u)" -eq 0 ] || die "run as root: sudo ammonite-install   (or add --dry-run to only see the plan)"
 
 # ---------- disks ----------
 # Devices that hold the running live system (ISO medium, Ventoy stick, whatever backs the squashfs loop).
@@ -151,6 +163,89 @@ disk_in_use() { # prints one reason per line, if any
   return 0
 }
 part_dev() { case $1 in *[0-9]) echo "${1}p$2" ;; *) echo "$1$2" ;; esac; }
+
+# ---------- disk identity and SMART health (0.1.5, webaugur/ammonite#75) ----------
+# AMMONITE_SMARTCTL overrides the smartctl binary (tests feed captured output through it).
+SMARTCTL=${AMMONITE_SMARTCTL:-smartctl}
+lsblk_field() { # lsblk_field DEV COLUMN
+  lsblk -d -n -P -o "$2" "$1" 2>/dev/null | sed -n "s/^$2=\"\\(.*\\)\"$/\\1/p" | sed 's/ *$//; s/^ *//'
+}
+disk_kind() { # HDD / SSD / unknown
+  case $(lsblk -d -n -o ROTA "$1" 2>/dev/null | tr -d ' ') in
+    1) echo HDD ;; 0) echo SSD ;; *) echo unknown ;;
+  esac
+}
+# SMART verdict for a whole disk. Sets SMART_STATE (ok|bad|unknown) and SMART_DETAIL.
+# Bad = overall-health FAILED, or Reallocated_Sector_Ct (5), Current_Pending_Sector (197) or
+# Offline_Uncorrectable (198) above zero, or NVMe critical warning / media errors above zero.
+smart_check() {
+  local dev=$1 out id name raw line reasons=() overall=""
+  SMART_STATE=unknown; SMART_DETAIL=""
+  if ! command -v "$SMARTCTL" >/dev/null 2>&1; then SMART_DETAIL="smartctl not installed"; return 0; fi
+  out=$("$SMARTCTL" -H -A "$dev" 2>&1 || true)
+  if printf '%s\n' "$out" | grep -qiE 'permission denied|operation not permitted'; then SMART_DETAIL="SMART needs root"; return 0; fi
+  overall=$(printf '%s\n' "$out" | sed -n 's/.*SMART overall-health self-assessment test result: *//p' | head -n1 | tr -d '\r')
+  [ -n "$overall" ] || overall=$(printf '%s\n' "$out" | sed -n 's/.*SMART Health Status: *//p' | head -n1 | tr -d '\r')
+  case $overall in
+    FAILED*) reasons+=("SMART overall-health FAILED") ;;
+  esac
+  while read -r line; do
+    id=$(printf '%s\n' "$line" | awk '{print $1}')
+    case $id in 5|197|198) ;; *) continue ;; esac
+    name=$(printf '%s\n' "$line" | awk '{print $2}')
+    raw=$(printf '%s\n' "$line" | awk '{print $10}')
+    raw=${raw%%[^0-9]*}
+    if [ -n "$raw" ] && [ "$raw" -gt 0 ] 2>/dev/null; then reasons+=("$name=$raw"); fi
+  done < <(printf '%s\n' "$out" | grep -E '^ *[0-9]+ +[A-Za-z_-]+ +0x' || true)
+  raw=$(printf '%s\n' "$out" | sed -n 's/^Critical Warning: *//p' | head -n1 | tr -d ' ,')
+  if [ -n "$raw" ] && [ "$((raw))" -gt 0 ] 2>/dev/null; then reasons+=("NVMe Critical Warning=$raw"); fi
+  raw=$(printf '%s\n' "$out" | sed -n 's/^Media and Data Integrity Errors: *//p' | head -n1 | tr -d ' ,')
+  if [ -n "$raw" ] && [ "$raw" -gt 0 ] 2>/dev/null; then reasons+=("NVMe Media and Data Integrity Errors=$raw"); fi
+  if [ ${#reasons[@]} -gt 0 ]; then
+    SMART_STATE=bad; SMART_DETAIL=$(IFS=';'; printf '%s' "${reasons[*]}" | sed 's/;/; /g')
+  elif [ -n "$overall" ]; then
+    SMART_STATE=ok; SMART_DETAIL="SMART overall-health $overall"
+  else
+    SMART_DETAIL="SMART not available for this device"
+  fi
+  return 0
+}
+smart_label() { # short text for lists
+  smart_check "$1"
+  case $SMART_STATE in
+    ok) echo "SMART OK" ;;
+    bad) echo "SMART BAD ($SMART_DETAIL)" ;;
+    *) echo "SMART unknown ($SMART_DETAIL)" ;;
+  esac
+}
+disk_desc() { # one line: device size model serial transport HDD/SSD SMART
+  local dev=$1 model serial tran size
+  model=$(lsblk_field "$dev" MODEL); serial=$(lsblk_field "$dev" SERIAL)
+  tran=$(lsblk_field "$dev" TRAN); size=$(lsblk -d -n -o SIZE "$dev" 2>/dev/null | tr -d ' ')
+  printf '%s  %s  model: %s  serial: %s  transport: %s  %s  %s' "$dev" "${size:-?}" "${model:-unknown}" "${serial:-unknown}" "${tran:-unknown}" "$(disk_kind "$dev")" "$(smart_label "$dev")"
+}
+# Stable /dev/disk/by-id path of a partition (prefer ata-, nvme-, wwn-, then others). Prints nothing if none.
+byid_part() {
+  local part=$1 real l best="" best_rank=9 rank
+  real=$(readlink -f "$part")
+  for l in /dev/disk/by-id/*; do
+    [ -L "$l" ] || continue
+    [ "$(readlink -f "$l")" = "$real" ] || continue
+    case ${l##*/} in
+      ata-*) rank=1 ;; nvme-eui.*|nvme-uuid.*) rank=4 ;; nvme-*) rank=2 ;; wwn-*) rank=3 ;;
+      scsi-*) rank=5 ;; *) rank=6 ;;
+    esac
+    if [ "$rank" -lt "$best_rank" ]; then best=$l; best_rank=$rank; fi
+  done
+  printf '%s' "$best"
+}
+
+
+if [ "$LIST" -eq 1 ]; then
+  say "Installable disks (the live USB/DVD is not listed):"
+  for n in $(candidate_disks); do disk_desc "/dev/$n"; echo; done
+  exit 0
+fi
 
 # Source tree: the squashfs behind casper (dm-verity checked), mounted read-only a second time.
 SRC=""; SRC_KIND="(none)"
@@ -228,16 +323,19 @@ if [ -z "$DISK" ]; then
   [ "$YES" -eq 0 ] || die "--yes needs --disk"
   [ -r /dev/tty ] || die "no terminal: use --disk ... --yes for an unattended install"
   say "Ammonite OS installer $VERSION - installs onto a whole disk with a ZFS root and boot environments."
+  GUIDED_DISK=1
   say ""; say "Disks you can install to (the live USB/DVD is not listed):"
   mapfile -t cands < <(candidate_disks)
   [ ${#cands[@]} -gt 0 ] || die "no installable disk found"
-  i=0; for n in "${cands[@]}"; do i=$((i + 1)); printf '  %d) %s\n' "$i" "$(lsblk -d -n -o NAME,SIZE,MODEL,TRAN "/dev/$n" | sed 's/  */ /g')"; done
+  i=0; for n in "${cands[@]}"; do i=$((i + 1)); printf '  %d) %s\n' "$i" "$(disk_desc "/dev/$n")"; done
+  say "Check the model and serial before you choose. A disk marked SMART BAD is failing."
   pick=""
-  ask pick "Install to which disk (number or name)"
+  while [ -z "$pick" ]; do ask pick "Install to which disk (number or name)"; done
   case $pick in
     ''|*[!0-9]*) DISK=/dev/${pick#/dev/} ;;
     *) { [ "$pick" -ge 1 ] && [ "$pick" -le ${#cands[@]} ]; } || die "no disk $pick"; DISK=/dev/${cands[$((pick - 1))]} ;;
   esac
+  say "Target disk: $(disk_desc "$(readlink -f "$DISK")")"
 fi
 INTERACTIVE=0; [ "$YES" -eq 0 ] && [ "$DRY" -eq 0 ] && INTERACTIVE=1
 if [ -z "$HOST" ]; then if [ "$INTERACTIVE" -eq 1 ]; then ask HOST "Computer name (hostname)" ammonite; else HOST=ammonite; fi; fi
@@ -279,6 +377,24 @@ elif [ "$DRY" -eq 0 ]; then
   unset p2
 fi
 
+# Optional special vdev (interactive installs, guided or with --disk; unattended installs use --special-vdev).
+if [ "$INTERACTIVE" -eq 1 ] && [ "$SPECIAL_SET" -eq 0 ] && [ "$NO_SPECIAL" -eq 0 ]; then
+  tdisk=$(readlink -f "$DISK"); mapfile -t scands < <(candidate_disks | while read -r n; do [ "$(readlink -f "/dev/$n")" = "$tdisk" ] || echo "$n"; done)
+  if [ ${#scands[@]} -gt 0 ]; then
+    say ""; say "Optional: a second disk (usually an SSD) as the rpool special vdev, like Tower5810."
+    say "It holds pool metadata, small files and blocks up to 32K, which makes the system faster on a hard disk."
+    say "WARNING: the special vdev is NOT redundant. If that disk dies, the whole rpool is lost."
+    say "  0) none (default)"
+    i=0; for n in "${scands[@]}"; do i=$((i + 1)); printf '  %d) %s\n' "$i" "$(disk_desc "/dev/$n")"; done
+    spick=""
+    ask spick "Special vdev disk (number or name, Enter or 0 for none)" 0
+    case $spick in
+      0) ;;
+      *[!0-9]*) SPECIAL=/dev/${spick#/dev/}; SPECIAL_SET=1 ;;
+      *) { [ "$spick" -ge 1 ] && [ "$spick" -le ${#scands[@]} ]; } || die "no disk $spick"; SPECIAL=/dev/${scands[$((spick - 1))]}; SPECIAL_SET=1 ;;
+    esac
+  fi
+fi
 # ---------- validation ----------
 step "checks"
 DISK=$(readlink -f "$DISK")
@@ -291,6 +407,53 @@ SIZE_B=$(lsblk -b -d -n -o SIZE "$DISK"); SIZE_GIB=$((SIZE_B / 1073741824))
 while read -r r; do
   case $r in "") ;; *"(it is wiped)") say "note: $r" ;; *) blocker "$DISK is in use: $r" ;; esac
 done < <(disk_in_use "$DISK")
+
+# Optional special vdev disk
+SPECIAL_PART=""; SPECIAL_VDEV=""
+if [ "$SPECIAL_SET" -eq 1 ]; then
+  SPECIAL=$(readlink -f "$SPECIAL")
+  [ -b "$SPECIAL" ] || die "$SPECIAL is not a block device"
+  case $(lsblk -d -n -o TYPE "$SPECIAL") in disk|loop) ;; *) die "--special-vdev $SPECIAL is not a whole disk (give the disk, not a partition)" ;; esac
+  [ "$SPECIAL" != "$DISK" ] || die "--special-vdev $SPECIAL is the target disk; choose a different disk"
+  case " $(live_disk_names | tr '\n' ' ') " in *" $(basename "$SPECIAL") "*) die "$SPECIAL holds the running live system; pick another disk for the special vdev" ;; esac
+  SP_SIZE_B=$(lsblk -b -d -n -o SIZE "$SPECIAL")
+  [ $((SP_SIZE_B / 1073741824)) -ge 1 ] || blocker "$SPECIAL is smaller than 1 GiB; too small for a special vdev"
+  while read -r r; do
+    case $r in "") ;; *"(it is wiped)") say "note: special vdev: $r" ;; *) blocker "$SPECIAL (special vdev) is in use: $r" ;; esac
+  done < <(disk_in_use "$SPECIAL")
+  SPECIAL_PART=$(part_dev "$SPECIAL" 1)
+fi
+
+# SMART health of every disk that will be erased
+UNHEALTHY=()
+check_health() { # check_health DEV ROLE
+  smart_check "$1"
+  case $SMART_STATE in
+    ok) say "health: $2 $1: $SMART_DETAIL" ;;
+    bad) say "health: $2 $1: SMART BAD: $SMART_DETAIL"; UNHEALTHY+=("$1") ;;
+    *) warn "health: $2 $1: $SMART_DETAIL; the disk could not be checked" ;;
+  esac
+}
+check_health "$DISK" "target disk"
+[ "$SPECIAL_SET" -eq 0 ] || check_health "$SPECIAL" "special vdev disk"
+for bad in "${UNHEALTHY[@]}"; do
+  warn "================================================================"
+  warn "$bad FAILS SMART health checks. Installing onto a failing disk loses data"
+  warn "and makes the system slow or unbootable. Pick a healthy disk instead."
+  warn "================================================================"
+  if [ "$ACCEPT_BAD" -eq 1 ]; then
+    warn "$bad: continuing on the unhealthy disk (--accept-unhealthy-disk)"
+  elif [ "$DRY" -eq 1 ]; then
+    blocker "$bad fails SMART health checks (a real run needs confirmation or --accept-unhealthy-disk)"
+  elif [ "$YES" -eq 1 ]; then
+    die "$bad fails SMART health checks; refusing an unattended install (add --accept-unhealthy-disk to override)"
+  else
+    serial=$(lsblk_field "$bad" SERIAL); [ -n "$serial" ] || serial="UNHEALTHY"
+    printf 'To install onto the unhealthy disk %s anyway, type its serial (%s): ' "$bad" "$serial" > /dev/tty
+    IFS= read -r ans < /dev/tty || true
+    [ "$ans" = "$serial" ] || { say "Not confirmed; nothing was changed."; hold_exit 1; }
+  fi
+done
 printf '%s' "$HOST" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$' || die "bad hostname '$HOST' (letters, digits, -; max 63)"
 if [ -n "$UNAME" ] || [ "$DRY" -eq 0 ]; then
 printf '%s' "$UNAME" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' || die "bad login name '$UNAME' (lowercase letters, digits, _ -; max 32)"
@@ -319,15 +482,28 @@ CMDLINE="root=ZFS=$RPOOL/ROOT/$BE ro quiet splash"
 if [ "$AUTOLOGIN" -eq 1 ]; then SESSION="GNOME starts for $UNAME on tty1 (ammonite-autologin.service, no display manager)"; else SESSION="text login on tty1 (--no-autologin)"; fi
 if [ "$NVRAM" -eq 1 ]; then NVTXT="yes, first in BootOrder"; else NVTXT="no (--no-nvram or not booted in UEFI mode)"; fi
 if [ "$DRY" -eq 1 ]; then MODE="DRY RUN - nothing is changed"; else MODE="REAL RUN"; fi
+SPECIAL_PLAN=""; SPECIAL_BYID=""
+if [ "$SPECIAL_SET" -eq 1 ]; then
+  # The partition does not exist yet: <by-id of the SSD>-part1, the name udev gives it after partitioning.
+  SPECIAL_BYID=$(byid_part "$SPECIAL"); [ -z "$SPECIAL_BYID" ] || SPECIAL_BYID="$SPECIAL_BYID-part1"
+  [ -n "$SPECIAL_BYID" ] || SPECIAL_BYID="/dev/disk/by-partuuid/<PARTUUID of $SPECIAL_PART> (no by-id name)"
+fi
+if [ "$SPECIAL_SET" -eq 1 ]; then
+  SPECIAL_PLAN="  Special:   $(disk_desc "$SPECIAL")  - EVERYTHING ON IT IS ERASED
+             $SPECIAL_PART  whole disk  BF00  $RPOOL special vdev (${SPECIAL_BYID:-no by-id name found})
+             WARNING: the special vdev is NOT redundant. If this disk dies, $RPOOL is lost.
+             $RPOOL special_small_blocks=32K (metadata and small blocks go to the special vdev, like Tower5810)
+"
+fi
 
 cat <<EOF
 
 Ammonite OS install plan ($MODE)
-  Disk:      $DISK  $(lsblk -d -n -o SIZE,MODEL,TRAN "$DISK" 2>/dev/null | sed 's/  */ /g')  - EVERYTHING ON IT IS ERASED
+  Disk:      $(disk_desc "$DISK")  - EVERYTHING ON IT IS ERASED
   GPT:       $P1  ${ESP_MIB} MiB  EF00  FAT32 "AMMONITE-EFI" -> /boot/efi
              $P2  ${BPOOL_MIB} MiB  BE00  ZFS pool $BPOOL (ashift=12, compatibility=grub2, lz4)
              $P3  ~${RP_GIB} GiB  BF00  ZFS pool $RPOOL (ashift=12, zstd, atime=off, xattr=sa, posixacl, dnodesize=auto)
-  Datasets:  $RPOOL/ROOT/$BE -> / (canmount=noauto, bootfs)   $BPOOL/BOOT/$BE -> /boot
+${SPECIAL_PLAN}  Datasets:  $RPOOL/ROOT/$BE -> / (canmount=noauto, bootfs)   $BPOOL/BOOT/$BE -> /boot
              $RPOOL/USERDATA/home -> /home   $RPOOL/USERDATA/root -> /root   ($RPOOL/ROOT, $BPOOL/BOOT, $RPOOL/USERDATA: canmount=off)
   Copy from: $SRC_KIND
   System:    hostname $HOST, existing user $UNAME ("$FULLNAME"; groups: $USER_GROUPS), time zone $TZONE
@@ -343,6 +519,12 @@ Ammonite OS install plan ($MODE)
   Finally:   zpool export $BPOOL; zpool export $RPOOL (clean first boot)
 EOF
 
+SPECIAL_DRY=""
+if [ "$SPECIAL_SET" -eq 1 ]; then
+  SPECIAL_DRY=" special ${SPECIAL_BYID:-<by-id of $SPECIAL_PART>}
+  wipefs -a $SPECIAL; sgdisk --zap-all $SPECIAL; sgdisk -a 2048 -n1:1M:0 -t1:BF00 -c1:$RPOOL-special $SPECIAL
+  zfs set special_small_blocks=32K $RPOOL"
+fi
 if [ "$DRY" -eq 1 ]; then
   cat <<EOF
 
@@ -353,7 +535,7 @@ Commands a real run executes, in order:
   zpool create -f -o ashift=12 -o autotrim=on -o compatibility=grub2 -o cachefile=/etc/zfs/zpool.cache -O devices=off -O acltype=posixacl
       -O xattr=sa -O compression=lz4 -O normalization=formD -O relatime=on -O canmount=off -O mountpoint=/boot -R $TARGET $BPOOL /dev/disk/by-partuuid/<$P2>
   zpool create -f -o ashift=12 -o autotrim=on -o cachefile=/etc/zfs/zpool.cache -O acltype=posixacl -O xattr=sa -O dnodesize=auto
-      -O compression=zstd -O normalization=formD -O atime=off -O canmount=off -O mountpoint=/ -R $TARGET $RPOOL /dev/disk/by-partuuid/<$P3>
+      -O compression=zstd -O normalization=formD -O atime=off -O canmount=off -O mountpoint=/ -R $TARGET $RPOOL /dev/disk/by-partuuid/<$P3>${SPECIAL_DRY}
   zfs create -o canmount=off -o mountpoint=none $RPOOL/ROOT; zfs create -o canmount=noauto -o mountpoint=/ $RPOOL/ROOT/$BE; zfs mount $RPOOL/ROOT/$BE
   zfs create -o canmount=off -o mountpoint=none $BPOOL/BOOT; zfs create -o mountpoint=/boot $BPOOL/BOOT/$BE
   zfs create -o canmount=off -o mountpoint=none $RPOOL/USERDATA; zfs create -o mountpoint=/home $RPOOL/USERDATA/home; zfs create -o mountpoint=/root $RPOOL/USERDATA/root
@@ -375,7 +557,8 @@ fi
 
 # ---------- confirmation ----------
 if [ "$YES" -eq 0 ]; then
-  printf '\nType YES (capitals) to ERASE %s and install Ammonite OS: ' "$DISK" > /dev/tty
+  ERASE="$DISK"; [ "$SPECIAL_SET" -eq 0 ] || ERASE="$DISK and the special vdev disk $SPECIAL"
+  printf '\nType YES (capitals) to ERASE %s and install Ammonite OS: ' "$ERASE" > /dev/tty
   IFS= read -r ans < /dev/tty || true
   [ "$ans" = YES ] || { say "Not confirmed; nothing was changed."; hold_exit 1; }
 fi
@@ -430,6 +613,33 @@ V2=/dev/disk/by-partuuid/$U2; V3=/dev/disk/by-partuuid/$U3
 wait_link "$V2"; wait_link "$V3"
 sgdisk -p "$DISK"
 
+if [ "$SPECIAL_SET" -eq 1 ]; then
+  step "partition $SPECIAL (special vdev for $RPOOL)"
+  while read -r p; do
+    if grep -q "^$p " /proc/swaps; then swapoff "$p" || true; fi
+    zpool labelclear -f "$p" 2>/dev/null || true
+    wipefs -q -a "$p" 2>/dev/null || true
+  done < <(lsblk -n -r -p -o NAME "$SPECIAL" | sed 1d)
+  wipefs -q -a "$SPECIAL"
+  sgdisk --zap-all "$SPECIAL" >/dev/null
+  # One partition over the whole disk, type BF00 (Solaris /usr & Apple ZFS), as on Tower5810's special vdev.
+  sgdisk -a 2048 -n1:1M:0 -t1:BF00 -c1:"$RPOOL-special" "$SPECIAL" >/dev/null
+  partx -u "$SPECIAL" 2>/dev/null || blockdev --rereadpt "$SPECIAL" 2>/dev/null || true
+  udevadm settle
+  wait_link "$SPECIAL_PART"
+  # Prefer the stable by-id name (as on Tower5810); fall back to by-partuuid, which udev also keeps stable.
+  for _ in $(seq 50); do SPECIAL_VDEV=$(byid_part "$SPECIAL_PART"); [ -z "$SPECIAL_VDEV" ] || break; sleep 0.1; done
+  if [ -z "$SPECIAL_VDEV" ] || [ ! -e "$SPECIAL_VDEV" ]; then
+    US=$(blkid -s PARTUUID -o value "$SPECIAL_PART")
+    [ -n "$US" ] || die "cannot read the PARTUUID of $SPECIAL_PART"
+    SPECIAL_VDEV=/dev/disk/by-partuuid/$US
+    wait_link "$SPECIAL_VDEV"
+    say "note: $SPECIAL_PART has no /dev/disk/by-id name; using $SPECIAL_VDEV for the special vdev"
+  fi
+  sgdisk -p "$SPECIAL"
+  say "special vdev: $SPECIAL_VDEV"
+fi
+
 step "EFI System Partition"
 mkfs.fat -F 32 -n AMMONITEESP "$P1" >/dev/null
 ESP_UUID=$(blkid -s UUID -o value "$P1")
@@ -441,7 +651,13 @@ zpool create -f -o ashift=12 -o autotrim=on -o compatibility=grub2 -o cachefile=
   -O canmount=off -O mountpoint=/boot -R "$TARGET" "$BPOOL" "$V2"
 zpool create -f -o ashift=12 -o autotrim=on -o cachefile=/etc/zfs/zpool.cache \
   -O acltype=posixacl -O xattr=sa -O dnodesize=auto -O compression=zstd -O normalization=formD -O atime=off \
-  -O canmount=off -O mountpoint=/ -R "$TARGET" "$RPOOL" "$V3"
+  -O canmount=off -O mountpoint=/ -R "$TARGET" "$RPOOL" "$V3" ${SPECIAL_VDEV:+special "$SPECIAL_VDEV"}
+if [ "$SPECIAL_SET" -eq 1 ]; then
+  zfs set special_small_blocks=32K "$RPOOL"
+  zpool status -P "$RPOOL"
+  zpool list -v -P "$RPOOL" | grep -F "$SPECIAL_VDEV" >/dev/null || die "$SPECIAL_VDEV is not a vdev of $RPOOL"
+  [ "$(zfs get -H -o value special_small_blocks "$RPOOL")" = 32K ] || die "special_small_blocks was not set on $RPOOL"
+fi
 zfs create -o canmount=off -o mountpoint=none "$RPOOL/ROOT"
 zfs create -o canmount=noauto -o mountpoint=/ "$RPOOL/ROOT/$BE"
 zfs mount "$RPOOL/ROOT/$BE"
@@ -721,6 +937,7 @@ zpool export "$RPOOL"
 rmdir "$TARGET" 2>/dev/null || true
 say ""
 say "Ammonite OS is installed on $DISK ($((SECONDS - T0)) s)."
+[ "$SPECIAL_SET" -eq 0 ] || say "The rpool special vdev is on $SPECIAL ($SPECIAL_VDEV). Keep that disk connected: if it dies, rpool is lost."
 say "Remove the live USB/DVD and reboot. It boots \"Ammonite Direct EFI\" (or the disk's EFI fallback in the F12 menu)."
 say "Then try: beadm list   |   sudo beadm create -d \"before X\" pre-x   |   Time Slider in the app grid   |   swapon --show"
 hold_exit 0
