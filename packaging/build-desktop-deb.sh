@@ -8,7 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-desktop
-UPSTREAM=0.4.38
+UPSTREAM=0.4.39
 DEBVER="${AMMONITE_DEBVER:-$UPSTREAM-1}"
 # --desktop / --close-desktop were added in ammonite-shell 0.4.0-1; the
 # transporter beam-in this package turns on at login was ported from the boot
@@ -264,6 +264,14 @@ cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
 $PKG ($DEBVER) stable; urgency=medium
 
+  * Require ammonite-sound-nanny (>= 0.3.0-1), which tells apart sound cards
+    with the same description and keeps manual output selections
+    (webaugur/ammonite-sound-nanny#1).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG (0.4.38-1) stable; urgency=medium
+
   * Require ammonite-ssh-config (>= 0.3.0-1) and ammonite-top-menubar
     (>= 2.2-14) for automatic Wake-on-LAN and shared MAC addresses in SSH config.
 
@@ -469,7 +477,7 @@ $PKG (0.4.12-1) stable; urgency=medium
     launchers shown without the literal .desktop suffix), ammonite-top-menubar
     >= 2.2-3, ammonite-splash >= 0.1.10-1, ammonite-coredump,
     ammonite-initramfs (Recommends: it needs dracut, which the Live ISO does not use),
-    ammonite-sound-nanny (>= 0.2.1-1), ammonite-chrome, chrome-polish, ammonite-help,
+    ammonite-sound-nanny (>= 0.3.0-1), ammonite-chrome, chrome-polish, ammonite-help,
     ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr (ammonite-gdm-theme is left out: it depends on gdm3, which the Live ISO does not use).
   * Shutdown/reboot: ships /etc/systemd/system/session-.scope.d/10-ammonite-stop-timeout.conf
     (TimeoutStopSec=5s) so a login session that does not exit cannot hold the
@@ -601,7 +609,7 @@ Version: $DEBVER
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: ammonite-ssh-config (>= 0.3.0-1), ammonite-brave (>= 0.1.0-1), ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.3.0-1), ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-14), ammonite-dumper (>= 0.2.0-1), ammonite-tv-remote (>= 0.1.2-1), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny (>= 0.2.1-1), ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Depends: ammonite-ssh-config (>= 0.3.0-1), ammonite-brave (>= 0.1.0-1), ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.3.0-1), ammonite-shell (>= $MINSHELL), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-14), ammonite-dumper (>= 0.2.0-1), ammonite-tv-remote (>= 0.1.2-1), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny (>= 0.3.0-1), ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help, ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
 Conflicts: initramfs-tools, zfs-initramfs, casper
 Enhances: ammonite-shell
 Section: utils
