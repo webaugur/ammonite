@@ -1,0 +1,28 @@
+[Unit]
+Description=Lan Mouse uinput broker
+CollectMode=inactive-or-failed
+
+[Service]
+User=lan-mouse-uinput
+Group=lan-mouse-uinput
+ExecStart=/usr/bin/lan-mouse uinput-broker
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+DevicePolicy=closed
+DeviceAllow=/dev/uinput rw
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build lan-mouse (Architecture: amd64) from the vendored upstream Lan Mouse
 # v0.12.0 source (https://github.com/feschber/lan-mouse, commit 77d6a20),
-# unmodified. Mouse and keyboard sharing between computers on the LAN, with
+# plus the patches in packaging/lan-mouse/patches (uinput backend,
+# webaugur/ammonite#105). Mouse and keyboard sharing between computers on the LAN, with
 # Wayland support on GNOME >= 45 through libei / the desktop portals.
 # David, 2026-12-29: "Lan Mouse definitely. make it required by the desktop
 # package." Ubuntu 26.04 has no lan-mouse package (webaugur/ammonite#79).
@@ -15,15 +16,25 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-SRC="$HERE/lan-mouse/upstream"
+UPSTREAM="$HERE/lan-mouse/upstream"
+EXTRA="$HERE/lan-mouse"
+SRC="$HERE/out/lan-mouse-src"
 OUT="${1:-$HERE/out}"
 PKG=lan-mouse
 UPVER=0.12.0
-DEBVER="${LAN_MOUSE_DEBVER:-$UPVER-1}"
+DEBVER="${LAN_MOUSE_DEBVER:-$UPVER-2}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 RUN_BUILD="${RUN_BUILD:-/home/user/Documents/IndianaDell/bin/run-build}"
 
-grep -q "^version = \"$UPVER\"" "$SRC/Cargo.toml" || { echo "ERROR: vendored source is not $UPVER" >&2; exit 1; }
+grep -q "^version = \"$UPVER\"" "$UPSTREAM/Cargo.toml" || { echo "ERROR: vendored source is not $UPVER" >&2; exit 1; }
+
+rm -rf "$SRC"
+mkdir -p "$SRC"
+( cd "$UPSTREAM" && tar --exclude=./target -cf - . ) | tar -xf - -C "$SRC"
+for p in "$EXTRA"/patches/*.patch; do
+  patch -d "$SRC" -p1 --forward --batch --quiet < "$p"
+done
+export CARGO_TARGET_DIR="$UPSTREAM/target"
 
 if [ -x "$RUN_BUILD" ]; then
   "$RUN_BUILD" -- cargo build --manifest-path "$SRC/Cargo.toml" --release --locked
@@ -31,7 +42,7 @@ else
   cargo build --manifest-path "$SRC/Cargo.toml" --release --locked
 fi
 
-BIN="$SRC/target/release/lan-mouse"
+BIN="$CARGO_TARGET_DIR/release/lan-mouse"
 [ -x "$BIN" ] || { echo "ERROR: release binary missing: $BIN" >&2; exit 1; }
 desktop-file-validate "$SRC/de.feschber.LanMouse.desktop"
 
@@ -52,10 +63,30 @@ install -m 644 "$SRC/lan-mouse-gtk/resources/de.feschber.LanMouse.svg" "$ROOT/us
 install -m 644 "$SRC/service/lan-mouse.service" "$ROOT/usr/lib/systemd/user/lan-mouse.service"
 install -m 644 "$SRC/firewall/lan-mouse.xml" "$ROOT/usr/lib/firewalld/services/lan-mouse.xml"
 install -m 644 "$SRC/README.md" "$ROOT/usr/share/doc/$PKG/README.md"
+install -m 644 "$EXTRA/README.ammonite" "$ROOT/usr/share/doc/$PKG/README.ammonite"
+install -D -m 644 "$EXTRA/lan-mouse-uinput.conf" "$ROOT/usr/lib/modules-load.d/lan-mouse-uinput.conf"
+install -D -m 644 "$EXTRA/lan-mouse-uinput.sysusers" "$ROOT/usr/lib/sysusers.d/lan-mouse-uinput.conf"
+install -D -m 644 "$EXTRA/70-lan-mouse-uinput.rules" "$ROOT/usr/lib/udev/rules.d/70-lan-mouse-uinput.rules"
+install -D -m 644 "$EXTRA/lan-mouse-uinput.socket" "$ROOT/usr/lib/systemd/system/lan-mouse-uinput.socket"
+install -m 644 "$EXTRA/lan-mouse-uinput@.service" "$ROOT/usr/lib/systemd/system/lan-mouse-uinput@.service"
+install -d "$ROOT/usr/lib/systemd/system/sockets.target.wants"
+ln -s ../lan-mouse-uinput.socket "$ROOT/usr/lib/systemd/system/sockets.target.wants/lan-mouse-uinput.socket"
+install -m 755 "$EXTRA/postinst" "$ROOT/DEBIAN/postinst"
+install -m 755 "$EXTRA/prerm" "$ROOT/DEBIAN/prerm"
 install -m 644 "$SRC/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
 $PKG ($DEBVER) stable; urgency=medium
+
+  * Add a uinput emulation backend, preferred over the portal backends, so
+    input works at the login screen and headless without a prompt
+    (webaugur/ammonite#105). Access goes through a socket-activated broker
+    running as the lan-mouse-uinput system account.
+  * Disable a managed client whose peer refuses input.
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG ($UPVER-1) stable; urgency=medium
 
   * Package upstream Lan Mouse $UPVER for Ammonite and require it from
     ammonite-desktop (webaugur/ammonite#79). Ubuntu 26.04 ships no lan-mouse
@@ -99,7 +130,7 @@ Version: $DEBVER
 Architecture: amd64
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: $SHLIBS
+Depends: $SHLIBS, systemd, udev, kmod
 Section: gnome
 Priority: optional
 Homepage: https://github.com/feschber/lan-mouse

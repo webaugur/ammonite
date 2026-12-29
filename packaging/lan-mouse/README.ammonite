@@ -1,0 +1,31 @@
+Lan Mouse on Ammonite: uinput backend (webaugur/ammonite#105)
+
+Upstream v0.12.0 is kept unmodified in packaging/lan-mouse/upstream. The build
+applies packaging/lan-mouse/patches/*.patch to a copy.
+
+The "uinput" emulation backend is tried first. It injects keyboard and pointer
+input through the kernel, so it works at the login screen, on the console and
+on machines without a desktop, and GNOME shows no permission prompt. If it is
+unavailable, the upstream backends (wlroots, libei, portal, X11) are tried.
+
+Access
+  /dev/uinput is root:lan-mouse-uinput 0660. No human user is in that group.
+  lan-mouse-uinput.socket starts a broker per connection as that unprivileged
+  account. The broker admits only Ammonite Link's primary account (uid 1000 by
+  default, or account= in /etc/ammonite-link/headless.conf), creates one fixed
+  keyboard and one fixed pointer, and drops power, sleep and wakeup keys.
+  Other accounts keep using the upstream backends.
+  Tradeoff: any process of the primary account can use the broker. uaccess was
+  not used because it needs an active seat session.
+
+Pointer
+  The pointer is absolute. It appears at the middle of the entry edge, and
+  pushing back through that edge returns control without input capture on the
+  controlled machine.
+
+Ammonite Link sets LAN_MOUSE_MANAGED=receive (no capture) or control. When a
+peer refuses input, a managed client is deactivated and its hook is run with
+"refused".
+
+Upstream: the backend could be offered upstream as an opt-in feature. The
+broker and the refusal hook are Ammonite-specific.

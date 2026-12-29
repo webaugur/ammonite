@@ -1,0 +1,1163 @@
+diff --git a/input-capture/src/dummy.rs b/input-capture/src/dummy.rs
+index 3a2a734..3517cbe 100644
+--- a/input-capture/src/dummy.rs
++++ b/input-capture/src/dummy.rs
+@@ -14,6 +14,8 @@ pub struct DummyInputCapture {
+     start: Option<Instant>,
+     interval: Interval,
+     offset: (i32, i32),
++    /// LAN_MOUSE_DUMMY_REENTER: keep trying to enter, for tests.
++    reenter: bool,
+ }
+ 
+ impl DummyInputCapture {
+@@ -22,6 +24,7 @@ impl DummyInputCapture {
+             start: None,
+             interval: time::interval(Duration::from_millis(1)),
+             offset: (0, 0),
++            reenter: std::env::var_os("LAN_MOUSE_DUMMY_REENTER").is_some(),
+         }
+     }
+ }
+@@ -59,6 +62,9 @@ impl Stream for DummyInputCapture {
+ 
+     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+         let current = ready!(self.interval.poll_tick(cx));
++        if self.reenter && self.start.is_some_and(|s| s.elapsed() > Duration::from_millis(1500)) {
++            self.start = None;
++        }
+         let event = match self.start {
+             None => {
+                 self.start.replace(current);
+diff --git a/input-emulation/src/error.rs b/input-emulation/src/error.rs
+index 25584ab..c5740ef 100644
+--- a/input-emulation/src/error.rs
++++ b/input-emulation/src/error.rs
+@@ -60,6 +60,9 @@ pub enum EmulationCreationError {
+     #[cfg(windows)]
+     #[error("windows: `{0}`")]
+     Windows(#[from] WindowsEmulationCreationError),
++    #[cfg(target_os = "linux")]
++    #[error("uinput backend: `{0}`")]
++    Uinput(io::Error),
+     #[error("capture error")]
+     NoAvailableBackend,
+ }
+diff --git a/input-emulation/src/lib.rs b/input-emulation/src/lib.rs
+index f0b30b9..924998e 100644
+--- a/input-emulation/src/lib.rs
++++ b/input-emulation/src/lib.rs
+@@ -27,18 +27,24 @@ mod libei;
+ #[cfg(target_os = "macos")]
+ mod macos;
+ 
++/// kernel input injection through /dev/uinput
++#[cfg(target_os = "linux")]
++pub mod uinput;
++
+ /// fallback input emulation (logs events)
+ mod dummy;
+ mod error;
+ 
+ /// accumulates high-resolution scroll deltas into whole steps
+-#[cfg(any(rdp, x11, target_os = "macos"))]
++#[cfg(any(rdp, x11, target_os = "macos", target_os = "linux"))]
+ mod scroll_accumulator;
+ 
+ pub type EmulationHandle = u64;
+ 
+ #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+ pub enum Backend {
++    #[cfg(target_os = "linux")]
++    Uinput,
+     #[cfg(wlroots)]
+     Wlroots,
+     #[cfg(libei)]
+@@ -57,6 +63,8 @@ pub enum Backend {
+ impl Display for Backend {
+     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+         match self {
++            #[cfg(target_os = "linux")]
++            Backend::Uinput => write!(f, "uinput"),
+             #[cfg(wlroots)]
+             Backend::Wlroots => write!(f, "wlroots"),
+             #[cfg(libei)]
+@@ -149,6 +157,8 @@ impl InputEmulation {
+         _window_identifier: Arc<Mutex<Option<WindowIdentifier>>>,
+     ) -> Result<InputEmulation, EmulationCreationError> {
+         let emulation: Box<dyn Emulation> = match backend {
++            #[cfg(target_os = "linux")]
++            Backend::Uinput => Box::new(uinput::UinputEmulation::new()?),
+             #[cfg(wlroots)]
+             Backend::Wlroots => Box::new(wlroots::WlrootsEmulation::new()?),
+             #[cfg(libei)]
+@@ -184,7 +194,15 @@ impl InputEmulation {
+             return b;
+         }
+ 
++        // Started by Ammonite Link without a desktop: never pretend with dummy.
++        let no_dummy = std::env::var_os("LAN_MOUSE_MANAGED").is_some()
++            && ["WAYLAND_DISPLAY", "DISPLAY"]
++                .iter()
++                .all(|v| std::env::var_os(v).is_none_or(|x| x.is_empty()));
++
+         for backend in [
++            #[cfg(target_os = "linux")]
++            Backend::Uinput,
+             #[cfg(wlroots)]
+             Backend::Wlroots,
+             #[cfg(libei)]
+@@ -199,6 +217,9 @@ impl InputEmulation {
+             Backend::MacOs,
+             Backend::Dummy,
+         ] {
++            if no_dummy && backend.to_string() != "uinput" {
++                break;
++            }
+             match Self::with_backend(backend, window_identifier.clone()).await {
+                 Ok(b) => {
+                     log::info!("using emulation backend: {backend}");
+@@ -271,6 +292,17 @@ impl InputEmulation {
+         Ok(())
+     }
+ 
++    /// Place the pointer at the edge a peer entered through.
++    #[cfg(target_os = "linux")]
++    pub fn enter(&mut self, edge: uinput::Edge) -> Result<(), EmulationError> {
++        self.emulation.enter(edge)
++    }
++
++    /// True once after the pointer was pushed back through that edge.
++    pub fn take_left(&mut self) -> bool {
++        self.emulation.take_left()
++    }
++
+     pub fn has_pressed_keys(&self, handle: EmulationHandle) -> bool {
+         self.pressed
+             .get(&handle)
+@@ -288,6 +320,13 @@ trait Emulation: Send {
+     async fn create(&mut self, handle: EmulationHandle);
+     async fn destroy(&mut self, handle: EmulationHandle);
+     async fn terminate(&mut self);
++    #[cfg(target_os = "linux")]
++    fn enter(&mut self, _edge: uinput::Edge) -> Result<(), EmulationError> {
++        Ok(())
++    }
++    fn take_left(&mut self) -> bool {
++        false
++    }
+ }
+ 
+ #[cfg(test)]
+diff --git a/input-emulation/src/uinput.rs b/input-emulation/src/uinput.rs
+new file mode 100644
+index 0000000..3def9ad
+--- /dev/null
++++ b/input-emulation/src/uinput.rs
+@@ -0,0 +1,634 @@
++//! Kernel input injection through /dev/uinput (Ammonite, webaugur/ammonite#105).
++//!
++//! lan-mouse runs as the user and never opens /dev/uinput itself. It connects
++//! to a socket-activated broker (lan-mouse-uinput.socket) that runs as the
++//! unprivileged system account lan-mouse-uinput, the only owner of the device.
++//! The broker serves the primary account, creates one fixed virtual keyboard
++//! and one absolute pointer, and forwards only allowed events.
++//!
++//! The pointer is absolute so its position is known without a compositor.
++//! Pushing past the edge it entered through hands control back, which needs
++//! no input capture (and no portal prompt) on the controlled machine.
++
++use std::{
++    collections::HashSet,
++    ffi::{c_int, c_ulong, c_void},
++    fs::{File, OpenOptions},
++    io::{self, Read, Write},
++    os::{
++        fd::{AsRawFd, FromRawFd},
++        unix::net::{UnixListener, UnixStream},
++    },
++    sync::atomic::{AtomicBool, Ordering},
++    time::Duration,
++};
++
++use async_trait::async_trait;
++use input_event::{Event, KeyboardEvent, PointerEvent};
++
++use crate::error::{EmulationCreationError, EmulationError};
++use crate::scroll_accumulator::Scroll120Accumulator;
++
++use super::{Emulation, EmulationHandle};
++
++pub const SOCKET: &str = "/run/lan-mouse-uinput.sock";
++
++const KBD: u8 = 0;
++const PTR: u8 = 1;
++const EV_SYN: u16 = 0;
++const EV_KEY: u16 = 1;
++const EV_REL: u16 = 2;
++const EV_ABS: u16 = 3;
++const ABS_X: u16 = 0;
++const ABS_Y: u16 = 1;
++const REL_HWHEEL: u16 = 6;
++const REL_WHEEL: u16 = 8;
++const REL_WHEEL_HI_RES: u16 = 11;
++const REL_HWHEEL_HI_RES: u16 = 12;
++const ABS_MAX: i32 = 32767;
++const READY: u8 = 1;
++
++static ACTIVE: AtomicBool = AtomicBool::new(false);
++
++/// True while the uinput backend is in use in this process.
++pub fn active() -> bool {
++    ACTIVE.load(Ordering::SeqCst)
++}
++
++/// Power, sleep and wakeup keys are never injected: a remote peer must not be
++/// able to imitate the physical power button that confirms pairing.
++fn key_allowed(k: u32) -> bool {
++    matches!(k, 1..=248 | 0x160..=0x1ff) && !matches!(k, 116 | 142 | 143 | 205 | 0x164)
++}
++
++fn button_allowed(b: u32) -> bool {
++    (0x110..=0x114).contains(&b)
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++struct Rec {
++    dev: u8,
++    kind: u16,
++    code: u16,
++    value: i32,
++}
++
++impl Rec {
++    fn new(dev: u8, kind: u16, code: u16, value: i32) -> Self {
++        Self { dev, kind, code, value }
++    }
++    fn syn(dev: u8) -> Self {
++        Self::new(dev, EV_SYN, 0, 0)
++    }
++    fn encode(&self) -> [u8; 12] {
++        let mut b = [0u8; 12];
++        b[0] = self.dev;
++        b[4..6].copy_from_slice(&self.kind.to_le_bytes());
++        b[6..8].copy_from_slice(&self.code.to_le_bytes());
++        b[8..12].copy_from_slice(&self.value.to_le_bytes());
++        b
++    }
++    fn decode(b: &[u8; 12]) -> Self {
++        Self {
++            dev: b[0],
++            kind: u16::from_le_bytes([b[4], b[5]]),
++            code: u16::from_le_bytes([b[6], b[7]]),
++            value: i32::from_le_bytes([b[8], b[9], b[10], b[11]]),
++        }
++    }
++    /// What the broker lets through.
++    fn allowed(&self) -> bool {
++        let bit = matches!(self.value, 0 | 1);
++        match (self.dev, self.kind) {
++            (KBD | PTR, EV_SYN) => self.code == 0 && self.value == 0,
++            (KBD, EV_KEY) => bit && key_allowed(self.code as u32),
++            (PTR, EV_KEY) => bit && button_allowed(self.code as u32),
++            (PTR, EV_ABS) => self.code <= ABS_Y && (0..=ABS_MAX).contains(&self.value),
++            (PTR, EV_REL) => {
++                matches!(self.code, REL_WHEEL | REL_HWHEEL | REL_WHEEL_HI_RES | REL_HWHEEL_HI_RES)
++                    && self.value.unsigned_abs() <= 12000
++            }
++            _ => false,
++        }
++    }
++}
++
++// ---------------------------------------------------------------- geometry
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Edge {
++    Left,
++    Right,
++    Top,
++    Bottom,
++}
++
++/// Distance inside the entry edge where the pointer appears.
++const INSET: f64 = 8.0;
++/// How far past the entry edge the pointer must be pushed to go back.
++const PUSH: f64 = 24.0;
++
++#[derive(Clone, Debug)]
++struct Screen {
++    w: f64,
++    h: f64,
++    x: f64,
++    y: f64,
++    edge: Option<Edge>,
++    push: f64,
++}
++
++impl Screen {
++    fn new(w: f64, h: f64) -> Self {
++        Self { w, h, x: w / 2.0, y: h / 2.0, edge: None, push: 0.0 }
++    }
++
++    fn enter(&mut self, e: Edge) {
++        self.edge = Some(e);
++        self.push = 0.0;
++        (self.x, self.y) = match e {
++            Edge::Left => (INSET, self.h / 2.0),
++            Edge::Right => (self.w - INSET, self.h / 2.0),
++            Edge::Top => (self.w / 2.0, INSET),
++            Edge::Bottom => (self.w / 2.0, self.h - INSET),
++        };
++    }
++
++    /// Returns true when the pointer left through its entry edge.
++    fn step(&mut self, dx: f64, dy: f64, dragging: bool) -> bool {
++        let ok = |v: f64| if v.is_finite() { v.clamp(-10000.0, 10000.0) } else { 0.0 };
++        let (nx, ny) = (self.x + ok(dx), self.y + ok(dy));
++        self.x = nx.clamp(0.0, self.w);
++        self.y = ny.clamp(0.0, self.h);
++        let over = match self.edge {
++            Some(Edge::Left) => -nx,
++            Some(Edge::Right) => nx - self.w,
++            Some(Edge::Top) => -ny,
++            Some(Edge::Bottom) => ny - self.h,
++            None => return false,
++        };
++        if dragging {
++            self.push = 0.0;
++        } else if over > 0.0 {
++            self.push += over;
++        } else if over < 0.0 {
++            self.push = 0.0;
++        }
++        if self.push >= PUSH {
++            self.edge = None;
++            self.push = 0.0;
++            return true;
++        }
++        false
++    }
++
++    fn abs(&self) -> [Rec; 3] {
++        let s = |v: f64, m: f64| (v / m * ABS_MAX as f64).round() as i32;
++        [
++            Rec::new(PTR, EV_ABS, ABS_X, s(self.x, self.w)),
++            Rec::new(PTR, EV_ABS, ABS_Y, s(self.y, self.h)),
++            Rec::syn(PTR),
++        ]
++    }
++}
++
++fn parse_mode(m: &str) -> Option<(f64, f64)> {
++    let (w, h) = m.trim().split_once('x')?;
++    let h: String = h.chars().take_while(|c| c.is_ascii_digit()).collect();
++    let (w, h): (f64, f64) = (w.parse().ok()?, h.parse().ok()?);
++    (w >= 320.0 && h >= 200.0).then_some((w, h))
++}
++
++/// Size of the connected displays side by side, used only for pointer speed.
++fn display_size() -> (f64, f64) {
++    let (mut w, mut h) = (0.0f64, 0.0f64);
++    if let Ok(d) = std::fs::read_dir("/sys/class/drm") {
++        for e in d.flatten() {
++            let p = e.path();
++            let st = std::fs::read_to_string(p.join("status")).unwrap_or_default();
++            if st.trim() != "connected" {
++                continue;
++            }
++            let modes = std::fs::read_to_string(p.join("modes")).unwrap_or_default();
++            if let Some((mw, mh)) = modes.lines().next().and_then(parse_mode) {
++                w += mw;
++                h = h.max(mh);
++            }
++        }
++    }
++    if w > 0.0 { (w, h) } else { (1920.0, 1080.0) }
++}
++
++// ---------------------------------------------------------------- client
++
++struct Model {
++    screen: Screen,
++    buttons: HashSet<u32>,
++    scroll: Scroll120Accumulator,
++    smooth: [f64; 2],
++    left: bool,
++}
++
++impl Model {
++    fn new(w: f64, h: f64) -> Self {
++        Self {
++            screen: Screen::new(w, h),
++            buttons: HashSet::new(),
++            scroll: Scroll120Accumulator::default(),
++            smooth: [0.0; 2],
++            left: false,
++        }
++    }
++
++    fn wheel(&mut self, axis: u8, value: i32, out: &mut Vec<Rec>) {
++        let v = value.clamp(-12000, 12000);
++        if v == 0 {
++            return;
++        }
++        let steps = self.scroll.accumulate(axis, v);
++        // Lan Mouse: positive is down/right. Kernel: positive is up/right.
++        let (hi, lo, sign) = if axis == 0 {
++            (REL_WHEEL_HI_RES, REL_WHEEL, -1)
++        } else {
++            (REL_HWHEEL_HI_RES, REL_HWHEEL, 1)
++        };
++        out.push(Rec::new(PTR, EV_REL, hi, v * sign));
++        if steps != 0 {
++            out.push(Rec::new(PTR, EV_REL, lo, steps * sign));
++        }
++        out.push(Rec::syn(PTR));
++    }
++
++    fn apply(&mut self, e: Event) -> Vec<Rec> {
++        let mut out = Vec::new();
++        match e {
++            Event::Keyboard(KeyboardEvent::Key { key, state, .. }) => {
++                if key_allowed(key) {
++                    out.push(Rec::new(KBD, EV_KEY, key as u16, (state != 0) as i32));
++                    out.push(Rec::syn(KBD));
++                }
++            }
++            // Modifier keys arrive as key events.
++            Event::Keyboard(KeyboardEvent::Modifiers { .. }) => {}
++            Event::Pointer(PointerEvent::Motion { dx, dy, .. }) => {
++                if self.screen.step(dx, dy, !self.buttons.is_empty()) {
++                    self.left = true;
++                }
++                out.extend(self.screen.abs());
++            }
++            Event::Pointer(PointerEvent::Button { button, state, .. }) => {
++                if button_allowed(button) {
++                    if state != 0 {
++                        self.buttons.insert(button);
++                    } else {
++                        self.buttons.remove(&button);
++                    }
++                    out.push(Rec::new(PTR, EV_KEY, button as u16, (state != 0) as i32));
++                    out.push(Rec::syn(PTR));
++                }
++            }
++            Event::Pointer(PointerEvent::AxisDiscrete120 { axis, value }) => {
++                self.wheel(axis, value, &mut out)
++            }
++            Event::Pointer(PointerEvent::Axis { axis, value, .. }) => {
++                if value.is_finite() {
++                    // 15 units of smooth scrolling are one wheel detent.
++                    let i = (axis != 0) as usize;
++                    self.smooth[i] += value.clamp(-1000.0, 1000.0) * 8.0;
++                    let v = self.smooth[i].trunc();
++                    self.smooth[i] -= v;
++                    self.wheel(axis, v as i32, &mut out);
++                }
++            }
++        }
++        out
++    }
++}
++
++pub(crate) struct UinputEmulation {
++    sock: UnixStream,
++    model: Model,
++}
++
++fn connect(path: &str) -> io::Result<UnixStream> {
++    let mut s = UnixStream::connect(path)?;
++    s.set_read_timeout(Some(Duration::from_secs(5)))?;
++    s.set_write_timeout(Some(Duration::from_secs(2)))?;
++    let mut b = [0u8];
++    s.read_exact(&mut b)?;
++    if b[0] != READY {
++        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "the uinput broker refused"));
++    }
++    Ok(s)
++}
++
++impl UinputEmulation {
++    pub(crate) fn new() -> Result<Self, EmulationCreationError> {
++        let path = std::env::var("LAN_MOUSE_UINPUT_SOCKET").unwrap_or_else(|_| SOCKET.into());
++        let sock = connect(&path).map_err(EmulationCreationError::Uinput)?;
++        let (w, h) = display_size();
++        ACTIVE.store(true, Ordering::SeqCst);
++        Ok(Self { sock, model: Model::new(w, h) })
++    }
++
++    fn send(&mut self, r: &[Rec]) -> io::Result<()> {
++        if r.is_empty() {
++            return Ok(());
++        }
++        let buf: Vec<u8> = r.iter().flat_map(|r| r.encode()).collect();
++        self.sock.write_all(&buf)
++    }
++}
++
++impl Drop for UinputEmulation {
++    fn drop(&mut self) {
++        ACTIVE.store(false, Ordering::SeqCst);
++    }
++}
++
++#[async_trait]
++impl Emulation for UinputEmulation {
++    async fn consume(&mut self, event: Event, _: EmulationHandle) -> Result<(), EmulationError> {
++        let r = self.model.apply(event);
++        self.send(&r)?;
++        Ok(())
++    }
++    async fn create(&mut self, _: EmulationHandle) {}
++    async fn destroy(&mut self, _: EmulationHandle) {
++        self.model.screen.edge = None;
++        self.model.buttons.clear();
++        self.model.left = false;
++    }
++    async fn terminate(&mut self) {
++        ACTIVE.store(false, Ordering::SeqCst);
++    }
++    fn enter(&mut self, edge: Edge) -> Result<(), EmulationError> {
++        self.model.screen.enter(edge);
++        self.model.left = false;
++        let r = self.model.screen.abs();
++        self.send(&r)?;
++        Ok(())
++    }
++    fn take_left(&mut self) -> bool {
++        std::mem::take(&mut self.model.left)
++    }
++}
++
++// ---------------------------------------------------------------- broker
++
++unsafe extern "C" {
++    fn ioctl(fd: c_int, req: c_ulong, ...) -> c_int;
++    fn getsockopt(fd: c_int, level: c_int, name: c_int, val: *mut c_void, len: *mut u32) -> c_int;
++}
++
++const UI_DEV_CREATE: c_ulong = 0x5501;
++const UI_SET_EVBIT: c_ulong = 0x4004_5564;
++const UI_SET_KEYBIT: c_ulong = 0x4004_5565;
++const UI_SET_RELBIT: c_ulong = 0x4004_5566;
++const UI_SET_ABSBIT: c_ulong = 0x4004_5567;
++
++fn ctl(f: &File, req: c_ulong, arg: c_int) -> io::Result<()> {
++    // SAFETY: these uinput requests take an integer argument.
++    if unsafe { ioctl(f.as_raw_fd(), req, arg) } < 0 {
++        return Err(io::Error::last_os_error());
++    }
++    Ok(())
++}
++
++/// struct uinput_user_dev
++fn user_dev(name: &str, product: u16, abs: bool) -> Vec<u8> {
++    let mut b = vec![0u8; 80 + 8 + 4 + 4 * 4 * 64];
++    b[..name.len()].copy_from_slice(name.as_bytes());
++    b[80..82].copy_from_slice(&6u16.to_ne_bytes()); // BUS_VIRTUAL
++    b[82..84].copy_from_slice(&0x4c4du16.to_ne_bytes());
++    b[84..86].copy_from_slice(&product.to_ne_bytes());
++    b[86..88].copy_from_slice(&1u16.to_ne_bytes());
++    if abs {
++        b[92..96].copy_from_slice(&ABS_MAX.to_ne_bytes());
++        b[96..100].copy_from_slice(&ABS_MAX.to_ne_bytes());
++    }
++    b
++}
++
++fn open_uinput() -> io::Result<File> {
++    OpenOptions::new().write(true).open("/dev/uinput")
++}
++
++fn keyboard() -> io::Result<File> {
++    let mut f = open_uinput()?;
++    ctl(&f, UI_SET_EVBIT, EV_KEY as c_int)?;
++    for k in (1..0x200u32).filter(|k| key_allowed(*k)) {
++        ctl(&f, UI_SET_KEYBIT, k as c_int)?;
++    }
++    f.write_all(&user_dev("Ammonite Link keyboard", 1, false))?;
++    ctl(&f, UI_DEV_CREATE, 0)?;
++    Ok(f)
++}
++
++fn pointer() -> io::Result<File> {
++    let mut f = open_uinput()?;
++    for t in [EV_KEY, EV_REL, EV_ABS] {
++        ctl(&f, UI_SET_EVBIT, t as c_int)?;
++    }
++    for b in 0x110..=0x114 {
++        ctl(&f, UI_SET_KEYBIT, b)?;
++    }
++    for r in [REL_WHEEL, REL_HWHEEL, REL_WHEEL_HI_RES, REL_HWHEEL_HI_RES] {
++        ctl(&f, UI_SET_RELBIT, r as c_int)?;
++    }
++    ctl(&f, UI_SET_ABSBIT, ABS_X as c_int)?;
++    ctl(&f, UI_SET_ABSBIT, ABS_Y as c_int)?;
++    f.write_all(&user_dev("Ammonite Link pointer", 2, true))?;
++    ctl(&f, UI_DEV_CREATE, 0)?;
++    Ok(f)
++}
++
++/// struct input_event on 64-bit Linux.
++fn input_event(r: &Rec) -> [u8; 24] {
++    let mut b = [0u8; 24];
++    b[16..18].copy_from_slice(&r.kind.to_ne_bytes());
++    b[18..20].copy_from_slice(&r.code.to_ne_bytes());
++    b[20..24].copy_from_slice(&r.value.to_ne_bytes());
++    b
++}
++
++fn peer_uid(s: &UnixStream) -> io::Result<u32> {
++    let mut c = [0u32; 3];
++    let mut len = 12u32;
++    // SAFETY: c is a struct ucred of len bytes. SOL_SOCKET=1, SO_PEERCRED=17.
++    let r = unsafe { getsockopt(s.as_raw_fd(), 1, 17, c.as_mut_ptr().cast(), &mut len) };
++    if r < 0 {
++        return Err(io::Error::last_os_error());
++    }
++    Ok(c[1])
++}
++
++/// Same choice as Ammonite Link's primary account.
++fn primary(conf: &str, passwd: &str) -> Option<u32> {
++    let all: Vec<(&str, u32, &str)> = passwd
++        .lines()
++        .filter_map(|l| {
++            let f: Vec<&str> = l.split(':').collect();
++            if f.len() < 7 {
++                return None;
++            }
++            let uid: u32 = f[2].parse().ok()?;
++            (uid != 0).then_some((f[0], uid, f[6]))
++        })
++        .collect();
++    let chosen = conf
++        .lines()
++        .filter_map(|l| l.trim().split_once('='))
++        .find(|(k, _)| k.trim() == "account")
++        .map(|(_, v)| v.trim())
++        .filter(|v| !v.is_empty() && *v != "auto");
++    match chosen {
++        Some("none") => None,
++        Some(n) => all.iter().find(|a| a.0 == n).map(|a| a.1),
++        None => all
++            .iter()
++            .filter(|a| (1000..60000).contains(&a.1) && !a.2.ends_with("nologin") && !a.2.ends_with("/false"))
++            .map(|a| a.1)
++            .min(),
++    }
++}
++
++fn pump(s: &mut UnixStream, mut emit: impl FnMut(&Rec) -> io::Result<()>) -> io::Result<()> {
++    s.write_all(&[READY])?;
++    let mut b = [0u8; 12];
++    loop {
++        match s.read_exact(&mut b) {
++            Ok(()) => {}
++            Err(e) if matches!(e.kind(), io::ErrorKind::UnexpectedEof | io::ErrorKind::ConnectionReset) => {
++                return Ok(());
++            }
++            Err(e) => return Err(e),
++        }
++        let r = Rec::decode(&b);
++        if r.allowed() {
++            emit(&r)?;
++        }
++    }
++}
++
++/// Entry point for "lan-mouse uinput-broker". Closing the devices when the
++/// client goes away releases every held key.
++pub fn broker(args: &[String]) -> io::Result<()> {
++    if let [a, path, b, sink] = args {
++        if a == "--test-listen" && b == "--test-sink" {
++            // Tests: record events in a file, never touch /dev/uinput.
++            let l = UnixListener::bind(path)?;
++            let mut f = OpenOptions::new().create(true).append(true).open(sink)?;
++            for s in l.incoming() {
++                pump(&mut s?, |r| writeln!(f, "{} {} {} {}", r.dev, r.kind, r.code, r.value))?;
++            }
++            return Ok(());
++        }
++    }
++    if !args.is_empty() {
++        return Err(io::Error::new(io::ErrorKind::InvalidInput, "usage: lan-mouse uinput-broker"));
++    }
++    // SAFETY: systemd passes the accepted connection as fd 0 (StandardInput=socket).
++    let mut s = unsafe { UnixStream::from_raw_fd(0) };
++    let uid = peer_uid(&s)?;
++    let conf = std::fs::read_to_string("/etc/ammonite-link/headless.conf").unwrap_or_default();
++    let passwd = std::fs::read_to_string("/etc/passwd")?;
++    if primary(&conf, &passwd) != Some(uid) {
++        eprintln!("uinput broker: refused uid {uid}");
++        let _ = s.write_all(&[0]);
++        return Ok(());
++    }
++    let (mut k, mut p) = match keyboard().and_then(|k| Ok((k, pointer()?))) {
++        Ok(d) => d,
++        Err(e) => {
++            let _ = s.write_all(&[0]);
++            return Err(e);
++        }
++    };
++    pump(&mut s, |r| {
++        let f = if r.dev == KBD { &mut k } else { &mut p };
++        f.write_all(&input_event(r))
++    })
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn motion(dx: f64, dy: f64) -> Event {
++        Event::Pointer(PointerEvent::Motion { time: 0, dx, dy })
++    }
++    fn key(key: u32, state: u8) -> Event {
++        Event::Keyboard(KeyboardEvent::Key { time: 0, key, state })
++    }
++
++    #[test]
++    fn keys_buttons_and_scroll() {
++        let mut m = Model::new(1000.0, 500.0);
++        assert_eq!(m.apply(key(30, 1)), [Rec::new(KBD, EV_KEY, 30, 1), Rec::syn(KBD)]);
++        assert!(m.apply(key(116, 1)).is_empty());
++        assert!(!Rec::new(KBD, EV_KEY, 116, 1).allowed());
++        assert!(!Rec::new(PTR, EV_ABS, 0, ABS_MAX + 1).allowed());
++        assert!(!Rec::new(7, EV_SYN, 0, 0).allowed());
++        let b = m.apply(Event::Pointer(PointerEvent::Button { time: 0, button: 0x110, state: 1 }));
++        assert_eq!(b[0], Rec::new(PTR, EV_KEY, 0x110, 1));
++        let w = m.apply(Event::Pointer(PointerEvent::AxisDiscrete120 { axis: 0, value: 120 }));
++        assert_eq!(w[..2], [Rec::new(PTR, EV_REL, REL_WHEEL_HI_RES, -120), Rec::new(PTR, EV_REL, REL_WHEEL, -1)]);
++        let h = m.apply(Event::Pointer(PointerEvent::Axis { time: 0, axis: 1, value: 15.0 }));
++        assert_eq!(h[1], Rec::new(PTR, EV_REL, REL_HWHEEL, 1));
++        for r in b.iter().chain(&w).chain(&h).chain(&m.apply(motion(5.0, 5.0))) {
++            assert!(r.allowed());
++            assert_eq!(Rec::decode(&r.encode()), *r);
++        }
++        assert_eq!(user_dev("x", 1, true).len(), 1116);
++    }
++
++    #[test]
++    fn returns_through_entry_edge_only() {
++        let mut m = Model::new(1000.0, 500.0);
++        m.screen.enter(Edge::Left);
++        m.apply(motion(5000.0, 0.0));
++        assert!(!m.left);
++        m.apply(motion(-2000.0, 0.0));
++        assert!(m.left);
++        m.left = false;
++        m.screen.enter(Edge::Bottom);
++        m.buttons.insert(0x110);
++        m.apply(motion(0.0, 100.0));
++        assert!(!m.left, "no exit while dragging");
++        m.buttons.clear();
++        m.apply(motion(0.0, 10.0));
++        assert!(!m.left);
++        m.apply(motion(0.0, 20.0));
++        assert!(m.left);
++        m.apply(motion(f64::NAN, 0.0));
++        assert_eq!(parse_mode("1920x1080i"), Some((1920.0, 1080.0)));
++    }
++
++    #[test]
++    fn broker_filters_and_authorizes() {
++        let p = "root:x:0:0::/root:/bin/bash\ngdm:x:120:1::/:/bin/false\nbob:x:1001:1::/:/bin/bash\nuser:x:1000:1::/:/bin/bash\n";
++        assert_eq!(primary("account=auto", p), Some(1000));
++        assert_eq!(primary("account=bob", p), Some(1001));
++        assert_eq!(primary("account=none", p), None);
++        let (mut a, mut b) = UnixStream::pair().unwrap();
++        let me = std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap());
++        assert_eq!(peer_uid(&a).unwrap(), me);
++        let t = std::thread::spawn(move || {
++            let mut got = vec![];
++            pump(&mut b, |r| {
++                got.push(*r);
++                Ok(())
++            })
++            .unwrap();
++            got
++        });
++        let mut one = [0u8];
++        a.read_exact(&mut one).unwrap();
++        assert_eq!(one[0], READY);
++        a.write_all(&Rec::new(KBD, EV_KEY, 116, 1).encode()).unwrap();
++        a.write_all(&Rec::new(KBD, EV_KEY, 30, 1).encode()).unwrap();
++        drop(a);
++        assert_eq!(t.join().unwrap(), [Rec::new(KBD, EV_KEY, 30, 1)]);
++    }
++}
+diff --git a/src/capture.rs b/src/capture.rs
+index deacfc9..23b0f90 100644
+--- a/src/capture.rs
++++ b/src/capture.rs
+@@ -46,6 +46,8 @@ pub(crate) enum ICaptureEvent {
+     /// remote `Leave`, explicit `Release` request, send
+     /// failure, or destroy of the active capture).
+     ClientLeft(u64),
++    /// The peer refused input; stop offering this client.
++    ClientRefused(u64),
+ }
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+@@ -243,6 +245,11 @@ impl CaptureTask {
+     }
+ 
+     async fn do_capture(&mut self) -> Result<(), InputCaptureError> {
++        // A machine that is only controlled needs no capture, so no portal prompt.
++        if std::env::var("LAN_MOUSE_MANAGED").is_ok_and(|m| m == "receive") {
++            log::info!("input capture off: this computer only receives input");
++            return Ok(());
++        }
+         /* allow cancelling capture request */
+         let mut capture = tokio::select! {
+             r = InputCapture::new(self.backend, self.window_identifier.clone()) => r?,
+@@ -406,6 +413,14 @@ impl CaptureTask {
+             // skip the key-up/Leave messages: they fail the same way and
+             // each logs a warning on every edge crossing.
+             self.release_capture_with(capture, false).await?;
++            if matches!(e, crate::connect::LanMouseConnectionError::TargetEmulationDisabled)
++                && self.conn.refusal_hook(handle).is_some()
++            {
++                log::warn!("client {handle} cannot accept input; disabling it");
++                self.event_tx
++                    .send(ICaptureEvent::ClientRefused(handle))
++                    .expect("channel closed");
++            }
+         }
+         Ok(())
+     }
+diff --git a/src/client.rs b/src/client.rs
+index 5fa851c..a072185 100644
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -14,6 +14,8 @@ use crate::config::ConfigClient;
+ #[derive(Clone, Default)]
+ pub struct ClientManager {
+     clients: Rc<RefCell<Slab<(ClientConfig, ClientState)>>>,
++    /// clients whose last pong said emulation is off
++    refused: Rc<RefCell<HashSet<ClientHandle>>>,
+ }
+ 
+ impl ClientManager {
+@@ -292,7 +294,20 @@ impl ClientManager {
+         }
+     }
+ 
++    pub(crate) fn refused(&self, handle: ClientHandle) -> bool {
++        self.refused.borrow().contains(&handle)
++    }
++
++    pub(crate) fn clear_refused(&self, handle: ClientHandle) {
++        self.refused.borrow_mut().remove(&handle);
++    }
++
+     pub(crate) fn set_alive(&self, handle: ClientHandle, alive: bool) {
++        if alive {
++            self.refused.borrow_mut().remove(&handle);
++        } else {
++            self.refused.borrow_mut().insert(handle);
++        }
+         if let Some((_, s)) = self.clients.borrow_mut().get_mut(handle as usize) {
+             s.alive = alive;
+         }
+diff --git a/src/config.rs b/src/config.rs
+index f4a1bac..fca815c 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -194,6 +194,9 @@ impl From<CaptureBackend> for input_capture::Backend {
+ 
+ #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, ValueEnum)]
+ pub enum EmulationBackend {
++    #[cfg(target_os = "linux")]
++    #[serde(rename = "uinput")]
++    Uinput,
+     #[cfg(wlroots_emulation)]
+     #[serde(rename = "wlroots")]
+     Wlroots,
+@@ -219,6 +222,8 @@ pub enum EmulationBackend {
+ impl From<EmulationBackend> for input_emulation::Backend {
+     fn from(backend: EmulationBackend) -> Self {
+         match backend {
++            #[cfg(target_os = "linux")]
++            EmulationBackend::Uinput => Self::Uinput,
+             #[cfg(wlroots_emulation)]
+             EmulationBackend::Wlroots => Self::Wlroots,
+             #[cfg(libei_emulation)]
+@@ -239,6 +244,8 @@ impl From<EmulationBackend> for input_emulation::Backend {
+ impl Display for EmulationBackend {
+     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+         match self {
++            #[cfg(target_os = "linux")]
++            EmulationBackend::Uinput => write!(f, "uinput"),
+             #[cfg(wlroots_emulation)]
+             EmulationBackend::Wlroots => write!(f, "wlroots"),
+             #[cfg(libei_emulation)]
+diff --git a/src/connect.rs b/src/connect.rs
+index 37ec0f8..5cca315 100644
+--- a/src/connect.rs
++++ b/src/connect.rs
+@@ -120,6 +120,15 @@ impl LanMouseConnection {
+         self.recv_rx.recv().await.expect("channel closed")
+     }
+ 
++    /// The hook that reports a refusal, for clients managed by Ammonite Link
++    /// whose peer confirmed that it cannot accept input.
++    pub(crate) fn refusal_hook(&self, handle: ClientHandle) -> Option<String> {
++        if !self.client_manager.refused(handle) {
++            return None;
++        }
++        crate::service::refusal_hook(&self.client_manager.get_enter_cmd(handle)?)
++    }
++
+     pub(crate) async fn send(
+         &self,
+         event: ProtoEvent,
+@@ -194,6 +203,7 @@ async fn connect_to_handle(
+             }
+         };
+         log::info!("client ({handle}) connected @ {addr}");
++        client_manager.clear_refused(handle);
+         client_manager.set_active_addr(handle, Some(addr));
+         conns.lock().await.insert(addr, conn.clone());
+         connecting.lock().await.remove(&handle);
+@@ -307,6 +317,7 @@ async fn disconnect(
+     log::warn!("client ({handle}) @ {addr} connection closed");
+     conns.lock().await.remove(&addr);
+     client_manager.set_active_addr(handle, None);
++    client_manager.clear_refused(handle);
+     client_manager.set_peer_commit(handle, None);
+     let active: Vec<SocketAddr> = conns.lock().await.keys().copied().collect();
+     log::info!("active connections: {active:?}");
+diff --git a/src/emulation.rs b/src/emulation.rs
+index 2b44b6e..b36cdbf 100644
+--- a/src/emulation.rs
++++ b/src/emulation.rs
+@@ -55,6 +55,8 @@ pub(crate) enum EmulationEvent {
+     EmulationEnabled,
+     /// capture should be released
+     ReleaseNotify,
++    /// the uinput pointer went back through its entry edge
++    Left(SocketAddr),
+     /// peer sent us a Hello with its build commit hash. Used to
+     /// populate `client_manager.peer_commit` from the listen side
+     /// too — without this, peer-version visibility silently fails
+@@ -145,6 +147,7 @@ impl ListenTask {
+         let mut interval = tokio::time::interval(Duration::from_secs(5));
+         let mut last_response = HashMap::new();
+         let mut rejected_connections = HashMap::new();
++        let mut inside: std::collections::HashSet<SocketAddr> = Default::default();
+         loop {
+             select! {
+                 e = self.listener.next() => {match e {
+@@ -157,10 +160,14 @@ impl ListenTask {
+                                     log::info!("releasing capture: {addr} entered this device");
+                                     self.event_tx.send(EmulationEvent::ReleaseNotify).expect("channel closed");
+                                     self.listener.reply(addr, ProtoEvent::Ack(0)).await;
++                                    if inside.insert(addr) {
++                                        self.emulation_proxy.enter(addr, pos);
++                                    }
+                                     self.event_tx.send(EmulationEvent::Entered{addr, pos: to_ipc_pos(pos), fingerprint}).expect("channel closed");
+                                 }
+                             }
+                             ProtoEvent::Leave(_) => {
++                                inside.remove(&addr);
+                                 self.emulation_proxy.remove(addr);
+                                 self.listener.reply(addr, ProtoEvent::Ack(0)).await;
+                             }
+@@ -192,7 +199,17 @@ impl ListenTask {
+                     None => break
+                 }}
+                 event = self.emulation_proxy.event() => {
+-                    self.event_tx.send(event).expect("channel closed");
++                    if let EmulationEvent::Left(addr) = event {
++                        log::info!("{addr} left through its entry edge");
++                        inside.remove(&addr);
++                        self.emulation_proxy.remove(addr);
++                        self.listener.reply(addr, ProtoEvent::Leave(0)).await;
++                    } else {
++                        if let EmulationEvent::EmulationDisabled = event {
++                            inside.clear();
++                        }
++                        self.event_tx.send(event).expect("channel closed");
++                    }
+                 }
+                 request = self.request_rx.recv() => match request.expect("channel closed") {
+                     // reenable emulation
+@@ -210,6 +227,7 @@ impl ListenTask {
+                     last_response.retain(|&addr,instant| {
+                         if instant.elapsed() > Duration::from_secs(1) {
+                             log::warn!("releasing keys: {addr} not responding!");
++                            inside.remove(&addr);
+                             self.emulation_proxy.remove(addr);
+                             self.event_tx.send(EmulationEvent::Disconnected { addr }).expect("channel closed");
+                             false
+@@ -237,6 +255,7 @@ pub(crate) struct EmulationProxy {
+ 
+ enum ProxyRequest {
+     Input(Event, SocketAddr),
++    Enter(SocketAddr, Position),
+     Remove(SocketAddr),
+     Terminate,
+     Reenable,
+@@ -292,6 +311,14 @@ impl EmulationProxy {
+         }
+     }
+ 
++    fn enter(&self, addr: SocketAddr, pos: Position) {
++        if self.emulation_active.get() {
++            self.request_tx
++                .send(ProxyRequest::Enter(addr, pos))
++                .expect("channel closed");
++        }
++    }
++
+     fn remove(&self, addr: SocketAddr) {
+         self.request_tx
+             .send(ProxyRequest::Remove(addr))
+@@ -345,7 +372,7 @@ impl EmulationTask {
+                 match self.request_rx.recv().await.expect("channel closed") {
+                     ProxyRequest::Reenable => break,
+                     ProxyRequest::Terminate => return,
+-                    ProxyRequest::Input(..) => { /* emulation inactive => ignore */ }
++                    ProxyRequest::Input(..) | ProxyRequest::Enter(..) => { /* emulation inactive => ignore */ }
+                     ProxyRequest::Remove(..) => { /* emulation inactive => ignore */ }
+                 }
+             }
+@@ -411,6 +438,33 @@ impl EmulationTask {
+                             }
+                         };
+                         emulation.consume(event, handle).await?;
++                        if emulation.take_left() {
++                            self.event_tx.send(EmulationEvent::Left(addr)).expect("channel closed");
++                        }
++                    },
++                    ProxyRequest::Enter(addr, pos) => {
++                        let handle = match self.handles.get(&addr) {
++                            Some(&handle) => handle,
++                            None => {
++                                let handle = self.next_id;
++                                self.next_id += 1;
++                                emulation.create(handle).await;
++                                self.handles.insert(addr, handle);
++                                handle
++                            }
++                        };
++                        let _ = handle;
++                        #[cfg(target_os = "linux")]
++                        {
++                            use input_emulation::uinput::Edge;
++                            emulation.enter(match pos {
++                                Position::Left => Edge::Left,
++                                Position::Right => Edge::Right,
++                                Position::Top => Edge::Top,
++                                Position::Bottom => Edge::Bottom,
++                            })?;
++                        }
++                        let _ = pos;
+                     },
+                     ProxyRequest::Remove(addr) => {
+                         if let Some(handle) = self.handles.remove(&addr) {
+@@ -438,7 +492,7 @@ async fn wait_for_termination(rx: &mut Receiver<ProxyRequest>) {
+     loop {
+         match rx.recv().await.expect("channel closed") {
+             ProxyRequest::Terminate => return,
+-            ProxyRequest::Input(_, _) => continue,
++            ProxyRequest::Input(_, _) | ProxyRequest::Enter(..) => continue,
+             ProxyRequest::Remove(_) => continue,
+             ProxyRequest::Reenable => continue,
+         }
+diff --git a/src/main.rs b/src/main.rs
+index 4799c8f..8cf31a0 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -37,6 +37,17 @@ enum LanMouseError {
+ }
+ 
+ fn main() {
++    #[cfg(target_os = "linux")]
++    {
++        let args: Vec<String> = std::env::args().skip(1).collect();
++        if args.first().map(String::as_str) == Some("uinput-broker") {
++            if let Err(e) = input_emulation::uinput::broker(&args[1..]) {
++                eprintln!("uinput broker: {e}");
++                process::exit(1);
++            }
++            return;
++        }
++    }
+     // init logging
+     let env = Env::default().filter_or("LAN_MOUSE_LOG_LEVEL", "info");
+     #[cfg(windows)]
+diff --git a/src/service.rs b/src/service.rs
+index 520a415..d1e9d70 100644
+--- a/src/service.rs
++++ b/src/service.rs
+@@ -422,6 +422,7 @@ impl Service {
+                 self.notify_frontend(FrontendEvent::EmulationStatus(self.emulation_status));
+             }
+             EmulationEvent::ReleaseNotify => self.capture.release(),
++            EmulationEvent::Left(addr) => self.emulation.send_leave_event(addr),
+             EmulationEvent::Connected { addr, fingerprint } => {
+                 self.notify_frontend(FrontendEvent::DeviceConnected { addr, fingerprint });
+             }
+@@ -444,7 +445,12 @@ impl Service {
+             ICaptureEvent::CaptureBegin(handle) => {
+                 // we entered the capture zone for an incoming connection
+                 // => notify it that its capture should be released
+-                if let Some(incoming) = self.incoming_conn_info.get(&handle) {
++                // The uinput backend finds the way back by itself.
++                #[cfg(target_os = "linux")]
++                let own_edge = input_emulation::uinput::active();
++                #[cfg(not(target_os = "linux"))]
++                let own_edge = false;
++                if let Some(incoming) = self.incoming_conn_info.get(&handle).filter(|_| !own_edge) {
+                     self.emulation.send_leave_event(incoming.addr);
+                 }
+             }
+@@ -471,6 +477,10 @@ impl Service {
+                 log::info!("leaving client {handle} ...");
+                 self.spawn_hook_command(handle, HookKind::Leave);
+             }
++            ICaptureEvent::ClientRefused(handle) => {
++                self.spawn_hook_command(handle, HookKind::Refused);
++                self.deactivate_client(handle);
++            }
+         }
+     }
+ 
+@@ -718,6 +728,10 @@ impl Service {
+         let cmd = match kind {
+             HookKind::Enter => self.client_manager.get_enter_cmd(handle),
+             HookKind::Leave => self.client_manager.get_leave_cmd(handle),
++            HookKind::Refused => self
++                .client_manager
++                .get_enter_cmd(handle)
++                .and_then(|c| refusal_hook(&c)),
+         };
+         let Some(cmd) = cmd else { return };
+         tokio::task::spawn_local(async move {
+@@ -754,6 +768,13 @@ impl Service {
+ enum HookKind {
+     Enter,
+     Leave,
++    Refused,
++}
++
++/// Ammonite Link tags its clients with "... ctl hook enter HOST".
++pub(crate) fn refusal_hook(enter: &str) -> Option<String> {
++    let (cmd, id) = enter.split_once(" ctl hook enter ")?;
++    Some(format!("{cmd} ctl hook refused {id}"))
+ }
+ 
+ impl std::fmt::Display for HookKind {
+@@ -761,6 +782,7 @@ impl std::fmt::Display for HookKind {
+         match self {
+             HookKind::Enter => f.write_str("enter"),
+             HookKind::Leave => f.write_str("leave"),
++            HookKind::Refused => f.write_str("refused"),
+         }
+     }
+ }

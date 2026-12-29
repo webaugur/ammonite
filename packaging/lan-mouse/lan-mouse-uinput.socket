@@ -1,0 +1,9 @@
+[Unit]
+Description=Lan Mouse uinput broker socket
+
+[Socket]
+ListenStream=/run/lan-mouse-uinput.sock
+# Open to connect; the broker admits only the primary account (SO_PEERCRED).
+SocketMode=0666
+Accept=yes
+MaxConnections=4

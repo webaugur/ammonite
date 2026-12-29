@@ -1,0 +1,3 @@
+# Only the Lan Mouse uinput broker's account may open /dev/uinput directly.
+# Users reach it through lan-mouse-uinput.socket (see README.ammonite).
+KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="lan-mouse-uinput", MODE="0660", OPTIONS+="static_node=uinput"
