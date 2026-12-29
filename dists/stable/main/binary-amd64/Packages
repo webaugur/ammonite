@@ -3502,3 +3502,30 @@ Size: 28480
 MD5sum: a3b67331ae92463127668067d8271fdc
 SHA1: a2ee4f76e225b4a78d17341f67ed6bb810d7d6cc
 SHA256: 6a9db70fb09bb03af5e48247bea7f4a50c380cb1f29369dfcbc53c484750562a
+
+Package: ammonite-sound-nanny
+Version: 0.3.1-1
+Architecture: all
+Maintainer: David L Norris <ammonite@webaugur.com>
+Section: gnome
+Priority: optional
+Depends: gnome-shell (>= 50~), gnome-shell (<< 51~), pipewire-bin, pulseaudio-utils, wireplumber
+Description: Top-panel sound output switcher and watchdog for GNOME Shell 50
+ Ammonite Sound Nanny adds a top-panel button that shows GNOME's own icon for
+ the active sound output (speakers, headphones, headset, HDMI/DisplayPort...).
+ .
+ Its menu lists every output device; clicking one switches to it and pins it.
+ Choosing an output in GNOME's own sound menus also pins it. The nanny watches
+ Gvc audio events and PipeWire's configured default, and switches back if the
+ output drifts on its own. A "Pause Watchdog" toggle suspends enforcement.
+ .
+ This package also ships ammonite-preferred-audio and its
+ ammonite-preferred-audio.service user unit (wanted by wireplumber.service).
+ It remembers the preferred output and input and makes a preferred device the
+ default again when it reconnects.
+Installed-Size: 10
+Filename: pool/main/a/ammonite-sound-nanny/ammonite-sound-nanny_0.3.1-1_all.deb
+Size: 18108
+MD5sum: 876682e57219365cf762521ec054d625
+SHA1: 65408440d2bf6466781b8330319474683854afd4
+SHA256: b2cf6005ec1b9f5604d63cfe5e23da2f87976752db77c05becd4a8cec516a62a
