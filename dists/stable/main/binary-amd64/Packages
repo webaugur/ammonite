@@ -3617,3 +3617,51 @@ Size: 12836
 MD5sum: ee0f90e55c2f4cc2b400836dc3f05974
 SHA1: 258949c1dc2d0d7e1ea7a0a7eaa8b9b57cf957e8
 SHA256: 2ee4fce33d4c14a090115ace8c822624d19b749f06e104a1bc454442a46085ca
+
+Package: ammonite-doclog
+Version: 1.1.0-1
+Architecture: all
+Maintainer: David Norris <david@localhost>
+Section: utils
+Priority: optional
+Installed-Size: 228
+Homepage: https://github.com/webaugur/doclog
+Depends: python3 (>= 3.11), python3-gi, gir1.2-glib-2.0
+Suggests: git
+Description: doclog file catalogue and desktop search for Ammonite
+ Per-user catalogue of file names and who/what/why metadata, with background
+ indexing, the com.webaugur.Doclog.Search1 D-Bus API and a GNOME Shell search
+ provider. Indexing is off in the Live session.
+Filename: pool/main/a/ammonite-doclog/ammonite-doclog_1.1.0-1_all.deb
+Size: 48984
+MD5sum: 3ee3e8ca130a806b27ebb9c4de734ee2
+SHA1: 4776563c3c07743c07f0b4be4b66717c848b085a
+SHA256: 7bf57fc75228899ced8a462fd977660f43a78c841f353ed1ad185eed9edbf811
+
+Package: ammonite-help
+Version: 0.1.3-1
+Architecture: all
+Maintainer: David Norris <david@localhost>
+Section: utils
+Priority: optional
+Installed-Size: 200
+Depends: python3, python3-gi, gir1.2-glib-2.0, gir1.2-atspi-2.0
+Recommends: gnome-shell (>= 50~), yelp
+Description: macOS-Help-style searchable menus, actions and docs for GNOME
+ ammonite-help finds menu entries, actions, widgets and documentation for the
+ focused application by combining org.gtk.Menus / org.gtk.Actions on the
+ session bus, the AT-SPI2 accessibility bus and local documentation (Yelp
+ topics, man page summaries, .desktop info, local notes).
+ .
+ It ships a session D-Bus service (com.webaugur.AmmoniteHelp), the
+ ammonite-help command-line tool (serve, query, activate, reveal, toggle,
+ status) and a GNOME Shell 50 extension that shows a search HUD (Super+/)
+ and draws a pointer arrow at the matching menu item or widget.
+ .
+ The package is standalone and does not depend on any other Ammonite
+ component.
+Filename: pool/main/a/ammonite-help/ammonite-help_0.1.3-1_all.deb
+Size: 36122
+MD5sum: fb9b61bad547cc0fb4f69f56ab081e2d
+SHA1: 3a5aba20b2b41424bf636c2a52d9270ef4418b0e
+SHA256: af0db882636fd9812f3cd926ed528c340780da92efa2ecc03bf6daafcc8f29fc
