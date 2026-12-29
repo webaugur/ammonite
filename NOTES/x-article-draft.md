@@ -187,3 +187,5 @@ If there's a piece of GNOME 2 file management you miss that I haven't covered, t
 - The code comes from a commit-then-reveal X25519 exchange. Machines without a power button fall back to a one-time PIN checked with SPAKE2. Rate limits keep strangers on the LAN from spamming prompts.
 - Pairing grants sharing only. The SSH key it installs is restricted to Ammonite Link's own channel, and shell access is a separate opt-in. Clipboard sync is the first working feature.
 - A freshly booted Live image is ready to pair, and headless machines generate their identity at first boot next to their SSH host keys. 52 unit and integration tests and 29 sandboxed checks pass.
+
+- 2026-12-29 (Indiana, #82): Published ammonite-link 0.4.1-1 and transitional ammonite-ssh-config 0.4.1-1 (gh-pages cf8f21736, source e444ddd) with Lan Mouse input sharing; 55 cargo tests and 15 sandboxed Lan Mouse checks passed.

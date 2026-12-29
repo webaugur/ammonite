@@ -580,3 +580,5 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
 - Left in #82: driving Lan Mouse. ammonite-desktop untouched.
 
 - 2026-12-29: Published test builds ammonite-doclog 1.1.0-1 (doclog 4abca68, Search1 API, sources, doclog#1 fix, 77 tests) and ammonite-help 0.1.3-1 (2524e82, doclog provider, 59 tests) in gh-pages d2347f2d7 for a quick test build; Manage/.doclogignore patterns deferred.
+
+- 2026-12-29 (Indiana, #82): Published ammonite-link 0.4.1-1 and transitional ammonite-ssh-config 0.4.1-1 (gh-pages cf8f21736, source e444ddd) with Lan Mouse input sharing; 55 cargo tests and 15 sandboxed Lan Mouse checks passed.
