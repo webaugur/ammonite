@@ -2903,7 +2903,6 @@ MD5sum: 36ad2c7ba545396e700d0bb623326c2c
 SHA1: fdf5bd6b67323db47b20cffcb89cede2c32e6414
 SHA256: bc297ccf858d19f844cb45047791e361eefb3239b69bc1f6af3661f37487745d
 
-
 Package: ammonite-sound-nanny
 Version: 0.2.0-1
 Architecture: all
@@ -3364,3 +3363,21 @@ MD5sum: eae4922dda505639bff7b60b635253b8
 SHA1: c5cc8c419b6d8c724e96dcf337ab8d5b4c1bc79c
 SHA256: a085684969499f3ca7bad361921c8a675e212e3eff0e28ca95e1770c0a8549f3
 
+Package: ammonite-installer
+Version: 0.1.5-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 456
+Depends: zfsutils-linux, dosfstools, gdisk, efibootmgr, systemd-ukify, systemd-boot-efi, rsync, debootstrap, smartmontools
+Filename: pool/main/a/ammonite-installer/ammonite-installer_0.1.5-1_all.deb
+Size: 376832
+MD5sum: a86ee45cb13999837fc3103871aae3b4
+SHA1: a1f6ef09904ee0fdc3fe515516d968ae19df49ed
+SHA256: 99073f3a0f8ccbe9c7b0fdc0f4136e6ca25876f3677372ef593642be5a6c2cf9
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite OS Live ISO ZFS-root installer
+ Whole-disk ZFS-root installer for Ammonite OS Live media, setting up ZFS
+ pools, boot environments, Time Slider, zram, and direct-EFI UKI boot.
+ Intended for Live ISO images rather than installed systems.
