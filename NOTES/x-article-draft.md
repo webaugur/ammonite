@@ -189,3 +189,5 @@ If there's a piece of GNOME 2 file management you miss that I haven't covered, t
 - A freshly booted Live image is ready to pair, and headless machines generate their identity at first boot next to their SSH host keys. 52 unit and integration tests and 29 sandboxed checks pass.
 
 - 2026-12-29 (Indiana, #82): Published ammonite-link 0.4.1-1 and transitional ammonite-ssh-config 0.4.1-1 (gh-pages cf8f21736, source e444ddd) with Lan Mouse input sharing; 55 cargo tests and 15 sandboxed Lan Mouse checks passed.
+
+- 2026-12-29 (#105): The first real Tower to Thumper test bounced at the screen edge because GNOME gates remote input behind an on-screen prompt. Lan Mouse 0.12.0-2 now injects input through the kernel (uinput) via a small unprivileged broker, and Ammonite Link 0.4.2-1 assumes every machine is headless: it runs from boot and a press of the physical power button is the only confirmation. 58 unit tests and 23 sandboxed checks passed.
