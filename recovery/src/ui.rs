@@ -60,7 +60,7 @@ pub struct RecoveryApp {
     report: DiscoveryReport,
     mock_mode: bool,
     dry_run: bool,
-    dark_mode: bool,
+    theme: crate::theme::SystemTheme,
     selection: Option<Selection>,
     selected_snap_name: Option<String>,
     snap_sort_col: SnapSortCol,
@@ -75,7 +75,12 @@ pub struct RecoveryApp {
 }
 
 impl RecoveryApp {
-    pub fn new(report: DiscoveryReport, mock_mode: bool, dry_run: bool) -> Self {
+    pub fn new(
+        report: DiscoveryReport,
+        mock_mode: bool,
+        dry_run: bool,
+        theme: crate::theme::SystemTheme,
+    ) -> Self {
         let initial_sel = if !report.zfs_boot_envs.is_empty() {
             Some(Selection::ZfsBe(0))
         } else if let Some(p) = report.zfs_pools.first() {
@@ -115,7 +120,7 @@ impl RecoveryApp {
             report,
             mock_mode,
             dry_run,
-            dark_mode: true,
+            theme,
             selection: initial_sel,
             selected_snap_name: initial_snap,
             snap_sort_col: SnapSortCol::Created,
@@ -206,7 +211,7 @@ impl RecoveryApp {
     }
 
     fn badge_colors(&self) -> (egui::Color32, egui::Color32, egui::Color32) {
-        if self.dark_mode {
+        if self.theme.is_dark() {
             (
                 egui::Color32::from_rgb(46, 139, 87),
                 egui::Color32::from_rgb(196, 134, 34),
@@ -238,10 +243,6 @@ impl RecoveryApp {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button("Refresh").clicked() {
                             self.refresh();
-                        }
-                        let theme_lbl = if self.dark_mode { "Light" } else { "Dark" };
-                        if ui.button(theme_lbl).clicked() {
-                            self.dark_mode = !self.dark_mode;
                         }
                         ui.checkbox(&mut self.dry_run, "Dry-Run");
                         if self.dry_run {
@@ -1253,7 +1254,8 @@ impl RecoveryApp {
 
 impl eframe::App for RecoveryApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        if self.dark_mode {
+        // Follow the system light/dark setting; no manual toggle (#76).
+        if self.theme.is_dark() {
             ctx.set_visuals(egui::Visuals::dark());
         } else {
             ctx.set_visuals(egui::Visuals::light());

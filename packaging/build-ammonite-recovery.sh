@@ -10,7 +10,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/recovery"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-recovery
-DEBVER="${AMMONITE_DEBVER:-0.1.3-1}"
+DEBVER="${AMMONITE_DEBVER:-0.1.4-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 RUN_BUILD="${RUN_BUILD:-/home/user/Documents/IndianaDell/bin/run-build}"
 
@@ -60,6 +60,13 @@ EOF
 
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
 $PKG ($DEBVER) stable; urgency=medium
+
+  * Remove the Dark/Light button from the top bar and follow the system
+    light/dark setting live: read org.freedesktop.appearance color-scheme
+    from the XDG desktop portal and react to its SettingChanged signal,
+    falling back to gsettings org.gnome.desktop.interface color-scheme
+    (polled) and finally to the previous dark default
+    (webaugur/ammonite#76).
 
   * Keep GUI running as normal Wayland user and delegate hardware/ZFS/mount/
     kexec operations to validated /usr/libexec/ammonite-recovery-helper via

@@ -196,7 +196,11 @@ fn main() -> ExitCode {
     if let Err(e) = eframe::run_native(
         "Ammonite Recovery",
         options,
-        Box::new(move |_cc| Ok(Box::new(RecoveryApp::new(report, mock_mode, dry_run)))),
+        Box::new(move |cc| {
+            // Follow GNOME's light/dark setting live (#76).
+            let theme = ammonite_recovery::theme::SystemTheme::start(cc.egui_ctx.clone());
+            Ok(Box::new(RecoveryApp::new(report, mock_mode, dry_run, theme)))
+        }),
     ) {
         eprintln!("ammonite-recovery: failed to start GUI: {}", e);
         return ExitCode::FAILURE;
