@@ -163,3 +163,6 @@ If there's a piece of GNOME 2 file management you miss that I haven't covered, t
 
 ## 2026-12-29 — Lan Mouse: mouse and keyboard sharing across Linux machines
 - David picked Lan Mouse over Deskflow for sharing one mouse and keyboard between machines, and asked that the desktop package require it. Ubuntu 26.04 has no lan-mouse package, so Ammonite now builds upstream Lan Mouse 0.12.0 itself (lan-mouse 0.12.0-1, webaugur/ammonite#79), with upstream's desktop entry, icon, systemd user unit and firewalld service file. ammonite-desktop 0.4.40-1 depends on lan-mouse (>= 0.12.0-1), so installed systems and the Live image get it. Verified: published debs return HTTP 200 with matching SHA-256, signatures good, apt candidate 0.4.40-1 pulls in lan-mouse 0.12.0-1.
+
+## 2026-12-29 — Planned: doclog as Ammonite's search
+- Design and epic only (webaugur/ammonite#92). doclog, the who/what/why file catalogue, is planned to replace localsearch for GNOME Shell search, the file browser and Open/Save dialogs, with pluggable sources such as Ammonite Link hosts and results in the ammonite-help search. The survey found that without localsearch the file browser's global search returns only recent files, so that gets a doclog backend before localsearch is switched off.
