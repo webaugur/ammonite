@@ -166,3 +166,7 @@ If there's a piece of GNOME 2 file management you miss that I haven't covered, t
 
 ## 2026-12-29 — Planned: doclog as Ammonite's search
 - Design and epic only (webaugur/ammonite#92). doclog, the who/what/why file catalogue, is planned to replace localsearch for GNOME Shell search, the file browser and Open/Save dialogs, with pluggable sources such as Ammonite Link hosts and results in the ammonite-help search. The survey found that without localsearch the file browser's global search returns only recent files, so that gets a doclog backend before localsearch is switched off.
+
+## 2026-12-29 — Ammonite Link: one app for all your machines
+- What began as "can CopyQ share the clipboard over Lan Mouse?" became Ammonite Link (webaugur/ammonite#80), a single host-sharing app grown from the existing SSH key manager. The design covers Avahi discovery, pairing confirmed by pressing the other machine's power button, clipboard sync, encrypted PipeWire audio, optional screen sharing, showing the other machine as a workspace, and SSH tunneling. Pairing grants sharing only; shell access is a separate opt-in.
+- First piece built, not yet released: a Wayland-native clipboard history. A GNOME Shell extension watches the clipboard through Mutter, with no X11 and no polling, and a Rust daemon keeps text and images in private files with pins, search and limits. 25 Rust tests and 23 checks in an isolated GNOME Shell 50 session passed.
