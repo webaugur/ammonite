@@ -578,3 +578,5 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
 - Per David, pairing is on by default in the Live image and headless machines get an identity at first boot (ammonite-link-keygen.service after sshd-keygen) for uid 1000.
 - Built ammonite-link 0.4.0-1 from 89cc0c6 into packaging/out (not published). 52 cargo tests passed (27 new). Sandboxed two-peer test with mocked Avahi, logind and polkit and a FIFO standing in for the power button: 25 checks plus 4 GNOME Shell checks passed. The 23 earlier sandbox checks still pass. Not yet run against real Avahi, a real power button, real logind/polkit or a real first boot.
 - Left in #82: driving Lan Mouse. ammonite-desktop untouched.
+
+- 2026-12-29: Published test builds ammonite-doclog 1.1.0-1 (doclog 4abca68, Search1 API, sources, doclog#1 fix, 77 tests) and ammonite-help 0.1.3-1 (2524e82, doclog provider, 59 tests) in gh-pages d2347f2d7 for a quick test build; Manage/.doclogignore patterns deferred.
