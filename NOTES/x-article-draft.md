@@ -1,0 +1,159 @@
+# Bringing GNOME 2 Spatial Nautilus Back to GNOME 50
+
+### How I forked Nautilus 50 into Ammonite to get back one window per folder, the menubar, manual icon layout, folder backgrounds and emblems, without touching stock Files
+
+*[Image: docs/screenshots/spatial-window.png — An Ammonite spatial window: classic menubar on top, Places sidebar, path bar, and status bar along the bottom.]*
+
+## Why I built Ammonite
+
+GNOME 2 Nautilus treated every folder as a place. Open a folder and it got its own window. That window remembered its size, its view and where you had scrolled. You could put the icons wherever you liked, give the folder a background color or a pattern, and stick an emblem on a file so you could spot it later. There was a real menu bar at the top and a status bar at the bottom that told you how many items were in the folder and how much disk space was left.
+
+Over the years Nautilus moved to the browser model and then kept trimming. Now it only does browser windows and tabs. The menu bar became header-bar buttons. The status bar is gone. Icons sit in a sorted grid and nowhere else. Per-folder backgrounds went away. It still *reads* and draws emblems from `metadata::emblems`, but there's no UI left to set them.
+
+I missed the old behavior, and complaining about it on forums doesn't bring it back. So I forked Nautilus 50 (branch `gnome-50`) and put it back, on current GTK4 and libadwaita. The fork is called **Ammonite**, and the package is `ammonite-shell`.
+
+It doesn't replace anything. Stock `/usr/bin/nautilus` stays exactly where it is, and Ammonite runs next to it with its own identity. If you like modern Files, keep using it. If you want spatial folders, run `ammonite-shell`.
+
+## What came back from GNOME 2
+
+### Spatial windows
+
+Spatial mode is on by default. Each folder gets one window. If you open a folder that's already open, Ammonite raises the existing window instead of making a second one. That goes for double-click and Enter, the Places sidebar, the path bar, **Go > Open Parent**, `ammonite-shell /path` and D-Bus opens.
+
+**Shift+double-click** or **middle-click** on a folder opens it and closes the window you came from, the same as in GNOME 2.
+
+Each local folder remembers its window size, icon or list view, zoom level and scroll position, and gets them back the next time you open it. These are stored in GVfs metadata, for example `ammonite-spatial-window-geometry`, which is the same mechanism GNOME 2 used.
+
+I kept the modern parts that I actually use. Spatial windows still have the Places sidebar and its toggle (F9), plus the toolbar with back/forward and the path bar. The tab bar is hidden in spatial mode. If you want a browser window for one folder, **View > Open in Browser Window** does that without changing the global setting. **View > Spatial Mode** turns spatial mode on or off for every open window.
+
+### The classic menubar
+
+Every window has a real menu bar again: **File, Edit, View, Go, Places, Help**. The usual commands are where you'd expect them, and so are the Ammonite-specific ones: Folder Background, Arrange Items Manually, Keep Aligned, Clean Up by Name, Show Menu Bar, Show Status Bar, Spatial Mode. **View > Show Menu Bar** hides it if you don't want it.
+
+*[Image: docs/screenshots/menubar-view-menu.png — The View menu, with the manual layout, bar and spatial mode toggles.]*
+
+Ammonite also exports the same menu bar through GTK's `org.gtk.Menus` / `org.gtk.Actions` interfaces. With my companion GNOME Shell extension [`top-menubar@webaugur.com`](https://github.com/webaugur/gnome-top-menubar) enabled, the in-window menu bar hides and the menu shows up in the GNOME top panel. Turn the extension off and the in-window bar comes back.
+
+### The bottom status bar
+
+The status bar is back at the bottom. With nothing selected it shows the item count. With a selection it shows something like `"bravo.txt" selected (10 bytes)`. It also shows free space on the current filesystem, for example `Free space: 8.2 GB`. **View > Show Status Bar** toggles it. While it's shown, the floating selection overlay is hidden so you don't see the same text twice.
+
+### Freeform icon positioning
+
+**View > Arrange Items Manually** (also in the folder right-click menu) switches a folder from the sorted grid to a freeform canvas, where you can drag icons anywhere. **Keep Aligned** snaps dropped icons to the grid, **Clean Up** and **Clean Up Selection** snap icons to their nearest free grid cells in place, **Clean Up By** packs them by Name, Size, Type, or Date Modified (respecting folders-first), and **Reset Icon Positions** clears all saved coordinates back to the default grid. Rubber-band selection works from empty space, and Ctrl/Shift extend the selection. Emblems, thumbnails, folder backgrounds and zoom all draw on the canvas the same way they do in grid view.
+
+*[Image: docs/screenshots/freeform-icon-canvas.png — Icons placed by hand on the freeform canvas, over the classic `blue_ridge` folder pattern.]*
+
+Positions are saved per file in GVfs metadata (`ammonite-icon-position`). If a file still has an old GNOME 2 `nautilus-icon-position`, Ammonite reads it as a fallback but never writes it.
+
+There are limits, and I'd rather list them than have you find them yourself. Manual layout works in Icon View in local folders with up to 500 items. Bigger folders, and search, recent, starred and trash views, fall back to the normal grid. You can't drag icons out of the canvas or onto a folder icon inside it while in manual mode. Positions aren't rescaled when you change the zoom, so use Clean Up by Name after zooming.
+
+### Colors and Patterns for each folder
+
+**Edit > Folder Background…**, or **Properties > Background** on a folder, opens the background dialog. You get six preset colors plus a custom color, a custom pattern (any image, tiled behind the files), and the classic GNOME 2 pattern pack: 28 tiled patterns as clickable swatches. The pack is installed by default. Patterns you drop into `~/.local/share/ammonite/patterns/` show up too. Label colors adjust to the background's brightness so the names stay readable, and changes apply right away. **Reset to Default** clears it.
+
+*[Image: docs/screenshots/folder-background-dialog.png — The Folder Background dialog with color swatches and the 28 classic GNOME 2 patterns.]*
+
+### Emblems
+
+Properties now has an **Emblems** row for files and folders. It opens a page with a switch for each emblem and a **Clear All Emblems** button. The list is built from the active icon theme, meaning every `emblem-*` icon, so custom emblems you install are picked up automatically. An emblem that's already set on an item stays in the list even if your theme doesn't have it, so you can still turn it off. They're stored in GVfs `metadata::emblems`, the same key Nautilus already reads.
+
+*[Image: docs/screenshots/emblems-picker-top.png — The Emblems page in Properties, with a switch for each emblem in the icon theme.]*
+
+## What I added on top
+
+### Side-by-side identity
+
+Ammonite has its own application ID, `com.webaugur.Ammonite`, its own binary, `ammonite-shell`, its own GSettings schemas (`com.webaugur.ammonite.*`) and its own icon. It doesn't install the `org.freedesktop.FileManager1` service or the GNOME Shell search provider, so stock Nautilus keeps those jobs. The desktop entry doesn't declare a folder MIME type, so installing Ammonite doesn't make it your default file manager. You can choose it as the `inode/directory` handler if you want it to be.
+
+### ZFS, only when it's there
+
+My Documents and home directories are on ZFS, so I wanted the file manager to know about it. Ammonite's ZFS support is read-only and never required. It only shows up for a single local item on a `zfs` filesystem when the `zfs` command is in `PATH`. On anything else, like `/tmp`, nothing ZFS-related appears and no process is started.
+
+- **ZFS Dataset page.** Properties gets a **ZFS** row that opens a page filled from an asynchronous `zfs get`. It shows the dataset name, mountpoint and scope, then compression and ratio, record size, atime, dedup, encryption and snapdir, then used, referenced, available, quota and refquota.
+- **Instant dataset size.** Opening Properties on a dataset mountpoint like `~/Documents` normally walks the whole tree to add up the size and count items. On a big dataset that's slow. Ammonite skips that walk and shows the size straight from ZFS as `<logicalreferenced> (<referenced> on disk)`, for example `569G (477G on disk)`. A **Count Items** button runs the full count if you want it. Ordinary subfolders still get the normal count.
+
+*[Image: docs/screenshots/zfs-instant-dataset-size.png — Properties on a ZFS dataset mountpoint: the size shows immediately, with a Count Items button for the full count.]*
+
+- **Clickable snapshots.** The bottom of the ZFS Dataset page lists up to the 20 newest snapshots, each with its creation time and used size. Click one and that folder opens inside the snapshot in Ammonite, even when `snapdir` is hidden. On my machine, clicking `refactor-2026-10-25` opened `/home/.zfs/snapshot/refactor-2026-10-25/user`. Nothing is mounted or changed; it's read-only browsing.
+
+*[Image: docs/screenshots/zfs-snapshots-list.png — The Snapshots section of the ZFS Dataset page. Clicking a snapshot opens that folder inside it.]*
+
+### Seven upstream Nautilus 50 fixes
+
+While auditing the fork base I found and fixed seven bugs in upstream Nautilus 50 code, tracked as [#1–#7](https://github.com/webaugur/ammonite/issues?q=is%3Aissue) on the Ammonite repo:
+
+1. **#1:** A use-after-free in the Shell search provider's `GetResultMetas`. The request is now registered before `nautilus_file_list_call_when_ready()`, whose callback can run synchronously and free it.
+2. **#2:** `GetResultMetas` could return a NULL meta. It now falls back from the requested ID to the canonical URI and then to a placeholder, so there's always one meta per ID.
+3. **#3:** `ShowItemProperties` now returns early on an empty URI list, connects to the real `destroy` signal instead of `destroyed`, and holds the app only once a window exists.
+4. **#4:** D-Bus Undo/Redo now holds the application until the undo or redo actually finishes (a new `undo-finished` signal), and `handle_move_uris2()` completes with `complete_move_uris`.
+5. **#5:** Send by Email now uses weak references in its archive and portal callbacks, frees leaked `g_file_get_path()` results, and shows an error dialog if the temporary directory can't be created.
+6. **#6:** Archive extraction skips the free-space check when the filesystem reports no free-space info or is ramfs, matching how copies already behaved.
+7. **#7:** `nautilus_launch_application_by_uri` now frees its `GError` and shows a "Could not open with …" dialog on failure.
+
+## Install it on Ubuntu
+
+The `ammonite-shell` package is amd64 and installs side by side with stock Nautilus. It shares no file paths with Nautilus and has no `Replaces` or `Conflicts`. The repository is GPG-signed and hosted on GitHub Pages:
+
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://webaugur.github.io/ammonite/ammonite-archive-keyring.gpg | sudo tee /etc/apt/keyrings/ammonite-archive-keyring.gpg >/dev/null
+echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/ammonite-archive-keyring.gpg] https://webaugur.github.io/ammonite stable main" | sudo tee /etc/apt/sources.list.d/ammonite.list
+sudo apt update
+sudo apt install ammonite-shell
+```
+
+Then run `ammonite-shell`, or start **Ammonite** from the app grid. The ZFS features are optional and use `zfsutils-linux`, which apt pulls in as a Recommends.
+
+- Source: [github.com/webaugur/ammonite](https://github.com/webaugur/ammonite)
+- Every feature, with settings keys and more screenshots: [FEATURES.md](https://github.com/webaugur/ammonite/blob/ammonite-main/FEATURES.md)
+
+If there's a piece of GNOME 2 file management you miss that I haven't covered, tell me. I'd like to hear it.
+
+## 2026-12-26 — Boot audio, desktop fade, hidden ZFSBootMenu and current initrds
+- ammonite-splash 0.1.18-1 (05e4364): wait music now plays on each hardware PipeWire output, including outputs that appear late; previously it started on the default sink before hardware sinks appeared. Frame prefetch no longer runs at nice 10, and slightly late frames are displayed. 67 unit tests and 5 handoff tests passed (1 unit test ignored).
+- ammonite-desktop 0.4.26-1 (5139f46c1): separate startup cover fades to the desktop over 550 ms, with a 4 second failsafe. Sandbox GNOME Shell showed the cover and removed it after 552 ms of fading.
+- ammonite-zboot 0.1.2-1 and ammonite-initramfs 0.2.1-1 (5139f46c1): direct dracut bypassed initramfs post-update hooks, leaving ZFSBootMenu with an initrd from 2026-12-25. /boot is now watched and mirrored automatically, after APT transactions and at shutdown. Both boot menus are hidden by default; holding Space opens systemd-boot. The newest kernel with a matching initrd is the default.
+- Published to the Ammonite APT repository (gh-pages dc03c0da5); pool grew from 109 to 113 packages, and all four downloads returned HTTP 200 with matching SHA-256.
+
+## 2026-12-27 — On-demand Brave browser
+- ammonite-brave 0.1.0-1 and ammonite-desktop 0.4.33-1 (58c522b12): because redistribution terms for Brave's official binary were ambiguous, Ammonite configures Brave's official signed APT repository and adds a desktop and dash launcher that installs Brave only when clicked. After installation, Brave becomes the system default browser without changing user MIME choices. Seven unit tests, an isolated signed APT update, isolated MIME checks, and a sandboxed launcher test passed; the simulated upgrade removed no packages.
+- Published to the Ammonite APT repository (gh-pages 2ac18712f); pool grew from 131 to 133 packages, and all seven checked downloads returned HTTP 200 with matching SHA-256 and valid signatures.
+
+## 2026-12-27 — Hot corners in fullscreen
+- ammonite-shell 0.4.19-1 and ammonite-desktop 0.4.34-1 (6c792f687, #66): GNOME Shell ignored hot corners while a window was fullscreen. Ammonite now keeps them active by default, with a toggle in Ammonite Files Preferences > Mutter > Hot Corners. Isolated GNOME Shell 50.1 tests using a virtual pointer and a real fullscreen window passed, as did the settings UI binding checks.
+- Published to the Ammonite APT repository (gh-pages 5ce4d9110); pool grew from 133 to 135 packages, and all seven checked downloads returned HTTP 200 with matching SHA-256 and valid signatures.
+
+## 2026-12-27 — ammonite-ssh-config key management
+- ammonite-ssh-config 0.1.0-1 (webaugur/ammonite-ssh-config 4cbd8d4) and ammonite-desktop 0.4.35-1 (fc6a67e0d, #68 milestone 1): Rust GTK4/libadwaita SSH Keys app to create, import, list, rotate, and remove keys and manage local authorized_keys. Rotated and removed keys are kept in ~/.ssh/ammonite-key-backups. Five integration tests passed, and an isolated GUI test created a key at 1366x768.
+
+## 2026-12-27 — ammonite-ssh-config Hosts and key distribution
+- ammonite-ssh-config 0.2.0-1 (webaugur/ammonite-ssh-config cebfa2a) and ammonite-desktop 0.4.36-1 (054786eed, #68): added a Hosts tab. Avahi automatically discovers SSH servers; Scan Network checks the local private LAN only when clicked; Add Host saves a host manually. Existing ~/.ssh/config hosts are shown read-only.
+- OpenSSH did not advertise itself over Avahi, so the package installs /etc/avahi/services/ammonite-ssh.service. The manual scan is limited to physical private LAN interfaces, at most a /24 per interface, 32 workers, and 20 seconds, skipping ZeroTier and virtual bridges.
+- Users can distribute an existing key or regenerate and redistribute one. Rotation retires the old key only after every selected host verifies the new key. Changed host keys require explicit acceptance of the new fingerprint.
+- Default ssh-keyscan triggered OpenSSH PerSourcePenalties by opening several unauthenticated connections; host key retrieval now requests one key type at a time. Fixed removal of the previous remote key after rotation by using the activated key path.
+- Eight integration tests passed (five key tests and three host tests), with remote operations tested against a throwaway local sshd. An isolated GUI test at 1366x768 showed saved, SSH config, and Avahi hosts.
+- Published to the Ammonite APT repository (gh-pages ac6aafca8); pool grew from 137 to 139 packages, and all seven checked downloads returned HTTP 200 with matching SHA-256 and valid signatures.
+
+## 2026-12-28 — Fix Hosts checkbox crash
+- ammonite-ssh-config 0.2.1-1 (d20c036) and ammonite-desktop 0.4.37-1 (7e499fb0c): selecting a host crashed because the checkbox callback still held a mutable borrow of the selected hosts when updating the status label. The borrow is now released first. One regression unit test and eight integration tests passed; an isolated GUI test clicked multiple checkboxes and confirmed the status updates.
+- Published to the Ammonite APT repository (gh-pages 072b46956); pool grew from 139 to 141 packages, with live HTTP, SHA-256, and GPG checks passing.
+
+## 2026-12-28 — Wake sleeping SSH hosts and shared MAC addresses
+- ammonite-ssh-config 0.3.0-1 (9ca9de8), ammonite-top-menubar 2.2-14 (3727338), and ammonite-desktop 0.4.38-1 (a48b978cd, #68): key distribution to Thumper failed because it was in deep sleep. SSH Keys now sends five Wake-on-LAN packets, retries, and waits up to 60 seconds for SSH. Both apps store MAC addresses as # ammonite-mac comments in ~/.ssh/config and migrate previously learned addresses from wake-hosts.json. A different live MAC is reported and is not saved without approval.
+- 21 menubar tests and 13 SSH app tests passed. An isolated GUI test showed MAC addresses on host rows and the optional MAC field in Add Host.
+- Published to the Ammonite APT repository (gh-pages e6bbbde5c); pool grew from 141 to 144 packages, with live HTTP, SHA-256, and GPG checks passing.
+
+## 2026-12-29 — Installer: pick the right disk, check its health, optional SSD special vdev
+- ammonite-installer 0.1.5-1 (c94f13da5, #75): Thumper had been installed onto a failing WD2003FYYS while its SSD sat blank. The installer now lists every disk with model, serial, size, transport, HDD/SSD and SMART health, and never picks a disk on an empty answer. A disk that fails SMART (overall FAILED, or reallocated, pending or uncorrectable sectors) triggers a warning and needs the serial typed, or --accept-unhealthy-disk for unattended installs.
+- New optional special vdev: --special-vdev or an interactive prompt puts rpool metadata and blocks up to 32K on a second disk (special_small_blocks=32K), matching Tower5810, with a warning that it is not redundant.
+- Tested with real installs inside a QEMU/KVM guest booted from the Live ISO: the special-vdev install completed and booted with the special vdev ONLINE; the default install kept the old layout and left the second disk blank.
+- Published to the Ammonite APT repository (gh-pages 09aac0803); pool grew from 144 to 145 packages.
+
+## 2026-12-29 — Live ISO: drop the duplicate kernel and initrd
+- ammonite-live (ammonite-live#1): since the UEFI-only systemd-boot switch on 2026-12-26, the Live ISO stored the kernel and initrd twice, in ISO9660 casper/ and on the EFI partition systemd-boot loads from. The builders now leave the casper/ copies out, and respins read them from the EFI partition, falling back to casper/ for older ISOs. The ISO shrinks from 2,297,317,376 bytes to 2,010,269,696 bytes (about 2.01 GB), back under GitHub's 2 GiB release-asset limit.
+
+## 2026-12-29 — Live image: raw .img disk image, ISO / CD boot dropped
+- ammonite-live (ammonite-live#3): David chose to drop the ISO format ("They can install ubuntu if they want iso boot") after CD boot failed in systemd-boot (ammonite-live#2, closed as won't fix). The Live build now writes release/ammonite-live-26.04-amd64.img, a raw GPT disk image for USB sticks (dd, Etcher, GNOME Disks) and VMs attached as a disk. The UEFI El Torito CD boot record, boot catalog and the El Torito load-size patch are gone; the ISO9660 data partition labeled AMMONITE_2604 stays so the dracut root=live:CDLABEL= lookup and respins of older ISOs keep working.
+- 2026-12-29: ammonite-recovery 0.1.4-1 (#76) removed its Dark/Light button and now follows GNOME's light/dark setting live through the desktop portal's SettingChanged signal, with a gsettings fallback.
+- 2026-12-29: Live USB persistence restored (ammonite-live#4, ammonite#77): the .img gains a 16 MiB ext4 "persistence" partition that ammonite-live-config 0.2.0-1 grows to fill the stick on first boot; default, serial and safe-graphics boots save changes, a new fresh entry and Recovery boot clean. QEMU: grew to 14467 MiB on a 16 GiB stick, marker survived reboot over virtio and USB storage, verity still enforced.
