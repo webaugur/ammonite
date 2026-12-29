@@ -584,3 +584,5 @@ Newest first. Machine: Tower5810, repo: /home/user/Documents/Grok_Automation/Amm
 - 2026-12-29 (Indiana, #82): Published ammonite-link 0.4.1-1 and transitional ammonite-ssh-config 0.4.1-1 (gh-pages cf8f21736, source e444ddd) with Lan Mouse input sharing; 55 cargo tests and 15 sandboxed Lan Mouse checks passed.
 
 - 2026-12-29: ammonite-desktop 0.4.41-1: Depends ammonite-link (>= 0.4.1-1) replacing ammonite-ssh-config, ammonite-doclog (>= 1.1.0-1), ammonite-help (>= 0.1.3-1); enable ammonite-link@webaugur.com by default; localsearch removal left to #102. For the quick test build (#80, #92).
+
+- 2026-12-29: ammonite-desktop 0.4.41-1: Depends ammonite-link (>= 0.4.1-1) replacing ammonite-ssh-config, ammonite-doclog (>= 1.1.0-1), ammonite-help (>= 0.1.3-1); enable ammonite-link@webaugur.com by default; localsearch removal left to #102. For the quick test build (#80, #92).
