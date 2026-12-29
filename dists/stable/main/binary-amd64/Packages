@@ -3381,3 +3381,28 @@ Description: Ammonite OS Live ISO ZFS-root installer
  Whole-disk ZFS-root installer for Ammonite OS Live media, setting up ZFS
  pools, boot environments, Time Slider, zram, and direct-EFI UKI boot.
  Intended for Live ISO images rather than installed systems.
+
+Package: ammonite-recovery
+Version: 0.1.4-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 11484
+Depends: libc6 (>= 2.43), libgcc-s1 (>= 4.2), util-linux, zfsutils-linux, kexec-tools, gparted, gnome-disk-utility, testdisk, gddrescue, gdisk, parted, dosfstools, ntfs-3g, exfatprogs, btrfs-progs, xfsprogs, f2fs-tools, cryptsetup, lvm2, mdadm, nvme-cli, hdparm, dmidecode, efibootmgr, smartmontools, chntpw, fwupd, flashrom, efivar, mokutil, sbsigntool, tpm2-tools, pciutils, usbutils, lshw, lm-sensors, memtester, stress-ng, ipmitool, fio, iperf3, sysbench, ioping, lsscsi, sg3-utils, ledmon
+Filename: pool/main/a/ammonite-recovery/ammonite-recovery_0.1.4-1_amd64.deb
+Size: 3407724
+MD5sum: 5f59c803195414664d611654f271520d
+SHA1: a7a849285d08757f0ea8575359b1c612fafe2510
+SHA256: cc74a0ce71831aea41a8b860488ee8262f6df5ce1d92c539583dce8378981ed7
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Graphical universal recovery root, ZFS snapshot selector, and disk recovery toolkit
+ Rust + egui recovery tool for Ammonite OS Live media and installed systems.
+ Discovers imported and unimported ZFS pools, boot environments, snapshots,
+ Linux roots, and EFI/FAT/NTFS/exFAT/HFS+/ISO volumes via a validated root
+ helper while keeping the GUI on Wayland, and pulls in disk recovery and
+ formatting tools (GParted, GNOME Disks, TestDisk/PhotoRec, GNU ddrescue,
+ gdisk, parted, filesystem utilities, LUKS/LVM/mdraid, SMART/NVMe tools),
+ plus firmware flashing (fwupd, flashrom), Secure Boot/TPM tools, hardware
+ diagnostics, simple benchmarks, and SAS/SCSI tools (lsscsi, sg3-utils, ledmon).
+
