@@ -3476,3 +3476,29 @@ Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
  transparent ~/Desktop window to the desktop layer, so the desktop gets the
  same freeform icon canvas, Clean Up commands and menus as Ammonite folder
  windows. DING is not disabled automatically; switch with gnome-extensions.
+
+Package: ammonite-spdif-audio
+Version: 0.3.1-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 100
+Depends: ammonite-dcaenc (>= 3-2), alsa-utils, libasound2-plugins, wireplumber (>= 0.5), pipewire-bin, pipewire-pulse, pulseaudio-utils, ffmpeg, python3
+Section: sound
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Optical/coaxial S/PDIF digital surround support for Ammonite OS
+ Lets S/PDIF outputs (USB optical TOSLINK or coaxial dongles) carry
+ uncompressed stereo PCM and Dolby Digital (AC-3) / DTS 5.1 passthrough, so
+ mpv, VLC and Kodi can bitstream surround tracks, and offers the live
+ Digital Surround 5.1 (IEC958/AC3) profile that encodes desktop and game
+ surround to Dolby Digital in real time.
+ .
+ ammonite-spdif-probe reports HDMI ELD codecs and S/PDIF sinks and profiles,
+ and its interactive picker plays short test bursts (stereo PCM, AC-3 and
+ DTS passthrough, live 5.1 AC-3) so the receiver's supported codecs can be
+ checked by ear, then applies the chosen profile and passthrough codecs.
+Filename: pool/main/a/ammonite-spdif-audio/ammonite-spdif-audio_0.3.1-1_all.deb
+Size: 28480
+MD5sum: a3b67331ae92463127668067d8271fdc
+SHA1: a2ee4f76e225b4a78d17341f67ed6bb810d7d6cc
+SHA256: 6a9db70fb09bb03af5e48247bea7f4a50c380cb1f29369dfcbc53c484750562a
