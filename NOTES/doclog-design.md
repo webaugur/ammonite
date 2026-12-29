@@ -1,11 +1,20 @@
 # doclog as Ammonite's search
 
-Status: design, 2026-12-29. Epic #92. Nothing here is implemented yet.
+Status: in progress, 2026-12-29. Epic #92. Generalization (#94) is implemented in webaugur/doclog;
+nothing is packaged or published.
 
 David asked for doclog to ship as part of Ammonite and replace Ubuntu's search daemons, and for the
 menu help system (ammonite-help) to be part of Ammonite and pull from doclog.
 
-## 1. Current state
+### Decisions (2026-12-29)
+
+- Code lives in new public repos https://github.com/webaugur/doclog (provider under search-provider/)
+  and https://github.com/webaugur/ammonite-help, both GPL-3.0-or-later like Ammonite's components.
+  Development uses the separate clone ~/Documents/Grok_Automation/doclog-dev.
+- On existing installs localsearch is removed together with stock Nautilus (section 7).
+- File-content search is planned for later (section 9).
+
+## 1. State before the work started
 
 | Part | Where on Tower5810 | State |
 |---|---|---|
@@ -72,7 +81,7 @@ Checked on Tower5810 (Ubuntu 26.04, localsearch 3.11.2, tinysparql 3.11.0, GNOME
 | ammonite-shell folder search | Works by filename through the simple scan, slower on big trees | doclog engine, simple scan as fallback |
 | ammonite-shell global search | Only recent files (global = localsearch + recent) | doclog engine |
 | Open/Save dialogs | Portal dialogs are drawn by ammonite-shell, so same as above. GTK 4's own chooser has no tracker code; GTK 3's only knows Tracker 1 | Covered by the ammonite-shell engine |
-| Content search | Gone | Not in v1; documented gap |
+| Content search | Gone | Not in v1; planned in #103 |
 | Starred files | Stored through localsearch, unavailable | Local store in ammonite-shell |
 | Batch-rename metadata tags | Unavailable | Hide or read directly |
 | Settings > Search | Provider toggles keep working. The Search Locations page edits Tracker settings | Document; later a doclog settings page |
@@ -98,6 +107,11 @@ Checked on Tower5810 (Ubuntu 26.04, localsearch 3.11.2, tinysparql 3.11.0, GNOME
 - Compatibility: all commands, flags, env vars, exit codes, JSON keys and schema 1 columns stay.
   Changes to the schema are additive.
 
+As implemented (d4785a9, 24f1c16, de76a83): a detected legacy install keeps only its one root.
+`doclog roots` lists catalogues and `doclog scan --all` walks them. An ad-hoc --db or --root outside
+the configured roots keeps 1.0 behavior. New catalogues skip hidden files and record their root in
+meta; legacy databases get no new keys.
+
 ## 4. Indexing and packaging (#96, #98)
 
 Package name: ammonite-doclog. `doclog` is free in the configured apt sources, but the ammonite-
@@ -111,6 +125,7 @@ prefix matches the other components. The command stays `doclog`.
 - /usr/share/gnome-shell/search-providers/com.webaugur.Doclog.search-provider.ini and a hidden
   com.webaugur.Doclog.desktop
 - Depends: python3, python3-gi, gir1.2-glib-2.0. Suggests: git.
+- On Tower5810 ~/.local/bin precedes /usr/bin in PATH, so the legacy symlink keeps winning until #99.
 - respin-latest.sh in ammonite-live installs the newest deb of every pool package, so the first
   publication also reaches the Live image. Indexing stays off in the Live session by default.
 
@@ -148,8 +163,7 @@ argv without a shell and only if argv[0] is in the manifest. Bad or missing sour
 
 ammonite-help 0.1.2-1 is already published and required by ammonite-desktop, which also enables
 ammonite-help@webaugur.com and sets show-panel-button=true. That extension draws the "?" panel button
-and binds the Sun Help key, Super+/ and Menu. Its source is local-only and the 0.1.2 changes are
-uncommitted, so saving it comes first.
+and binds the Sun Help key, Super+/ and Menu. Source: https://github.com/webaugur/ammonite-help.
 
 - A DoclogProvider (HelpProvider) implements search() over Search1 for 3+ characters, about 5 results,
   with a timeout near 150 ms. discover() returns nothing.
@@ -162,22 +176,24 @@ uncommitted, so saving it comes first.
 - Without doclog the provider reports unavailable and adds nothing. No package dependency.
 - The D-Bus boundary lets a later top-menubar merge reuse it.
 
-## 7. Replacing localsearch (#100, #102)
+## 7. Removing localsearch (#100, #102)
 
-Order matters: ammonite-shell needs its doclog engine before localsearch is turned off for everyone.
+ammonite-shell needs its doclog engine before this ships.
 
-1. ammonite-desktop depends on ammonite-doclog.
-2. In /etc/dconf/db/local.d, ammonite-desktop's existing defaults mechanism:
-   [org/gnome/desktop/search-providers] disabled=['org.gnome.Nautilus.desktop'] and doclog in
-   sort-order. This is safer than diverting nautilus-data's .ini.
-3. Default for existing installs: mask the units with package-owned /etc/systemd/user/<unit> ->
-   /dev/null links for localsearch-3, localsearch-control-3, localsearch-writeback-3 and
-   tinysparql-xdg-portal-3. gnome-session-services.target pulls localsearch in and D-Bus activates it;
-   the units have no [Install] section, so presets have no effect. Masking leaves every package
-   dependency intact. A drop-in with ConditionPathExists= is an equivalent alternative.
-4. Full removal: ammonite-purge-nautilus plus ammonite-tracker-schemas, as on the Live image. A
-   Conflicts: localsearch on ammonite-desktop would force that switch on replace-nautilus systems or
-   break the upgrade, so it stays out of ammonite-desktop and ammonite-doclog.
+1. ammonite-desktop adds Depends: ammonite-doclog, ammonite-purge-nautilus (>= 0.4.1-1), ammonite-tracker-schemas. The conflicts stay in those two existing packages, so ammonite-desktop and ammonite-doclog need no Conflicts of their own.
+2. ammonite-purge-nautilus conflicts with nautilus and ammonite-replace-nautilus and provides nautilus (= 1:50.0). That satisfies ubuntu-desktop-minimal (nautilus) and xdg-desktop-portal-gnome (nautilus >= 47~beta). ammonite-shell-all already accepts it.
+3. ammonite-tracker-schemas conflicts with localsearch and supplies the Tracker3 schema ammonite-shell opens at startup.
+4. libtinysparql-3.0-0 stays through ammonite-shell's dependency. The tinysparql CLI package becomes unused and goes with apt autoremove; no conflict is added for it.
+5. Disable the leftover Nautilus provider from nautilus-data with [org/gnome/desktop/search-providers] disabled=['org.gnome.Nautilus.desktop'] in ammonite-desktop's dconf defaults, and put doclog in sort-order.
+
+Simulated on 2026-12-29 with apt-get -s against private copies of Tower5810's apt lists and dpkg status, using placeholder metadata for ammonite-doclog and a newer ammonite-desktop:
+
+- Replace setup, `apt-get -s install ammonite-desktop`: installs ammonite-doclog, ammonite-purge-nautilus and ammonite-tracker-schemas; removes only ammonite-replace-nautilus, nautilus and localsearch. ubuntu-desktop-minimal, xdg-desktop-portal-gnome and libtinysparql-3.0-0 stay. With --auto-remove, tinysparql and eight now-unused library packages also go.
+- Purge setup (the Live image layout): installs only ammonite-doclog and removes nothing.
+- `apt-get -s dist-upgrade` and `upgrade` hold the new ammonite-desktop back on the replace setup. Depending on only one of the two packages, or making ammonite-replace-nautilus transitional, did not change that. Existing installs therefore need a one-time `sudo apt install ammonite-desktop`.
+
+gnome-music, bijiben, polari, netatalk and rygel-localsearch hard-depend on localsearch and would be
+removed with it.
 
 ## 8. Migration (#99)
 
@@ -190,3 +206,15 @@ Order matters: ammonite-shell needs its doclog engine before localsearch is turn
    moved or rewritten.
 5. Build the new sidecar, run one catch-up scan, and verify counts.
 6. Rollback restores the legacy files; the database remains readable by 1.0.
+
+## 9. File-content search, later (#103)
+
+Not required for #102.
+
+- Extractors: plain text, Markdown, HTML and source files in Python; PDF through pdftotext (poppler-utils); ODF and OOXML (odt, ods, odp, docx, xlsx, pptx) with zipfile and a streaming XML parser. Legacy .doc/.xls and OCR are out of scope at first. A missing extractor skips that type.
+- Store extracted text in a separate, rebuildable FTS5 content table (unicode61) in its own per-user database beside the search sidecar, keyed by root and entry id with mtime and size. The schema 1 catalogue is not changed.
+- Expose content hits through Search1 and `doclog query --json` (#97), ranked below name and metadata matches, with an optional snippet.
+- Privacy: off until enabled per user, with per-root opt-in. Inherit #95's exclusions, skip files that look like they hold keys or tokens, keep the index 0600, drop rows when a file is deleted or excluded, and provide a one-command purge. No network access.
+- Limits (initial values, to be measured): skip files over 50 MB, keep at most 1 MB of text per file, cap decompressed archive size, and cap the whole index at about 2 GB.
+- Run extractors in a subprocess with a timeout and memory limit, sandboxed without network where possible.
+- Low-priority indexing after #96: Nice=19, idle IO, newest files first, incremental on mtime/size change, paused on battery.
