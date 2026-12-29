@@ -20,7 +20,7 @@ min_sectors=2097152   # 1 GiB; a smaller overlay would fill up during login
 
 say() {
     echo "ammonite-persist: $*" >> "$log"
-    echo "<5>ammonite-persist: $*" > /dev/kmsg 2>/dev/null
+    echo "ammonite-persist: $*" >&2
 }
 
 fallback() {
@@ -31,7 +31,10 @@ fallback() {
 rd() { read -r "$1" < "$2"; }
 
 setup() {
-    [ -e /run/overlayfs ] && return 0
+    if [ -e /run/overlayfs ]; then
+        [ -r /run/ammonite-persist.livedev ] && cat /run/ammonite-persist.livedev > /run/ammonite-persist.next
+        return 0
+    fi
     ptype=""
     while IFS='=' read -r k v; do
         [ "$k" = Type ] && ptype="$v"
@@ -65,6 +68,24 @@ setup() {
     [ "$(blkid -p -s TYPE -o value "$pdev" 2>/dev/null)" = ext4 ] || { fallback "$pdev is not ext4"; return; }
     [ "$(blkid -p -s LABEL -o value "$pdev" 2>/dev/null)" = persistence ] || { fallback "$pdev is not labeled persistence"; return; }
     grep -q "^$pdev " /proc/mounts && { fallback "$pdev is already mounted"; return; }
+
+    # The kernel refuses to mount a whole disk while one of its partitions is
+    # mounted, so the live filesystem must be mounted from its own partition.
+    media=""
+    if [ "$dev" != "$disk" ]; then
+        media=$dev
+    else
+        label=$(blkid -p -s LABEL -o value "$disk" 2>/dev/null)
+        for p in "$sys"/*; do
+            [ -e "$p/partition" ] && [ "$p" != "$part" ] || continue
+            c="/dev/${p##*/}"
+            if [ -n "$label" ] && [ "$(blkid -p -s TYPE -o value "$c" 2>/dev/null)" = iso9660 ] \
+                    && [ "$(blkid -p -s LABEL -o value "$c" 2>/dev/null)" = "$label" ]; then
+                media=$c; break
+            fi
+        done
+    fi
+    [ -n "$media" ] || { fallback "the live filesystem on $disk has no mountable partition"; return; }
 
     rd start "$part/start"
     rd before "$part/size"
@@ -122,9 +143,13 @@ EOF
     fi
     ln -sfn "$mnt/overlayfs" /run/overlayfs
     ln -sfn "$mnt/ovlwork" /run/ovlwork
-    say "persistent overlay on $pdev"
+    echo "$media" > /run/ammonite-persist.livedev
+    echo "$media" > /run/ammonite-persist.next
+    say "persistent overlay on $pdev, live filesystem from $media"
     echo "mode=persistent device=$pdev" >> "$log"
 }
 
+rm -f /run/ammonite-persist.next
 ( setup ) || true
+[ -s /run/ammonite-persist.next ] && read -r livedev < /run/ammonite-persist.next
 exec "$handler" "$livedev"
