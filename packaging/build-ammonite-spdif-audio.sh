@@ -16,7 +16,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/spdif-audio"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-spdif-audio
-DEBVER="${AMMONITE_DEBVER:-0.3.0-1}"
+DEBVER="${AMMONITE_DEBVER:-0.3.1-1}"
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 
 python3 -m py_compile "$SRC/ammonite-spdif-probe" "$SRC/ammonite-spdif-mixer-guard"
@@ -37,6 +37,20 @@ install -m 644 "$SRC/README.md" "$ROOT/usr/share/doc/$PKG/README.md"
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
+$PKG ($DEBVER) stable; urgency=medium
+
+  * ammonite-spdif-mixer-guard no longer watches pw-dump --monitor and re-runs a
+    full pw-dump on every PipeWire event. Its own pw-dump clients showed up in
+    that monitor stream, so it woke itself about twice a second and used about
+    6.5% CPU at idle. It now sleeps until an ALSA mixer event on a USB sound
+    card (libasound subscription), a sound card appearing or disappearing in
+    /dev/snd (inotify), or a WirePlumber profile/route state save (inotify),
+    then debounces for 1 s and checks the active USB iec958 sinks once, plus a
+    60 s safety re-check. Same behavior, near-zero idle CPU
+    (webaugur/ammonite#78).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
 $PKG ($DEBVER) stable; urgency=medium
 
   * Ship ammonite-spdif-mixer-guard and user unit wanted by wireplumber.service

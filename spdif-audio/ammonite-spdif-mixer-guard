@@ -10,18 +10,37 @@
 #
 # Only USB Audio/Sink nodes whose node.name matches alsa_output.usb-*.iec958-*
 # are touched. Analog profiles and PCI/HDA cards are never modified.
+#
+# Event model (webaugur/ammonite#78): the daemon no longer watches PipeWire
+# events. It sleeps in poll() and wakes only for:
+#   * ALSA control events on USB sound cards (libasound subscriptions): someone
+#     muted or attenuated the hardware playback control;
+#   * inotify on /dev/snd: a sound card (e.g. the USB adapter) appears or goes;
+#   * inotify on WirePlumber's state directory: a card profile or default route
+#     was saved, which is how a switch to/from an iec958 profile shows up.
+# After a burst settles (1 s debounce) it runs one pw-dump to see which USB
+# iec958 sinks are active and checks only the relevant cards. A slow safety
+# re-check (every 60 s) covers anything the events miss. No process is spawned
+# per event, and PipeWire client churn (including the guard's own pw-dump)
+# no longer wakes it.
 # SPDX-License-Identifier: GPL-3.0-or-later
+import ctypes
+import ctypes.util
 import json
 import os
 import re
 import selectors
 import signal
+import struct
 import subprocess
 import sys
 import time
 
 ENV = dict(os.environ, LC_ALL="C")
 CANDIDATE_CONTROLS = ("Speaker", "PCM", "Master")
+DEBOUNCE = 1.0          # seconds to coalesce a burst of events
+RESCAN_FALLBACK = 30.0  # only used if inotify on /dev/snd is unavailable
+SND_DIR = "/dev/snd"
 
 
 def log(*args):
@@ -36,6 +55,21 @@ def run(cmd, timeout=10):
         return 127, "", str(e)
 
 
+def sinks_from_nodes(nodes):
+    """nodes: {id: props}. Return sorted list of (alsa_card_str, node_name)."""
+    found = {}
+    for props in nodes.values():
+        if not props or props.get("media.class") != "Audio/Sink":
+            continue
+        name = props.get("node.name") or ""
+        if not (name.startswith("alsa_output.usb-") and ".iec958-" in name):
+            continue
+        card = props.get("alsa.card")
+        if card is not None:
+            found[str(card)] = name
+    return sorted(found.items())
+
+
 def usb_spdif_cards():
     """Return sorted list of (alsa_card_str, node_name) for active USB iec958 sinks."""
     rc, out, _ = run(["pw-dump"])
@@ -45,20 +79,12 @@ def usb_spdif_cards():
         dump = json.loads(out)
     except ValueError:
         return []
-    found = {}
+    nodes = {}
     for obj in dump:
         if obj.get("type") != "PipeWire:Interface:Node":
             continue
-        props = (obj.get("info") or {}).get("props") or {}
-        if props.get("media.class") != "Audio/Sink":
-            continue
-        name = props.get("node.name") or ""
-        if not (name.startswith("alsa_output.usb-") and ".iec958-" in name):
-            continue
-        card = props.get("alsa.card")
-        if card is not None:
-            found[str(card)] = name
-    return sorted(found.items())
+        nodes[obj.get("id")] = (obj.get("info") or {}).get("props") or {}
+    return sinks_from_nodes(nodes)
 
 
 def simple_controls(card):
@@ -112,12 +138,197 @@ def ensure_card_unmuted(card, node_name, dry_run=False):
     return changed
 
 
-def guard_once(dry_run=False):
+def guard_cards(cards, dry_run=False):
     any_changed = False
-    for card, node_name in usb_spdif_cards():
+    for card, node_name in cards:
         if ensure_card_unmuted(card, node_name, dry_run=dry_run):
             any_changed = True
     return any_changed
+
+
+def guard_once(dry_run=False):
+    return guard_cards(usb_spdif_cards(), dry_run=dry_run)
+
+
+# ---------------------------------------------------------------- ALSA ctl events
+class _PollFD(ctypes.Structure):
+    _fields_ = [("fd", ctypes.c_int), ("events", ctypes.c_short), ("revents", ctypes.c_short)]
+
+
+class AlsaCtlEvents:
+    """Subscriptions to ALSA control events of USB sound cards via libasound."""
+
+    def __init__(self):
+        self.lib = None
+        self.subs = {}  # card index -> (handle, fd)
+        try:
+            self.lib = ctypes.CDLL(ctypes.util.find_library("asound") or "libasound.so.2")
+            L = self.lib
+            L.snd_ctl_open.argtypes = [ctypes.POINTER(ctypes.c_void_p), ctypes.c_char_p, ctypes.c_int]
+            L.snd_ctl_close.argtypes = [ctypes.c_void_p]
+            L.snd_ctl_subscribe_events.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            L.snd_ctl_poll_descriptors.argtypes = [ctypes.c_void_p, ctypes.POINTER(_PollFD), ctypes.c_uint]
+            L.snd_ctl_read.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            L.snd_ctl_event_malloc.argtypes = [ctypes.POINTER(ctypes.c_void_p)]
+            self.ev = ctypes.c_void_p()
+            if L.snd_ctl_event_malloc(ctypes.byref(self.ev)) != 0:
+                self.lib = None
+        except (OSError, AttributeError) as e:
+            log("libasound unavailable, ALSA mixer events disabled:", e)
+            self.lib = None
+
+    @staticmethod
+    def usb_cards():
+        cards = {}
+        try:
+            names = os.listdir(SND_DIR)
+        except OSError:
+            return cards
+        for n in names:
+            m = re.fullmatch(r"controlC(\d+)", n)
+            if not m:
+                continue
+            idx = int(m.group(1))
+            dev = os.path.realpath(f"/sys/class/sound/card{idx}/device")
+            if "/usb" in dev:
+                cards[idx] = n
+        return cards
+
+    def sync(self, sel):
+        """Open subscriptions for new USB cards, drop vanished ones. Return True if changed."""
+        if not self.lib:
+            return False
+        changed = False
+        present = self.usb_cards()
+        for idx in list(self.subs):
+            if idx not in present or not os.path.exists(f"{SND_DIR}/controlC{idx}"):
+                self._close(idx, sel)
+                changed = True
+        for idx in present:
+            if idx in self.subs:
+                continue
+            h = ctypes.c_void_p()
+            if self.lib.snd_ctl_open(ctypes.byref(h), f"hw:{idx}".encode(), 0x0001) != 0:  # NONBLOCK
+                continue
+            if self.lib.snd_ctl_subscribe_events(h, 1) < 0:
+                self.lib.snd_ctl_close(h)
+                continue
+            pfd = _PollFD()
+            if self.lib.snd_ctl_poll_descriptors(h, ctypes.byref(pfd), 1) < 1:
+                self.lib.snd_ctl_close(h)
+                continue
+            try:
+                sel.register(pfd.fd, selectors.EVENT_READ, ("alsa", idx))
+            except (KeyError, ValueError, OSError):
+                self.lib.snd_ctl_close(h)
+                continue
+            self.subs[idx] = (h, pfd.fd)
+            log(f"watching ALSA mixer events on USB card {idx}")
+            changed = True
+        return changed
+
+    def _close(self, idx, sel):
+        h, fd = self.subs.pop(idx)
+        try:
+            sel.unregister(fd)
+        except (KeyError, ValueError):
+            pass
+        self.lib.snd_ctl_close(h)
+        log(f"USB card {idx} gone")
+
+    def drain(self, idx, sel):
+        """Read pending events. Return True if any event was read."""
+        if idx not in self.subs:
+            return False
+        h, _ = self.subs[idx]
+        got = False
+        while True:
+            rc = self.lib.snd_ctl_read(h, self.ev)
+            if rc <= 0:
+                if rc < 0 and rc != -11:  # -EAGAIN
+                    self._close(idx, sel)
+                break
+            got = True
+        return got
+
+
+# ---------------------------------------------------------------- inotify
+class DevSndWatch:
+    IN_CREATE, IN_DELETE, IN_ATTRIB, IN_MOVED = 0x100, 0x200, 0x4, 0x180
+
+    def __init__(self):
+        self.fd = None
+        try:
+            libc = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6", use_errno=True)
+            fd = libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
+            if fd >= 0 and libc.inotify_add_watch(fd, SND_DIR.encode(),
+                                                  self.IN_CREATE | self.IN_DELETE | self.IN_ATTRIB | self.IN_MOVED) >= 0:
+                self.fd = fd
+        except (OSError, AttributeError):
+            self.fd = None
+
+    def drain(self):
+        try:
+            while os.read(self.fd, 65536):
+                pass
+        except (BlockingIOError, OSError):
+            pass
+
+
+
+# ---------------------------------------------------------------- inotify watches
+class Inotify:
+    IN_MODIFY, IN_CLOSE_WRITE, IN_CREATE = 0x2, 0x8, 0x100
+    IN_DELETE, IN_MOVED_FROM, IN_MOVED_TO, IN_ATTRIB = 0x200, 0x40, 0x80, 0x4
+
+    def __init__(self):
+        self.fd = None
+        self.libc = None
+        try:
+            self.libc = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6", use_errno=True)
+            fd = self.libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
+            if fd >= 0:
+                self.fd = fd
+        except (OSError, AttributeError):
+            self.fd = None
+        self.watches = {}  # wd -> tag
+
+    def add(self, path, mask, tag):
+        if self.fd is None or not os.path.isdir(path):
+            return False
+        wd = self.libc.inotify_add_watch(self.fd, path.encode(), mask)
+        if wd < 0:
+            return False
+        self.watches[wd] = tag
+        return True
+
+    def watched_tags(self):
+        return set(self.watches.values())
+
+    def drain(self):
+        """Return set of tags that had events."""
+        tags = set()
+        while True:
+            try:
+                data = os.read(self.fd, 65536)
+            except (BlockingIOError, OSError):
+                break
+            if not data:
+                break
+            i = 0
+            while i + 16 <= len(data):
+                wd, mask, cookie, ln = struct.unpack_from("iIII", data, i)
+                tags.add(self.watches.get(wd, "?"))
+                i += 16 + ln
+        return tags
+
+
+def wp_state_dir():
+    base = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state")
+    return os.path.join(base, "wireplumber")
+
+
+SAFETY_RECHECK = 60.0
 
 
 def daemon(dry_run=False):
@@ -128,47 +339,89 @@ def daemon(dry_run=False):
 
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
+    # Wake the blocking select() on SIGTERM/SIGINT (PEP 475 restarts syscalls).
+    wake_r, wake_w = os.pipe()
+    os.set_blocking(wake_w, False)
+    os.set_blocking(wake_r, False)
+    signal.set_wakeup_fd(wake_w)
 
-    def start_monitor():
-        p = subprocess.Popen(
-            ["pw-dump", "--monitor", "--no-colors"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            env=ENV,
-        )
-        os.set_blocking(p.stdout.fileno(), False)
-        sel = selectors.DefaultSelector()
-        sel.register(p.stdout.fileno(), selectors.EVENT_READ)
-        return p, sel
+    sel = selectors.DefaultSelector()
+    alsa = AlsaCtlEvents()
+    ino = Inotify()
+    snd_ok = ino.add(SND_DIR, Inotify.IN_CREATE | Inotify.IN_DELETE | Inotify.IN_ATTRIB
+                     | Inotify.IN_MOVED_FROM | Inotify.IN_MOVED_TO, "snd")
+    state_mask = (Inotify.IN_MODIFY | Inotify.IN_CLOSE_WRITE | Inotify.IN_CREATE | Inotify.IN_DELETE
+                  | Inotify.IN_MOVED_FROM | Inotify.IN_MOVED_TO)
+    state_parent = os.path.dirname(wp_state_dir())
+    if not ino.add(wp_state_dir(), state_mask, "wp"):
+        # Directory may not exist yet; watch its parent for its creation.
+        os.makedirs(state_parent, exist_ok=True)
+        ino.add(state_parent, Inotify.IN_CREATE | Inotify.IN_MOVED_TO, "wp-parent")
+    if ino.fd is not None:
+        sel.register(ino.fd, selectors.EVENT_READ, ("ino", None))
+    sel.register(wake_r, selectors.EVENT_READ, ("sig", None))
+    alsa.sync(sel)
 
-    proc, sel = start_monitor()
-    dirty = True
+    pending_all = True
+    pending_cards = set()
+    deadline = time.monotonic() + DEBOUNCE
+    last_check = time.monotonic()
+    sinks = []
+
     while not stop["v"]:
-        if dirty:
-            time.sleep(0.35)
-            try:
-                while os.read(proc.stdout.fileno(), 1 << 20):
+        now = time.monotonic()
+        timeout = SAFETY_RECHECK - (now - last_check)
+        if pending_all or pending_cards:
+            timeout = min(timeout, deadline - now)
+        if not snd_ok:
+            timeout = min(timeout, RESCAN_FALLBACK)
+        events = sel.select(max(0.0, timeout))
+        now = time.monotonic()
+        rescan = False
+        for key, _ in events:
+            kind, idx = key.data
+            if kind == "alsa":
+                if alsa.drain(idx, sel):
+                    pending_cards.add(str(idx))
+                    deadline = now + DEBOUNCE
+            elif kind == "sig":
+                try:
+                    os.read(wake_r, 4096)
+                except (BlockingIOError, OSError):
                     pass
-            except (BlockingIOError, OSError):
-                pass
+            elif kind == "ino":
+                tags = ino.drain()
+                if "wp-parent" in tags and "wp" not in ino.watched_tags():
+                    ino.add(wp_state_dir(), state_mask, "wp")
+                if "snd" in tags or not snd_ok:
+                    rescan = True
+                if tags & {"wp", "wp-parent", "snd"}:
+                    pending_all = True
+                    deadline = now + DEBOUNCE
+        if not snd_ok:
+            rescan = True
+        if rescan:
+            if alsa.sync(sel):
+                pending_all = True
+                deadline = now + DEBOUNCE
+        if now - last_check >= SAFETY_RECHECK:
+            pending_all = True
+            deadline = min(deadline, now)
+
+        if (pending_all or pending_cards) and now >= deadline:
             try:
-                guard_once(dry_run=dry_run)
+                sinks = usb_spdif_cards()
+                if pending_all:
+                    todo = sinks
+                else:
+                    todo = [(c, n) for c, n in sinks if c in pending_cards]
+                if todo:
+                    guard_cards(todo, dry_run=dry_run)
             except Exception as e:
                 log("guard error:", e)
-            dirty = False
-            continue
-        ev = sel.select(10.0)
-        if ev:
-            try:
-                data = os.read(proc.stdout.fileno(), 1 << 20)
-            except BlockingIOError:
-                data = b"x"
-            if not data:
-                log("pw-dump monitor exited; restarting")
-                time.sleep(2)
-                proc, sel = start_monitor()
-            dirty = True
-    proc.terminate()
+            pending_all = False
+            pending_cards = set()
+            last_check = time.monotonic()
     return 0
 
 
