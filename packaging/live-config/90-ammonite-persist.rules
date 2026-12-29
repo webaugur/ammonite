@@ -1,0 +1,3 @@
+# Ammonite Live persistence partition (webaugur/ammonite#77): hide it from the
+# desktop so it is not mounted or offered as removable storage.
+SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", ENV{ID_PART_ENTRY_TYPE}=="6f1c3a52-9b7e-4d0a-8c41-a33e0d5b7e19", ENV{UDISKS_IGNORE}="1"

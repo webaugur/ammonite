@@ -14,12 +14,17 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$REPO/packaging/live-config"
 OUT="${1:-$REPO/packaging/out}"
 PKG=ammonite-live-config
-DEBVER="${AMMONITE_DEBVER:-0.1.3-1}"
+DEBVER="${AMMONITE_DEBVER:-0.2.0-1}"
+PMOD="$SRC/97ammonite-persist"
+PMODDIR=/usr/lib/dracut/modules.d/97ammonite-persist
 ROOT="${TMPDIR:-/tmp}/$PKG-root"
 
 python3 -m py_compile "$SRC/ammonite-dm-presence"
 rm -rf "$SRC/__pycache__"
 sh -n "$SRC/ammonite-trust-desktop-icons"
+bash -n "$PMOD/module-setup.sh"
+sh -n "$PMOD/ammonite-persist.sh"
+sh -n "$PMOD/ammonite-persist-genrules.sh"
 
 rm -rf "$ROOT"
 mkdir -p "$ROOT/DEBIAN" \
@@ -62,6 +67,14 @@ install -m 644 "$SRC/10-ammonite-manage-all.conf" "$ROOT/etc/NetworkManager/conf
 # 2026-12-26 (#47): passwordless sudo for the live user, formerly written by lib-live.sh ensure_live_user.
 install -m 440 "$SRC/90-ammonite-live.sudoers" "$ROOT/etc/sudoers.d/90-ammonite-live"
 
+# 2026-12-29 (#77): growable persistent overlay for the Live USB image.
+mkdir -p "$ROOT$PMODDIR" "$ROOT/usr/lib/udev/rules.d"
+for f in module-setup.sh ammonite-persist-genrules.sh ammonite-persist.sh; do
+  install -m 755 "$PMOD/$f" "$ROOT$PMODDIR/$f"
+done
+install -m 644 "$PMOD/10-persistence.conf" "$ROOT$PMODDIR/10-persistence.conf"
+install -m 644 "$SRC/90-ammonite-persist.rules" "$ROOT/usr/lib/udev/rules.d/90-ammonite-persist.rules"
+
 cat > "$ROOT/DEBIAN/conffiles" <<'EOCF'
 /etc/dbus-1/system.d/ammonite-dm-presence.conf
 /etc/pam.d/ammonite-autologin
@@ -77,6 +90,16 @@ EOCF
 
 cp "$REPO/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOC
+$PKG (0.2.0-1) stable; urgency=medium
+
+  * Add dracut module 97ammonite-persist for the Live USB image. With
+    ammonite.persist=1 on a live boot it grows the persistence partition on the
+    boot disk with systemd-repart, resizes its ext4 filesystem and uses it as
+    the overlay. Otherwise dracut falls back to a temporary overlay. A udev rule
+    keeps the desktop from offering that partition (webaugur/ammonite#77).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
 $PKG (0.1.3-1) stable; urgency=medium
 
   * Require ammonite-apt-proxy (>= 0.1.0-1) so the Live ISO discovers a private
@@ -183,7 +206,7 @@ Version: $DEBVER
 Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
-Depends: ammonite-apt-proxy (>= 0.1.0-1), ammonite-tracker-schemas (>= 0.1.0-1), python3, python3-gi, gir1.2-glib-2.0, dconf-cli, desktop-file-utils
+Depends: ammonite-apt-proxy (>= 0.1.0-1), ammonite-tracker-schemas (>= 0.1.0-1), python3, python3-gi, gir1.2-glib-2.0, dconf-cli, desktop-file-utils, systemd-repart, e2fsprogs, util-linux
 Conflicts: gdm3
 Section: misc
 Priority: optional
@@ -193,7 +216,8 @@ Description: Live ISO session configuration for Ammonite OS (Live ISO only)
  and PAM config), D-Bus org.gnome.DisplayManager presence daemon, desktop
  launcher icon/activation helpers, lock-screen warning suppression, Live APT
  pins/norecommends, and NetworkManager manage-all configuration for the
- Ammonite Live ISO.
+ Ammonite Live ISO, plus the 97ammonite-persist dracut module for a growable
+ persistent overlay on Live USB media.
  .
  Intended only for the Live ISO (and display-manager-free installs made from
  it). Do not install on regular GDM workstations.
