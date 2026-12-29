@@ -180,3 +180,10 @@ If there's a piece of GNOME 2 file management you miss that I haven't covered, t
 - Before doclog can index every desktop by default, it had to learn discretion. It skips SSH and GnuPG folders, password vaults, keyrings, browser profiles, .env and key files, strips credentials out of git remote URLs, and keeps its databases private to the user. It used to run git with safe.directory=*; now it reads commit details through an empty repository of its own, so a downloaded repo's config never gets a say. `doclog forget` erases an entry, its history and its search terms.
 - Background indexing uses low-priority systemd user units. An inotify watcher updates just the folders that changed, and a periodic scan covers anything beyond its watch budget. The first scan waits for AC power. Idle, the watcher used no measurable CPU and never woke in 60 seconds.
 - The original 565,396-entry catalogue is untouched by the new rules: on a copy, 20 of 20 queries returned exactly what doclog 1.0 did. 72 tests pass.
+
+## 2026-12-29 — Pair two computers by pressing the power button
+- Ammonite Link now finds other Ammonite machines on the LAN. To pair, both screens show the same six-digit code and you press the other machine's physical power button within 30 seconds. There is no on-screen Accept.
+- Under GNOME a logind inhibitor alone doesn't stop the power button, because gsd-media-keys handles it. A small root helper grabs only the dedicated ACPI power-button devices for those 30 seconds; if it crashes, the kernel hands the button back.
+- The code comes from a commit-then-reveal X25519 exchange. Machines without a power button fall back to a one-time PIN checked with SPAKE2. Rate limits keep strangers on the LAN from spamming prompts.
+- Pairing grants sharing only. The SSH key it installs is restricted to Ammonite Link's own channel, and shell access is a separate opt-in. Clipboard sync is the first working feature.
+- A freshly booted Live image is ready to pair, and headless machines generate their identity at first boot next to their SSH host keys. 52 unit and integration tests and 29 sandboxed checks pass.
