@@ -3794,3 +3794,26 @@ Size: 12920
 MD5sum: 81483dbc209b846894d3868b1ee4aea0
 SHA1: 16653f75abcab7bfadedf91aafbd71631bc354a7
 SHA256: 420d82fe9062b8b147f80998e81d7caf328eeb1aecd0b4c7a79f724ae8b946c4
+
+Package: ammonite-desktop
+Version: 0.4.42-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 100
+Depends: qt6-wayland, qtwayland5, ammonite-link (>= 0.4.1-1), ammonite-doclog (>= 1.1.0-1), ammonite-brave (>= 0.1.0-1), ammonite-apt-proxy (>= 0.1.1-1), midisport-firmware, ammonite-spdif-audio (>= 0.3.0-1), ammonite-shell (>= 0.4.19-1), gnome-shell (>= 50), ammonite-top-menubar (>= 2.2-14), ammonite-dumper (>= 0.2.0-1), ammonite-tv-remote (>= 0.1.2-1), ammonite-splash (>= 0.1.18-1), ammonite-zram (>= 0.1.0-1), ammonite-priority (>= 0.1.0-1), ammonite-initramfs (>= 0.2.1-1), ammonite-zboot (>= 0.1.2-1), dracut, ammonite-coredump, ammonite-sound-nanny (>= 0.3.0-1), lan-mouse (>= 0.12.0-1), ammonite-chrome (>= 0.2.9-1), ammonite-themes-unix (>= 0.1.0-1), chrome-polish (>= 1.1.0), ammonite-help (>= 0.1.3-1), ammonite-wallpapers, ammonite-fonts-noto, ammonite-lang-chr, ammonite-time-slider, ammonite-beadm, ammonite-dtrace-kit, zfsutils-linux, zfs-zed, ammonite-snapshot, mbuffer, pv, lz4, zstd, openssh-server, sshfs, smartmontools
+Conflicts: initramfs-tools, zfs-initramfs, casper
+Enhances: ammonite-shell
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite spatial desktop for GNOME Shell (alternative to DING)
+ Optional addon for ammonite-shell. Ships the ammonite-desktop@webaugur.com
+ GNOME Shell extension, which runs "ammonite-shell --desktop" and pins its
+ transparent ~/Desktop window to the desktop layer, so the desktop gets the
+ same freeform icon canvas, Clean Up commands and menus as Ammonite folder
+ windows. DING is not disabled automatically; switch with gnome-extensions.
+Filename: pool/main/a/ammonite-desktop/ammonite-desktop_0.4.42-1_all.deb
+Size: 32552
+MD5sum: fef8aac7e6c374f47b34d1938dd74772
+SHA1: 5086747ca047b63745c43916f91149eb5fbc9f56
+SHA256: 4bcb57b68dca0d5598161f5327a3bf087e131e677b76a06b918fdef3a196cec1
