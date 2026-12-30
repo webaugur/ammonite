@@ -71,8 +71,8 @@ Description: MIDI sequencing, playback and DMX lighting control for Ammonite
  Lighting Architecture) is the DMX engine behind it.
  .
  Recommended extras: the DSSI host and utilities, Calf plugins, the VMPK
- virtual MIDI keyboard, and firmware for M-Audio MidiSport USB MIDI interfaces,
- and the Qtractor sequencer (suggested).
+ virtual MIDI keyboard, and firmware for M-Audio MidiSport USB MIDI interfaces.
+ Qtractor is suggested.
 EOF
 
 mkdir -p "$OUT"
