@@ -38,19 +38,7 @@ Copyright: 2026 David L Norris <dave@webaugur.com>
 License: GPL-3+
 EOF
 
-cat > "$ROOT/usr/share/doc/$PKG/README" <<'EOF'
-ammonite-midi
-=============
-Optional MIDI and DMX lighting bundle for Ammonite. Install with:
-  sudo apt install ammonite-midi
-
-JACK programs (Rosegarden, Qsynth and others) talk to PipeWire through the
-PipeWire JACK library. This package adds
-/etc/ld.so.conf.d/pipewire-jack-x86_64-linux-gnu.conf so that library is used
-instead of the JACK library from libjack-jackd2-0. No separate JACK server is
-installed. To run one program against PipeWire without the drop-in, use
-"pw-jack <program>".
-EOF
+install -m 644 "$REPO/packaging/ammonite-midi/README.md" "$ROOT/usr/share/doc/$PKG/README.md"
 
 SIZE=$(du -sk "$ROOT/usr" "$ROOT/etc" | awk '{s+=$1} END {print s}')
 cat > "$ROOT/DEBIAN/control" <<EOF
@@ -60,7 +48,8 @@ Architecture: all
 Maintainer: David L Norris <dave@webaugur.com>
 Installed-Size: $SIZE
 Depends: rosegarden, qt6-wayland, qtwayland5, drumstick-tools, qsynth, fluidsynth, fluid-soundfont-gm, whysynth, hexter, fluidsynth-dssi, pipewire-jack, qlcplus, ola
-Recommends: dssi-host-jack, dssi-utils, calf-plugins, vmpk, midisport-firmware, qtractor
+Recommends: dssi-host-jack, dssi-utils, calf-plugins, vmpk, midisport-firmware
+Suggests: qtractor
 Section: sound
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite
@@ -82,8 +71,8 @@ Description: MIDI sequencing, playback and DMX lighting control for Ammonite
  Lighting Architecture) is the DMX engine behind it.
  .
  Recommended extras: the DSSI host and utilities, Calf plugins, the VMPK
- virtual MIDI keyboard, firmware for M-Audio MidiSport USB MIDI interfaces,
- and the Qtractor sequencer.
+ virtual MIDI keyboard, and firmware for M-Audio MidiSport USB MIDI interfaces,
+ and the Qtractor sequencer (suggested).
 EOF
 
 mkdir -p "$OUT"
