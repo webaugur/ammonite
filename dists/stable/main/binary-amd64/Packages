@@ -3817,3 +3817,40 @@ Size: 32552
 MD5sum: fef8aac7e6c374f47b34d1938dd74772
 SHA1: 5086747ca047b63745c43916f91149eb5fbc9f56
 SHA256: 4bcb57b68dca0d5598161f5327a3bf087e131e677b76a06b918fdef3a196cec1
+
+Package: ammonite-midi
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 12
+Depends: rosegarden, qt6-wayland, qtwayland5, drumstick-tools, qsynth, fluidsynth, fluid-soundfont-gm, whysynth, hexter, fluidsynth-dssi, pipewire-jack, qlcplus, ola
+Recommends: dssi-host-jack, dssi-utils, calf-plugins, vmpk, midisport-firmware
+Suggests: qtractor
+Section: sound
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: MIDI sequencing, playback and DMX lighting control for Ammonite
+ Optional bundle for making music with MIDI and controlling stage lighting.
+ Installs Rosegarden, a MIDI and audio sequencer with notation and piano-roll
+ editing, and drumstick-player (drumstick-tools) for simple playback of MIDI
+ files. Qsynth and FluidSynth play General MIDI sounds through the speakers
+ using the fluid-soundfont-gm sound bank. The DSSI synth plugins WhySynth,
+ Hexter and FluidSynth-DSSI give Rosegarden instruments to play, which it
+ needs because it makes no sound by itself.
+ .
+ Qt programs run natively on Wayland through qt6-wayland and qtwayland5.
+ JACK programs use PipeWire through pipewire-jack; this package installs the
+ library search path so they find PipeWire's JACK library, and no separate
+ JACK server is installed.
+ .
+ For lighting, QLC+ controls DMX lighting fixtures, and OLA (the Open
+ Lighting Architecture) is the DMX engine behind it.
+ .
+ Recommended extras: the DSSI host and utilities, Calf plugins, the VMPK
+ virtual MIDI keyboard, and firmware for M-Audio MidiSport USB MIDI interfaces.
+ Qtractor is suggested.
+Filename: pool/main/a/ammonite-midi/ammonite-midi_0.1.0-1_all.deb
+Size: 3156
+MD5sum: 9138c4ed4ed28759697eccf722643ba6
+SHA1: 61a6dfe6d9828a8654f70d31ca5e77d3efbdaaec
+SHA256: b8a3e3f3bccc4726cd4d18e1e071759d2d56a1c0ab414606987c0381585301a4
