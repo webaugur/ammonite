@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Copy the configured GGUF model from Tower5810 over the LAN, falling back to
+# Hugging Face, verify its SHA-256 and start ammonite-llm.service.
+# Usage: sudo ammonite-llm-fetch-model [--from FILE | --download]
+set -euo pipefail
+CONF=${AMMONITE_LLM_CONF:-/etc/default/ammonite-llm}
+# shellcheck disable=SC1090
+source "$CONF"
+dst=${MODEL_PATH:-/var/lib/ammonite-llm/models/Qwen3-8B-Q4_K_M.gguf}
+file=$(basename "$dst")
+dir=$(dirname "$dst")
+
+mode=auto; src=""
+case ${1:-} in
+  "") ;;
+  --from) mode=local; src=${2:?--from needs a file} ;;
+  --download) mode=download ;;
+  *) echo "usage: sudo ammonite-llm-fetch-model [--from FILE | --download]" >&2; exit 2 ;;
+esac
+if [[ $EUID -ne 0 && -z ${AMMONITE_LLM_CONF:-} ]]; then
+  echo "run as root: sudo ammonite-llm-fetch-model $*" >&2; exit 1
+fi
+
+verify() { [[ -z ${MODEL_SHA256:-} ]] || echo "$MODEL_SHA256  $1" | sha256sum -c -; }
+start() {
+  [[ -n ${AMMONITE_LLM_CONF:-} ]] && return 0
+  systemctl enable ammonite-llm.service >/dev/null 2>&1 || true
+  systemctl restart ammonite-llm.service
+  echo "ammonite-llm.service started on port ${LLAMA_PORT:-8080}"
+}
+
+mkdir -p "$dir"
+if [[ -f $dst ]] && verify "$dst" >/dev/null 2>&1; then
+  echo "$dst is already present and verified"; start; exit 0
+fi
+
+# Stage in a directory the invoking user can write, so their SSH keys are used.
+stage=$dir/.fetch
+rm -rf "$stage"; mkdir -m 700 "$stage"
+trap 'rm -rf "$stage"' EXIT
+part=$stage/$file
+as=()
+if [[ $EUID -eq 0 && -n ${SUDO_USER:-} && ${SUDO_USER:-} != root ]]; then
+  chown "$SUDO_USER" "$stage"
+  as=(runuser -u "$SUDO_USER" -- env HOME="$(getent passwd "$SUDO_USER" | cut -d: -f6)")
+  [[ -n ${SSH_AUTH_SOCK:-} ]] && as+=("SSH_AUTH_SOCK=$SSH_AUTH_SOCK")
+fi
+
+got=0
+if [[ $mode == local ]]; then
+  cp "$src" "$part"; got=1
+elif [[ $mode == auto ]]; then
+  for h in ${MODEL_LAN_HOSTS:-}; do
+    host=${h#*@}
+    if ! timeout 5 bash -c "exec 3<>/dev/tcp/$host/22" 2>/dev/null; then
+      echo "$host: not reachable on SSH"; continue
+    fi
+    echo "Copying $file from $h ..."
+    if "${as[@]}" rsync --partial --info=progress2 -e "ssh -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new" \
+         "$h:$MODEL_LAN_DIR/$file" "$part"; then
+      got=1; break
+    fi
+    echo "LAN copy from $h failed"; rm -f "$part"; break
+  done
+fi
+if [[ $got -eq 0 ]]; then
+  echo "Downloading $MODEL_URL ..."
+  curl -fL --retry 5 --connect-timeout 20 -o "$part" "$MODEL_URL"
+fi
+echo "Verifying SHA-256 ..."
+verify "$part" || { echo "checksum mismatch; model not installed" >&2; exit 1; }
+[[ $EUID -eq 0 ]] && chown root:root "$part"
+chmod 644 "$part"
+mv -f "$part" "$dst"
+echo "Installed $dst"
+start

@@ -1,0 +1,23 @@
+[Unit]
+Description=Ammonite LLM server (llama.cpp, OpenAI-compatible API)
+After=network-online.target nvidia-persistenced.service
+Wants=network-online.target
+ConditionPathExistsGlob=/var/lib/ammonite-llm/models/*.gguf
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=ammonite-llm
+Group=ammonite-llm
+SupplementaryGroups=video render
+Environment=HOME=/var/cache/ammonite-llm XDG_CACHE_HOME=/var/cache/ammonite-llm
+CacheDirectory=ammonite-llm
+ExecCondition=/usr/sbin/llama-numa-launch --check
+ExecStart=/usr/sbin/llama-numa-launch
+Restart=on-failure
+RestartSec=10
+LimitMEMLOCK=infinity
+
+[Install]
+WantedBy=multi-user.target

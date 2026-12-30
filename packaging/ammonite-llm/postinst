@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+  getent group ammonite-llm >/dev/null || groupadd --system ammonite-llm
+  getent passwd ammonite-llm >/dev/null || useradd --system --gid ammonite-llm \
+    --home-dir /var/lib/ammonite-llm --no-create-home --shell /usr/sbin/nologin ammonite-llm
+  install -d -m 755 /var/lib/ammonite-llm /var/lib/ammonite-llm/models
+  if [ -z "$2" ]; then
+    systemctl enable ammonite-llm.service >/dev/null 2>&1 || true
+  fi
+  if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || true
+    systemctl try-restart ammonite-llm.service || true
+  fi
+fi
+exit 0

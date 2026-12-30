@@ -1,0 +1,13 @@
+# Ubuntu "restricted" component, needed for the NVIDIA driver. Ammonite images
+# enable only main, universe and multiverse.
+Types: deb
+URIs: http://archive.ubuntu.com/ubuntu
+Suites: resolute resolute-updates
+Components: restricted
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.ubuntu.com/ubuntu
+Suites: resolute-security
+Components: restricted
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg

@@ -193,3 +193,5 @@ If there's a piece of GNOME 2 file management you miss that I haven't covered, t
 - 2026-12-29 (#105): The first real Tower to Thumper test bounced at the screen edge because GNOME gates remote input behind an on-screen prompt. Lan Mouse 0.12.0-2 now injects input through the kernel (uinput) via a small unprivileged broker, and Ammonite Link 0.4.2-1 assumes every machine is headless: it runs from boot and a press of the physical power button is the only confirmation. 58 unit tests and 23 sandboxed checks passed.
 
 - 2026-12-29 (IND-142): New optional ammonite-midi package: Rosegarden, drumstick-player, Qsynth/FluidSynth with the GM soundfont, the WhySynth, Hexter and FluidSynth-DSSI plugins, Qt Wayland plugins, PipeWire's JACK library (with the ld.so drop-in, no jackd2 server), and QLC+ with OLA for DMX lighting. Recommended extras include VMPK, MidiSport firmware and Qtractor.
+
+- 2026-12-29 (IND-143): New optional ammonite-llm package turns a machine into a local OpenAI-compatible LLM server: llama.cpp b13019 with Vulkan GPU acceleration, NUMA pinning, and a fetcher that copies the Qwen3-8B model over the LAN and verifies its checksum.

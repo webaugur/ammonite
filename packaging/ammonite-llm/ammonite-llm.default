@@ -1,0 +1,23 @@
+# /etc/default/ammonite-llm - settings for ammonite-llm.service
+# After editing: sudo systemctl restart ammonite-llm
+
+# The service only starts when this file exists. Keep models in this directory.
+MODEL_PATH=/var/lib/ammonite-llm/models/Qwen3-8B-Q4_K_M.gguf
+MODEL_SHA256=d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785
+# LAN sources tried in order by ammonite-llm-fetch-model, then MODEL_URL.
+MODEL_LAN_HOSTS="user@Tower5810.local user@10.0.0.113"
+MODEL_LAN_DIR=/home/user/Documents/Grok_Automation/llm-asm-thumper/server-iso/cache/models
+MODEL_URL=https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/7c41481f57cb95916b40956ab2f0b139b296d974/Qwen3-8B-Q4_K_M.gguf
+
+LLAMA_HOST=0.0.0.0
+LLAMA_PORT=8080
+LLAMA_CTX=16384
+LLAMA_THREADS=4
+LLAMA_NGL=999
+LLAMA_EXTRA_ARGS="--jinja -fa auto"
+# auto = the GPU with the most memory; or e.g. Vulkan0 (see: /usr/lib/ammonite-llm/bin/llama-server --list-devices)
+LLAMA_DEVICE=auto
+# PCI address of the GPU used for NUMA pinning, or auto (first NVIDIA, else first AMD GPU)
+LLAMA_GPU_PCI=auto
+# membind, preferred, or off
+NUMA_MEM_POLICY=membind

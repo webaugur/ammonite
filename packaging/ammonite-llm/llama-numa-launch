@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Start llama-server pinned to the NUMA node that owns the GPU's PCIe root.
+# Adapted from llm-asm-thumper/server-iso/files/llama-numa-launch.
+# Usage: llama-numa-launch [--check]
+set -euo pipefail
+CONF=${AMMONITE_LLM_CONF:-/etc/default/ammonite-llm}
+BIN=${AMMONITE_LLM_BIN:-/usr/lib/ammonite-llm/bin/llama-server}
+# shellcheck disable=SC1090
+source "$CONF"
+model=${MODEL_PATH:-/var/lib/ammonite-llm/models/Qwen3-8B-Q4_K_M.gguf}
+if [[ ! -r $model ]]; then
+  echo "ammonite-llm: model $model missing; run: sudo ammonite-llm-fetch-model" >&2
+  exit 1
+fi
+[[ ${1:-} == --check ]] && exit 0
+
+gpu=${LLAMA_GPU_PCI:-auto}
+if [[ $gpu == auto ]]; then
+  gpu=""
+  for vendor in 0x10de 0x1002; do
+    for d in /sys/bus/pci/devices/*; do
+      [[ $(cat "$d/vendor") == "$vendor" ]] || continue
+      case $(cat "$d/class") in 0x0300*|0x0302*) gpu=$(basename "$d"); break 2;; esac
+    done
+  done
+fi
+node=-1
+if [[ -n $gpu && -r /sys/bus/pci/devices/$gpu/numa_node ]]; then
+  node=$(cat "/sys/bus/pci/devices/$gpu/numa_node")
+fi
+
+name=$(basename "$model")
+args=(-m "$model" --host "${LLAMA_HOST:-0.0.0.0}" --port "${LLAMA_PORT:-8080}"
+      -ngl "${LLAMA_NGL:-999}" -c "${LLAMA_CTX:-16384}" -t "${LLAMA_THREADS:-4}"
+      --alias "${name%.gguf}")
+
+dev=${LLAMA_DEVICE:-auto}
+if [[ $dev == auto ]]; then
+  list=$("$BIN" --list-devices 2>&1 || true)
+  echo "$list"
+  # Lines look like "  Vulkan0: NVIDIA TITAN Xp (12288 MiB, 12000 MiB free)"
+  dev=$(sed -n 's/^ *\([A-Za-z]*[0-9][0-9]*\): .*(\([0-9]*\) MiB, [0-9]* MiB free)$/\2 \1/p' <<<"$list" | sort -rn | awk 'NR==1{print $2}')
+fi
+if [[ -n $dev ]]; then
+  echo "ammonite-llm: using device $dev"
+  args+=(--device "$dev")
+else
+  echo "ammonite-llm: WARNING no usable GPU found; running on CPU" >&2
+fi
+read -r -a extra <<<"${LLAMA_EXTRA_ARGS:-}"
+
+policy=${NUMA_MEM_POLICY:-membind}
+if [[ $node -ge 0 && $policy != off ]] && command -v numactl >/dev/null; then
+  pol=--membind=$node
+  [[ $policy == preferred ]] && pol=--preferred=$node
+  echo "ammonite-llm: GPU $gpu on NUMA node $node -> numactl --cpunodebind=$node $pol"
+  exec numactl --cpunodebind="$node" "$pol" "$BIN" "${args[@]}" "${extra[@]}"
+fi
+echo "ammonite-llm: GPU ${gpu:-none} NUMA node $node; starting unpinned"
+exec "$BIN" "${args[@]}" "${extra[@]}"
