@@ -3854,3 +3854,28 @@ Size: 3156
 MD5sum: 9138c4ed4ed28759697eccf722643ba6
 SHA1: 61a6dfe6d9828a8654f70d31ca5e77d3efbdaaec
 SHA256: b8a3e3f3bccc4726cd4d18e1e071759d2d56a1c0ab414606987c0381585301a4
+
+Package: ammonite-llm
+Version: 0.1.0-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 21380
+Depends: libc6 (>= 2.43), libgcc-s1 (>= 3.4), libgomp1 (>= 6), libstdc++6 (>= 14), libvulkan1 (>= 1.2.131.2), numactl, rsync, openssh-client, curl, ca-certificates, passwd, util-linux
+Recommends: mesa-vulkan-drivers
+Suggests: nvidia-driver-580 | nvidia-driver-580-server
+Section: misc
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: local LLM server for Ammonite (llama.cpp with Vulkan)
+ Optional llama.cpp server that offers an OpenAI-compatible API on port 8080.
+ The Vulkan backend runs on NVIDIA and AMD GPUs. The launcher picks the GPU
+ with the most memory and pins the server to its NUMA node.
+ .
+ Run "sudo ammonite-llm-fetch-model" to copy the default Qwen3-8B model over
+ the LAN or download it. Settings are in /etc/default/ammonite-llm. This
+ package also enables Ubuntu's restricted component for the NVIDIA driver.
+Filename: pool/main/a/ammonite-llm/ammonite-llm_0.1.0-1_amd64.deb
+Size: 11198252
+MD5sum: d2027bb20978f7b4ff893b042108d8f2
+SHA1: 783e91a652240d55bdb21bc6350892a991806e66
+SHA256: 80364aa54905a1b921d2c876cf519328712920093f4ac8080a171e3e1b740372
