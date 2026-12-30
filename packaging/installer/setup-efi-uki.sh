@@ -220,6 +220,21 @@ free=$(df -Pk "$ESP" 2>/dev/null | awk 'NR==2{print $4*1024}')
 free=${free:-0}
 need=$(( est * 3 ))   # new .tmp + previous copy + one more UKI of headroom
 log "EFI System Partition $ESP: free $((free/1048576)) MiB, UKI about $((est/1048576)) MiB, need $((need/1048576)) MiB"
+DROPPED_PREV=0
+if [ "$free" -lt "$need" ] && [ -f "$PREV" ]; then
+  # A 1 GiB ESP (installer default before #110) cannot hold a new UKI next to current + previous.
+  # The rollback copy is the one file we can give up: current stays bootable.
+  warn "not enough free space on $ESP ($((free/1048576)) MiB free, $((need/1048576)) MiB needed); removing rollback $PREV to make room"
+  if [ "$DRY" -eq 1 ]; then
+    echo "  [dry-run] rm -f $PREV"
+    free=$(( free + $(fsize "$PREV") ))
+  else
+    rm -f "$PREV"; sync
+    free=$(df -Pk "$ESP" 2>/dev/null | awk 'NR==2{print $4*1024}'); free=${free:-0}
+  fi
+  DROPPED_PREV=1
+  log "EFI System Partition $ESP: free $((free/1048576)) MiB after removing the rollback, need $((need/1048576)) MiB"
+fi
 if [ "$free" -lt "$need" ]; then
   if [ "$DRY" -eq 1 ]; then warn "not enough free space on $ESP"; else die "not enough free space on $ESP ($((free/1048576)) MiB free, $((need/1048576)) MiB needed)"; fi
 fi
@@ -245,7 +260,7 @@ else
     mv -f "$CUR.tmp" "$CUR"
     log "Built $CUR ($(( $(fsize "$CUR") / 1048576 )) MiB, kernel $KVER)"
   fi
-  if [ ! -e "$PREV" ] && [ -n "$OLDER" ]; then
+  if [ ! -e "$PREV" ] && [ -n "$OLDER" ] && [ "$DROPPED_PREV" -eq 0 ]; then
     build_uki "$OLDER" "$PREV.tmp"; mv -f "$PREV.tmp" "$PREV"
     log "Seeded rollback $PREV from kernel $OLDER"
   fi

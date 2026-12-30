@@ -4,7 +4,7 @@
 # direct-EFI Unified Kernel Image boot (no GRUB) and ammonite-splash on boot and shutdown.
 #
 # Layout (the one beadm, 90indiana-be and setup-boot-environments.sh expect; DS_PREFIX is empty):
-#   p1  1 GiB  EF00  FAT32 "AMMONITE-EFI"  -> /boot/efi   EFI/Linux/ammonite-current.efi (+ -previous)
+#   p1  4 GiB  EF00  FAT32 "AMMONITE-EFI"  -> /boot/efi   EFI/Linux/ammonite-current.efi (+ -previous)
 #                                                        EFI/BOOT/BOOTX64.EFI (firmware fallback copy)
 #   p2  2 GiB  BE00  bpool (ashift=12, compatibility=grub2, lz4)
 #                      bpool/BOOT            none  canmount=off
@@ -62,7 +62,7 @@ export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 SHARE=${AMMONITE_INSTALL_SHARE:-/usr/share/ammonite-install}
 TARGET=${AMMONITE_INSTALL_TARGET:-/mnt/ammonite-target}
 RUN=/run/ammonite-install
-ESP_MIB=1024; BPOOL_MIB=2048; MIN_DISK_GIB=16
+ESP_MIB=4096; BPOOL_MIB=2048; MIN_DISK_GIB=16
 BE=ammonite
 RPOOL=rpool; BPOOL=bpool
 DISK=""; SPECIAL=""; SPECIAL_SET=0; NO_SPECIAL=0; LIST=0; ACCEPT_BAD=0; GUIDED_DISK=0; HOST=""; UNAME=""; FULLNAME=""; PASS=""; TZONE=""; SOURCE=""
@@ -859,8 +859,29 @@ else warn "ammonite-splash is not installed in the copied system"; fi
 step "kernel command line + direct-EFI UKI tooling (ammonite-uki = setup-efi-uki.sh)"
 mkdir -p "$TARGET/etc/kernel/postinst.d" "$TARGET/etc/initramfs/post-update.d"
 echo "$CMDLINE" > "$TARGET/etc/kernel/cmdline"
-install -m 0755 "$SHARE/setup-efi-uki.sh" "$TARGET/usr/local/sbin/ammonite-uki"
+# Prefer the packaged ammonite-uki (/usr/sbin/ammonite-uki, issue #110) so later apt upgrades can fix it.
+# The unpackaged copy is only a fallback for media that do not carry the package yet.
+uki_packaged=0
+if [ -x "$TARGET/usr/sbin/ammonite-uki" ] && inch dpkg-query -S /usr/sbin/ammonite-uki >/dev/null 2>&1; then
+  uki_packaged=1
+else
+  ukideb=$(ls "$SHARE"/debs/ammonite-uki_*.deb 2>/dev/null | head -n1 || true)
+  if [ -n "$ukideb" ]; then
+    mkdir -p "$TARGET/tmp/ammonite-uki-deb"; cp "$ukideb" "$TARGET/tmp/ammonite-uki-deb/"
+    if inch dpkg -i --force-confdef --force-confold "/tmp/ammonite-uki-deb/$(basename "$ukideb")"; then uki_packaged=1; fi
+    rm -rf "$TARGET/tmp/ammonite-uki-deb"
+  fi
+fi
+if [ "$uki_packaged" -eq 1 ]; then
+  mkdir -p "$TARGET/usr/local/sbin"
+  ln -sfn /usr/sbin/ammonite-uki "$TARGET/usr/local/sbin/ammonite-uki"
+  say "ammonite-uki package in the target; /usr/local/sbin/ammonite-uki -> /usr/sbin/ammonite-uki"
+else
+  warn "ammonite-uki package not available; installing the unpackaged copy in /usr/local/sbin"
+  install -m 0755 "$SHARE/setup-efi-uki.sh" "$TARGET/usr/local/sbin/ammonite-uki"
+fi
 for h in "$TARGET/etc/kernel/postinst.d/zz-ammonite-uki" "$TARGET/etc/initramfs/post-update.d/zz-ammonite-uki"; do
+  if [ "$uki_packaged" -eq 1 ] && [ -e "$h" ]; then continue; fi
   cat > "$h" <<'HOOK'
 #!/bin/sh
 # Installed by ammonite-install (same hook as IndianaDell setup-efi-uki.sh): rebuild the direct-EFI UKI after kernel/initramfs updates.
