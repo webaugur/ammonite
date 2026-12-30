@@ -3879,3 +3879,41 @@ Size: 11198252
 MD5sum: d2027bb20978f7b4ff893b042108d8f2
 SHA1: 783e91a652240d55bdb21bc6350892a991806e66
 SHA256: 80364aa54905a1b921d2c876cf519328712920093f4ac8080a171e3e1b740372
+
+Package: ammonite-uki
+Version: 0.1.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 64
+Depends: systemd-ukify, systemd-boot-efi, efibootmgr
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite direct-EFI Unified Kernel Image builder
+ Builds /boot/efi/EFI/Linux/ammonite-current.efi (and keeps the previous one
+ as ammonite-previous.efi) so UEFI firmware boots Linux directly, without GRUB.
+ Kernel and initramfs hooks rebuild the UKI after updates.
+Filename: pool/main/a/ammonite-uki/ammonite-uki_0.1.0-1_all.deb
+Size: 18764
+MD5sum: a69c516ee0d978ab8b3b87bb94f58ee6
+SHA1: 034c318e77d028d8f998a8f614c9e9268ab4df82
+SHA256: 664be47aa25387b8ab4556210aea628369b2047f879855a00f4c0f534ca95341
+
+Package: ammonite-installer
+Version: 0.1.6-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 456
+Depends: ammonite-uki, zfsutils-linux, dosfstools, gdisk, efibootmgr, systemd-ukify, systemd-boot-efi, rsync, debootstrap, smartmontools
+Section: admin
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite
+Description: Ammonite OS Live ISO ZFS-root installer
+ Whole-disk ZFS-root installer for Ammonite OS Live media, setting up ZFS
+ pools, boot environments, Time Slider, zram, and direct-EFI UKI boot.
+ Intended for Live ISO images rather than installed systems.
+Filename: pool/main/a/ammonite-installer/ammonite-installer_0.1.6-1_all.deb
+Size: 377124
+MD5sum: ba527156eb75422321a5c189c337bcad
+SHA1: d01d7a4619bb7bd31b4112f402db7783898c7cf0
+SHA256: b8818d63009eeebf196ca986798196a1418bf467503ffcdf089dbcc0f687db84
