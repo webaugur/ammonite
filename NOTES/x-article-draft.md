@@ -232,3 +232,9 @@ If there's a piece of GNOME 2 file management you miss that I haven't covered, t
 - Chain Link records its own profile UUIDs in ~/.local/share/ammonite-link/ptyxis-profiles.json. It preserves user profiles and the default profile, removes its profile when a host is removed, and waits for Ptyxis to create its first local profile.
 - The integration is on by default, is skipped when Ptyxis is absent, and can be turned off with ammonite-link ctl ptyxis off.
 - 77 workspace tests passed in sandbox-gui with isolated GSettings. Source 6884966, gh-pages 763665158; 180 debs, all 178 earlier ones kept.
+
+## 2027-01-02 — Chain Link 0.5.6-1: automatic Wayland windows over SSH
+- ammonite-link now depends on waypipe. Interactive SSH sessions to paired machines, and the 🔗 Ptyxis profiles, forward Wayland application windows to the local screen. Other SSH uses pass through unchanged to /usr/bin/ssh (webaugur/ammonite#128).
+- Each forwarded login shell gets a private D-Bus session so single-instance GNOME applications open on the forwarded display. If the remote machine lacks waypipe, the same connection opens an ordinary login shell with a one-line notice.
+- Disable with ammonite-link ctl waypipe off.
+- 77 workspace tests and 59 waypipe integration checks passed in sandbox-gui. Source 04d3c63, gh-pages c908f1bbd; 182 debs, all 180 earlier ones kept.
