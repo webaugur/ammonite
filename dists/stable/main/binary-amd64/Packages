@@ -1750,6 +1750,29 @@ Description: Host sharing, clipboard history and SSH key manager for Ammonite
  keys are authorized to sign in to the local user's account.
 
 Package: ammonite-link
+Version: 0.5.10-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 6372
+Depends: libadwaita-1-0 (>= 1.7~alpha), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgtk-4-1 (>= 4.12.0), openssh-client, adwaita-icon-theme, avahi-utils, iproute2, lan-mouse (>= 0.12.0-2), avahi-daemon, pipewire-bin, polkitd, dbus, dbus-daemon, python3, waypipe
+Recommends: freerdp3-sdl, gnome-remote-desktop, ammonite-doclog
+Breaks: ammonite-ssh-config (<< 0.5.10-1)
+Replaces: ammonite-ssh-config (<< 0.5.10-1)
+Provides: ammonite-ssh-config (= 0.5.10-1)
+Filename: pool/main/a/ammonite-link/ammonite-link_0.5.10-1_amd64.deb
+Size: 1612280
+MD5sum: b5aac4ce8052cc8b306dc984f045641f
+SHA1: 58dff5f26dd3c326a9f831a407143ff78d317487
+SHA256: 89b0884a52e92f37f2637a7fa0dcbff9d954009b2c23e1bcbf99f1833eaf8b75
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-ssh-config
+Description: Chain Link host sharing, clipboard history and SSH key manager
+ Includes the ammonite-linkd user daemon and a GNOME Shell clipboard extension.
+ Create, import, list, rotate, and remove SSH keys, and manage which public
+ keys are authorized to sign in to the local user's account.
+
+Package: ammonite-link
 Version: 0.5.2-1
 Architecture: amd64
 Maintainer: David L Norris <dave@webaugur.com>
@@ -3251,6 +3274,24 @@ Size: 13176
 MD5sum: 4fb5d38d8c2f7913a918959b9e74359f
 SHA1: 9d1b1ef1dba91d4cbe889ae19c3c0a4743e32ffd
 SHA256: e790a1dc594cab26895e7fa4fc24fe028cafc2d971fa032a388769f41890d488
+Section: oldlibs
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-ssh-config
+Description: transitional package for ammonite-link
+ ammonite-ssh-config has been renamed to ammonite-link. This package pulls in
+ the new name and can be removed afterwards.
+
+Package: ammonite-ssh-config
+Version: 0.5.10-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 40
+Depends: ammonite-link (>= 0.5.10-1)
+Filename: pool/main/a/ammonite-link/ammonite-ssh-config_0.5.10-1_all.deb
+Size: 14388
+MD5sum: c3fcd48f75dcd8288813051a38801cfc
+SHA1: 56d534ddb3df1a7e25af39c2cddfb3db911fb19e
+SHA256: 06743456369e7d245842f3cc3a2d32dd670409635e683df7bad142d83ce231d3
 Section: oldlibs
 Priority: optional
 Homepage: https://github.com/webaugur/ammonite-ssh-config
