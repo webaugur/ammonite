@@ -3958,3 +3958,44 @@ Size: 13092
 MD5sum: 705233a582298bed87f82ca5432c0723
 SHA1: 385173f27fd8dd1b6ce620bb269da27ee2fab1dc
 SHA256: 0517a47227adfb70a840912f57bab8ef83a417f9eac682a718205afd03aa997f
+
+Package: ammonite-link
+Version: 0.5.1-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 5492
+Depends: libadwaita-1-0 (>= 1.7~alpha), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgtk-4-1 (>= 4.9.2), openssh-client, adwaita-icon-theme, avahi-utils, iproute2, lan-mouse (>= 0.12.0-2), avahi-daemon, pipewire-bin, polkitd, dbus
+Recommends: freerdp3-sdl, gnome-remote-desktop, ammonite-doclog
+Provides: ammonite-ssh-config (= 0.5.1-1)
+Breaks: ammonite-ssh-config (<< 0.5.1-1)
+Replaces: ammonite-ssh-config (<< 0.5.1-1)
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-ssh-config
+Description: Host sharing, clipboard history and SSH key manager for Ammonite
+ Includes the ammonite-linkd user daemon and a GNOME Shell clipboard extension.
+ Create, import, list, rotate, and remove SSH keys, and manage which public
+ keys are authorized to sign in to the local user's account.
+Filename: pool/main/a/ammonite-link/ammonite-link_0.5.1-1_amd64.deb
+Size: 1387352
+MD5sum: 0effbe4f97bd4d68e0add31989634f21
+SHA1: 5548bf6694e7610c659bf331cfab2603907e8059
+SHA256: bd12da9fc49217d77494cea090994d99b8bb2c6dc7f2033fa18f048bb69d7e81
+
+Package: ammonite-ssh-config
+Version: 0.5.1-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 40
+Depends: ammonite-link (>= 0.5.1-1)
+Section: oldlibs
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-ssh-config
+Description: transitional package for ammonite-link
+ ammonite-ssh-config has been renamed to ammonite-link. This package pulls in
+ the new name and can be removed afterwards.
+Filename: pool/main/a/ammonite-ssh-config/ammonite-ssh-config_0.5.1-1_all.deb
+Size: 13176
+MD5sum: 4fb5d38d8c2f7913a918959b9e74359f
+SHA1: 9d1b1ef1dba91d4cbe889ae19c3c0a4743e32ffd
+SHA256: e790a1dc594cab26895e7fa4fc24fe028cafc2d971fa032a388769f41890d488
