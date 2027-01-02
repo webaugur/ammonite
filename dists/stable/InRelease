@@ -1,5 +1,5 @@
 -----BEGIN PGP SIGNED MESSAGE-----
-Hash: SHA512
+Hash: SHA256
 
 Origin: Ammonite
 Label: Ammonite
@@ -7,21 +7,21 @@ Suite: stable
 Codename: stable
 Architectures: amd64
 Components: main
-Date: Sat, 02 Jan 2027 11:44:36 GMT
+Date: Sat, 02 Jan 2027 12:04:29 GMT
 Description: Ammonite OS APT Repository
 MD5Sum:
- 9cd3d8c8446c61c63567c370fb235b78           230363 main/binary-amd64/Packages
- b1c9a818e1695aedf62de2ece648277d            39563 main/binary-amd64/Packages.gz
+ 1755f404660779b71690c8ed60193041           232285 main/binary-amd64/Packages
+ e2d2acd6a4cd0b5edccfa4159542ccee            40204 main/binary-amd64/Packages.gz
 SHA1:
- 678fb92f27d5656290b88e3b05cdd7d621407325           230363 main/binary-amd64/Packages
- add0041bc3690e24f6c74ceb8addda1dc168dd85            39563 main/binary-amd64/Packages.gz
+ a38057ab0a1d4c9e2e079ffd9b47c558373ef70b           232285 main/binary-amd64/Packages
+ b67398bd7e32dcab7a9785628d72c80208fe7bd8            40204 main/binary-amd64/Packages.gz
 SHA256:
- 504462116b0371395872d5d01ade8ac9067c7ebcfcdd5df9b15b28d4f706fc06           230363 main/binary-amd64/Packages
- 920e835cf4cb0ae2d93153704746b4fdd54c08078891cf8bec591b0069a3368d            39563 main/binary-amd64/Packages.gz
+ 200f8da9d5b78c8af199f68e1d3c7f60008fbf0aafee6a88166517813cb32b55           232285 main/binary-amd64/Packages
+ 8a3967e7297ace80f049e4281b2c34bba3c0ce498edcfd91d9aeb849df133a5e            40204 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCazjjJAAKCRClnaRgsZWL
-9qyuAQCW+Q/Ntt6VXrHecxBqOnBZHeWxJMz1rEQlEB0yTsFdLQD+Nmeo2gt4+5V/
-acgW7SwPdYyUHuMLN0BWZpkwoABiXw4=
-=5rH0
+iHUEARYIAB0WIQSXRprzgvR8YM/UeUOlnaRgsZWL9gUCazjnzgAKCRClnaRgsZWL
+9ucXAP9WgDrTHElpI0mq1DgfVyIr/uxfzD2rqRdrF1bCKt1rmgEAjbBaBz0U5Mkt
++rCC0dBMIqj/TFE1TAxmDwVvJEekxAQ=
+=ILXp
 -----END PGP SIGNATURE-----
