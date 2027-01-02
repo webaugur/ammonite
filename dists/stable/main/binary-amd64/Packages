@@ -4123,3 +4123,44 @@ MD5sum: 46722b8b7027cc499b364e072f4f90a7
 SHA1: d0d10939ca113c407d9bbfcc4caf6266e1dae126
 SHA256: eb1771cefe81435310593d6bfec1bce8f765c3c705e9b5138720561a67ea1ce5
 
+Package: ammonite-link
+Version: 0.5.5-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 6116
+Depends: libadwaita-1-0 (>= 1.7~alpha), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgtk-4-1 (>= 4.12.0), openssh-client, adwaita-icon-theme, avahi-utils, iproute2, lan-mouse (>= 0.12.0-2), avahi-daemon, pipewire-bin, polkitd, dbus
+Recommends: freerdp3-sdl, gnome-remote-desktop, ammonite-doclog
+Provides: ammonite-ssh-config (= 0.5.5-1)
+Breaks: ammonite-ssh-config (<< 0.5.5-1)
+Replaces: ammonite-ssh-config (<< 0.5.5-1)
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-ssh-config
+Description: Chain Link host sharing, clipboard history and SSH key manager
+ Includes the ammonite-linkd user daemon and a GNOME Shell clipboard extension.
+ Create, import, list, rotate, and remove SSH keys, and manage which public
+ keys are authorized to sign in to the local user's account.
+Filename: pool/main/a/ammonite-link/ammonite-link_0.5.5-1_amd64.deb
+Size: 1540604
+MD5sum: 2b2cb4ddc300f0c62972379f0a4ca1bf
+SHA1: d93ac5a1462dacff913bb0c71a367e9b0854255f
+SHA256: 2deb9e541d59270e343e21449a215dd7d23cae6567929b5a56d47998a725328d
+
+Package: ammonite-ssh-config
+Version: 0.5.5-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 40
+Depends: ammonite-link (>= 0.5.5-1)
+Section: oldlibs
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-ssh-config
+Description: transitional package for ammonite-link
+ ammonite-ssh-config has been renamed to ammonite-link. This package pulls in
+ the new name and can be removed afterwards.
+Filename: pool/main/a/ammonite-ssh-config/ammonite-ssh-config_0.5.5-1_all.deb
+Size: 13660
+MD5sum: 4f20441c488f7abd8959154d42a04a35
+SHA1: 52572a1756d005c1631519639a7a61ab4d89814f
+SHA256: c8b1ad14a39c43868b007bc529bf756a2086a2f4103b4754241ea8ecdef2c5f3
+
