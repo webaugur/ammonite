@@ -78,6 +78,15 @@ install -m 644 "$SRC/LICENSE" "$ROOT/usr/share/doc/$PKG/copyright"
 cat > "$ROOT/usr/share/doc/$PKG/changelog.Debian" <<EOF
 $PKG ($DEBVER) stable; urgency=medium
 
+  * Report a visit to a remote client only after it acknowledges, and ignore
+    edge crossings for one second after a visit failed because the peer was
+    not connected, so enter and leave hooks no longer flap
+    (webaugur/ammonite#130).
+
+ -- David L Norris <dave@webaugur.com>  $(date -R)
+
+$PKG ($UPVER-2) stable; urgency=medium
+
   * Add a uinput emulation backend, preferred over the portal backends, so
     input works at the login screen and headless without a prompt
     (webaugur/ammonite#105). Access goes through a socket-activated broker
