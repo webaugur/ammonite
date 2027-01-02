@@ -238,3 +238,39 @@ If there's a piece of GNOME 2 file management you miss that I haven't covered, t
 - Each forwarded login shell gets a private D-Bus session so single-instance GNOME applications open on the forwarded display. If the remote machine lacks waypipe, the same connection opens an ordinary login shell with a one-line notice.
 - Disable with ammonite-link ctl waypipe off.
 - 77 workspace tests and 59 waypipe integration checks passed in sandbox-gui. Source 04d3c63, gh-pages c908f1bbd; 182 debs, all 180 earlier ones kept.
+
+## 2027-01-02 — Chain Link 0.5.7-1: ssh host command opens the remote window
+- David found that ssh thumper gnome-text-editor opened on Thumper's own screen. The waypipe wrapper only forwarded login shells, so a remote command went to plain ssh (webaugur/ammonite#128).
+- Root cause of the earlier forwarding failure: Thumper's remote waypipe server picked the NVIDIA render node and crashed with SIGSEGV in libnvidia-eglcore 580 when GTK bound linux-dmabuf. A GTK4 probe that initializes GTK and exits without mapping a window reproduced it. waypipe --no-gpu avoids it.
+- The wrapper now forwards interactive ssh [options] paired-host command, runs the command in the private D-Bus session with the forwarded display, and Chain Link starts waypipe with --no-gpu, including the 🔗 Terminal profiles.
+- 77 workspace tests and 68 waypipe sandbox checks passed. Source 38afc33, gh-pages 34204cfac; 184 debs, all 182 earlier ones kept.
+
+## 2027-01-02 — Chain Link 0.5.8-1: input sharing stops asking repeatedly
+- Tower showed the portal InputCapture dialog over and over. The daemon gave up on Lan Mouse after an 8 s start wait at login, started it in receive mode before the desktop was up, restarted it in control mode, and removed and re-added a bouncing peer client a minute later; each step created a new portal session (webaugur/ammonite#130).
+- GNOME 50's InputCapture portal is version 1, so the grant cannot be saved; the dialog still appears once per login.
+- The daemon now waits up to 60 s, never stops a starting unit, waits for the desktop before a control-mode start, and deactivates paused clients instead of removing them. lan-mouse 0.12.0-3 reports enter only after the peer acknowledges and cools down 1 s after a failed visit, stopping enter/leave flapping. Forwarded waypipe sessions now log D-Bus noise to a file.
+- 77 workspace tests passed; waypipe sandbox checks 68 ok. Source 1b9e00e, Ammonite 29ff8a972 and 6e6326cba, gh-pages 67be890d6; 187 debs, all 184 earlier ones kept.
+
+## 2027-01-02 — Chain Link 0.5.9-1: folder sharing on pairing
+- Pairing can share Documents, Public, or both. Each side stores a per-peer offer (public, documents, both, none; default public), chosen in the pairing dialog, host settings or ammonite-link ctl share (webaugur/ammonite#131).
+- Daemons exchange offers and folder paths over the authenticated link every 30 s and after changes. The accessing side keeps its own GTK bookmarks (sftp://ammonite-link-<peer>/<path>, labeled "🔗 Name Public") in ~/.config/gtk-3.0/bookmarks, which Ammonite Shell reads. Public is created if missing.
+- Sharing is not a security boundary: the paired certificate already allows a full shell as the same user. A share-only principal is a follow-up.
+- Sandbox two-daemon test: 18 checks passed; 79 workspace tests passed. Source f370fc6, gh-pages 7a3368d03; 189 debs, all 187 earlier ones kept.
+
+## 2027-01-02 — Chain Link 0.5.10-1: PipeWire audio sharing
+- A paired machine's speakers and microphone appear as "🔗 Name Speakers" and "🔗 Name Microphone", tunneled over the certificate SSH connection (webaugur/ammonite#83).
+- The tunnel PipeWire client starts with XDG_RUNTIME_DIR and PIPEWIRE_RUNTIME_DIR set to the daemon's runtime dir, with PIPEWIRE_REMOTE, PULSE_SERVER and PULSE_RUNTIME_PATH removed, so each tunnel connects to its own machine's PipeWire. Both tunnel nodes carry priority.session = 0 so WirePlumber never makes them the default.
+- Audio is per machine and per direction, latency is 100 ms, and the link reconnects after the other machine sleeps.
+- Sandbox audio test: 25 passed, 0 failed; 81 workspace tests passed. Source b72f5d0, gh-pages 64bceec3f; 191 debs, all 189 earlier ones kept.
+
+## 2027-01-02 — Chain Link 0.5.11-1: clipboard sharing needs the shell extension
+- Clips copied on Thumper reached Tower's clipboard history but not its clipboard. Root cause: Tower's Chain Link GNOME Shell extension was installed but not enabled, because the user's own enabled-extensions list overrides the Ammonite default, and only that extension can read and set the clipboard on GNOME Wayland (Mutter has no data-control protocol) (webaugur/ammonite#140).
+- ammonite-linkd now enables the extension once per user when it is installed but missing, unless the user turned it off on purpose, and holds a clip received while the extension is not running until it starts. Added ammonite-link ctl clipboard HOST [on|off].
+- Sandbox clipboard test: 20 passed, 0 failed; 81 workspace tests passed. Source 0354a5e, gh-pages f69cc05c6; 193 debs, all 191 earlier ones kept.
+
+## 2027-01-02 — Chain Link 0.5.12-1: Chain Link at the top of the power menu
+- Chain Link is now the first item in the Ammonite power menu, above Settings, and its separate panel indicator is hidden. It is an inline submenu holding Open Chain Link and the machine rows (webaugur/ammonite#141).
+- Each paired machine row has an icon-only terminal button next to Wake that opens Ptyxis with that machine's 🔗 profile.
+- Paired Thumper showed as "10.0.0.30". Root cause: its stored host record was saved by IP, so its name field is the address, while its aliases and the peer host recorded at pairing say Thumper. The menu now shows the name, using the same rule as the Ptyxis profile label.
+- tests/pair-test.py: three stale checks fixed (power-button pairing grants shell access, certificate pairing writes no authorized_keys line, and D-Bus activation of the installed daemon on the test buses).
+- Sandbox menu check passed; 81 workspace tests passed; pair-test 25 passed. Source ec06966, gh-pages 8166c59cb; 195 debs, all 193 earlier ones kept.
