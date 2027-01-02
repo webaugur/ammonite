@@ -6,6 +6,8 @@
 
 ## Why I built Ammonite
 
+> No one ever stopped to turn the desktop into an actual desktop. Just a junk drawer filled with sharp tools and glue.
+
 GNOME 2 Nautilus treated every folder as a place. Open a folder and it got its own window. That window remembered its size, its view and where you had scrolled. You could put the icons wherever you liked, give the folder a background color or a pattern, and stick an emblem on a file so you could spot it later. There was a real menu bar at the top and a status bar at the bottom that told you how many items were in the folder and how much disk space was left.
 
 Over the years Nautilus moved to the browser model and then kept trimming. Now it only does browser windows and tabs. The menu bar became header-bar buttons. The status bar is gone. Icons sit in a sorted grid and nowhere else. Per-folder backgrounds went away. It still *reads* and draws emblems from `metadata::emblems`, but there's no UI left to set them.
