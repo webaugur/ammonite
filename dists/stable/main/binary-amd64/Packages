@@ -4164,3 +4164,44 @@ MD5sum: 4f20441c488f7abd8959154d42a04a35
 SHA1: 52572a1756d005c1631519639a7a61ab4d89814f
 SHA256: c8b1ad14a39c43868b007bc529bf756a2086a2f4103b4754241ea8ecdef2c5f3
 
+Package: ammonite-link
+Version: 0.5.6-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 6148
+Depends: libadwaita-1-0 (>= 1.7~alpha), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgtk-4-1 (>= 4.12.0), openssh-client, adwaita-icon-theme, avahi-utils, iproute2, lan-mouse (>= 0.12.0-2), avahi-daemon, pipewire-bin, polkitd, dbus, dbus-daemon, python3, waypipe
+Recommends: freerdp3-sdl, gnome-remote-desktop, ammonite-doclog
+Provides: ammonite-ssh-config (= 0.5.6-1)
+Breaks: ammonite-ssh-config (<< 0.5.6-1)
+Replaces: ammonite-ssh-config (<< 0.5.6-1)
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-ssh-config
+Description: Chain Link host sharing, clipboard history and SSH key manager
+ Includes the ammonite-linkd user daemon and a GNOME Shell clipboard extension.
+ Create, import, list, rotate, and remove SSH keys, and manage which public
+ keys are authorized to sign in to the local user's account.
+Filename: pool/main/a/ammonite-link/ammonite-link_0.5.6-1_amd64.deb
+Size: 1546852
+MD5sum: 0e95d52f88056d525b3acabd290663c0
+SHA1: d4e905b9e15bbe7e0f0b5db3df619790038ebec5
+SHA256: aaa869403369d1efe17f8864fcfdf64f2419f2867a2f49a4d7702612bc168003
+
+Package: ammonite-ssh-config
+Version: 0.5.6-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 40
+Depends: ammonite-link (>= 0.5.6-1)
+Section: oldlibs
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-ssh-config
+Description: transitional package for ammonite-link
+ ammonite-ssh-config has been renamed to ammonite-link. This package pulls in
+ the new name and can be removed afterwards.
+Filename: pool/main/a/ammonite-ssh-config/ammonite-ssh-config_0.5.6-1_all.deb
+Size: 13700
+MD5sum: 792c3031c54689c71ae63e32259ec212
+SHA1: ec95ac86f26231c146f4783b183e7ebbd9c3dd57
+SHA256: 0a62bcb6cc6bc473df322dab7ba47084dc1a825dbf66c0f4de2335ff61f9d4e7
+
