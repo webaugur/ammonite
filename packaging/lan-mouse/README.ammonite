@@ -29,3 +29,5 @@ peer refuses input, a managed client is deactivated and its hook is run with
 
 Upstream: the backend could be offered upstream as an opt-in feature. The
 broker and the refusal hook are Ammonite-specific.
+
+lan-mouse 0.12.0-3 (webaugur/ammonite#130): report a visit only after the peer acknowledges it, and ignore edge crossings for one second after a visit failed because the peer was not connected, so an unreachable peer no longer makes enter/leave hooks flap.

@@ -1,0 +1,79 @@
+--- a/src/capture.rs	2027-01-02 04:03:50.694602534 -0500
++++ b/src/capture.rs	2027-01-02 04:03:50.733577638 -0500
+@@ -97,6 +97,8 @@
+             state: Default::default(),
+             window_identifier,
+             notify_startup,
++            entered: false,
++            cooldown_until: None,
+         };
+         let task = spawn_local(capture_task.run());
+         Self {
+@@ -183,6 +185,10 @@
+     state: State,
+     window_identifier: Arc<Mutex<Option<WindowIdentifier>>>,
+     notify_startup: Option<CancellationToken>,
++    /// Ammonite: the enter hook ran for the current visit.
++    entered: bool,
++    /// Ammonite: ignore edge crossings until this time after a failed visit.
++    cooldown_until: Option<Instant>,
+ }
+ 
+ impl CaptureTask {
+@@ -312,6 +318,13 @@
+                         ProtoEvent::Ack(_) => {
+                             log::info!("client {handle} acknowledged the connection!");
+                             self.state = State::Sending;
++                            // Ammonite: report the visit once the peer accepted it.
++                            if !self.entered {
++                                self.entered = true;
++                                self.event_tx
++                                    .send(ICaptureEvent::ClientEntered(handle))
++                                    .expect("channel closed");
++                            }
+                         }
+                         // client disconnected
+                         ProtoEvent::Leave(_) => {
+@@ -385,11 +398,16 @@
+ 
+         // activated a new client
+         if event == CaptureEvent::Begin && Some(handle) != self.active_client {
++            // Ammonite: after a visit that failed because the peer was not
++            // reachable, the pointer is still at the edge and every motion
++            // starts a new visit. Ignore those for a moment.
++            if self.cooldown_until.is_some_and(|t| Instant::now() < t) {
++                return capture.release().await.map_err(Into::into);
++            }
++            self.cooldown_until = None;
+             self.state = State::WaitingForAck;
+             self.active_client.replace(handle);
+-            self.event_tx
+-                .send(ICaptureEvent::ClientEntered(handle))
+-                .expect("channel closed");
++            self.entered = false;
+         }
+ 
+         let opposite_pos = to_proto_pos(self.get_pos(handle).opposite());
+@@ -406,6 +424,7 @@
+         if let Err(e) = self.conn.send(event, handle).await {
+             const DUR: Duration = Duration::from_millis(500);
+             debounce!(PREV_LOG, DUR, log::warn!("releasing capture: {e}"));
++            self.cooldown_until = Some(Instant::now() + Duration::from_secs(1));
+             // Funnel through release_capture so the leave_hook
+             // fires and active_client is cleared (without this the
+             // active_client field would stay stale until the next
+@@ -440,9 +459,11 @@
+             // the per-client leave_hook. Sent before the network
+             // teardown below so we never race against the peer
+             // disappearing.
+-            self.event_tx
+-                .send(ICaptureEvent::ClientLeft(handle))
+-                .expect("channel closed");
++            if std::mem::take(&mut self.entered) {
++                self.event_tx
++                    .send(ICaptureEvent::ClientLeft(handle))
++                    .expect("channel closed");
++            }
+             if !notify_peer {
+                 capture.take_pressed_keys();
+                 return capture.release().await;
