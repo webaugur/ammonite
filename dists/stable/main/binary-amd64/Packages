@@ -3917,3 +3917,44 @@ Size: 377124
 MD5sum: ba527156eb75422321a5c189c337bcad
 SHA1: d01d7a4619bb7bd31b4112f402db7783898c7cf0
 SHA256: b8818d63009eeebf196ca986798196a1418bf467503ffcdf089dbcc0f687db84
+
+Package: ammonite-link
+Version: 0.5.0-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 5484
+Depends: libadwaita-1-0 (>= 1.7~alpha), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgtk-4-1 (>= 4.9.2), openssh-client, adwaita-icon-theme, avahi-utils, iproute2, lan-mouse (>= 0.12.0-2), avahi-daemon, pipewire-bin, polkitd, dbus
+Recommends: freerdp3-sdl, gnome-remote-desktop, ammonite-doclog
+Provides: ammonite-ssh-config (= 0.5.0-1)
+Breaks: ammonite-ssh-config (<< 0.5.0-1)
+Replaces: ammonite-ssh-config (<< 0.5.0-1)
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-ssh-config
+Description: Host sharing, clipboard history and SSH key manager for Ammonite
+ Includes the ammonite-linkd user daemon and a GNOME Shell clipboard extension.
+ Create, import, list, rotate, and remove SSH keys, and manage which public
+ keys are authorized to sign in to the local user's account.
+Filename: pool/main/a/ammonite-link/ammonite-link_0.5.0-1_amd64.deb
+Size: 1384736
+MD5sum: 9af7af0ef2d734f771a2d317e7fff959
+SHA1: 5a375842cd6612753f6d9d00dbe2bbe85c3870d4
+SHA256: 013824f5d9269700cccd4dce5fea84c94df5cd55d416225752e118ac3d98fadf
+
+Package: ammonite-ssh-config
+Version: 0.5.0-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 40
+Depends: ammonite-link (>= 0.5.0-1)
+Section: oldlibs
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-ssh-config
+Description: transitional package for ammonite-link
+ ammonite-ssh-config has been renamed to ammonite-link. This package pulls in
+ the new name and can be removed afterwards.
+Filename: pool/main/a/ammonite-ssh-config/ammonite-ssh-config_0.5.0-1_all.deb
+Size: 13092
+MD5sum: 705233a582298bed87f82ca5432c0723
+SHA1: 385173f27fd8dd1b6ce620bb269da27ee2fab1dc
+SHA256: 0517a47227adfb70a840912f57bab8ef83a417f9eac682a718205afd03aa997f
