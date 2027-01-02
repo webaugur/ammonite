@@ -208,3 +208,11 @@ If there's a piece of GNOME 2 file management you miss that I haven't covered, t
 - Every pairing request now reaches the desktop notification, /dev/console and text login terminals, wall and the journal, in both desktop and headless modes. PINs are kept out of wall and the journal.
 - On the GDM login screen, the helper drops privileges to the greeter user and posts a critical notification on that session's bus. On a locked session, the extension displays the prompt in the screen shield. Decline and block are available from either computer.
 - 69 workspace tests passed in isolation across the final runs. A sandboxed GNOME Shell test confirmed the critical notification during Do Not Disturb; a screenshot led to moving the persistent label so it no longer covers the notification.
+
+## 2027-01-01 — Chain Link 0.5.3-1: wake and power down machines from the top panel
+- Ammonite Link is now displayed as Chain Link; the package remains ammonite-link (webaugur/ammonite#120).
+- A new Chain Link top-panel menu replaces the old Wake submenu while the extension is enabled. It lists configured and Avahi-discovered machines, paired or not, and combines entries only by Link identity or SSH host key. Wake uses the existing background Wake-on-LAN retries.
+- Power down asks for confirmation and is never offered for the local machine. It connects with the Link SSH certificate and calls the root helper, which permits only systemctl poweroff and only for a peer still listed in the root-owned SSH principals file.
+- Power-button pairing prompts have a 3px red border on the notification, persistent overlay, lock-screen overlay and app dialog. The GDM greeter notification is a standard notification and remains unstyled.
+- Sandbox screenshots caught two display problems before publishing: non-activatable GNOME menu rows made all machines look disabled (#121), and St ignored CSS opacity on disabled buttons (#122). Both were fixed.
+- 71 workspace tests and 18 isolated GNOME Shell checks passed. Source c8e413a, gh-pages 49d241f61; 176 debs, all 174 earlier ones kept.
