@@ -223,3 +223,10 @@ If there's a piece of GNOME 2 file management you miss that I haven't covered, t
 - Paired machines exchange one list of hostnames (lowercase and original case), .local names, FQDNs, IP addresses and SSH aliases. The host certificate, managed SSH config and scoped @cert-authority known_hosts entry use the same list. The daemon synchronizes shortly after startup and checks every 30 seconds for address changes (webaugur/ammonite#124).
 - ammonite-link ctl hosts shows one entry per machine using Link identity, SSH host keys, authenticated advertised names or aliases explicitly listed together in SSH config (webaugur/ammonite#115). Rewriting a managed SSH block preserves Wake-on-LAN MAC comments (webaugur/ammonite#125).
 - 76 workspace tests passed in sandbox-gui. Source f765f97, gh-pages bc15477ea; 178 debs, all 176 earlier ones kept.
+
+## 2027-01-02 — Chain Link 0.5.5-1: paired machines in the Ptyxis new-tab menu
+- The Chain Link user daemon maintains a Ptyxis profile for each paired machine with a configured SSH entry. Labels are 🔗 followed by the machine name, and each profile runs ssh with that machine's managed alias (webaugur/ammonite#126).
+- Ptyxis 50.1 container providers are internal, so Chain Link uses Ptyxis GSettings profiles. Ptyxis watches profile-uuids and updates the menu without a restart.
+- Chain Link records its own profile UUIDs in ~/.local/share/ammonite-link/ptyxis-profiles.json. It preserves user profiles and the default profile, removes its profile when a host is removed, and waits for Ptyxis to create its first local profile.
+- The integration is on by default, is skipped when Ptyxis is absent, and can be turned off with ammonite-link ctl ptyxis off.
+- 77 workspace tests passed in sandbox-gui with isolated GSettings. Source 6884966, gh-pages 763665158; 180 debs, all 178 earlier ones kept.
