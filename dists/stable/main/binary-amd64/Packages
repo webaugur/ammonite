@@ -1887,6 +1887,29 @@ Description: Chain Link host sharing, clipboard history and SSH key manager
  Create, import, list, rotate, and remove SSH keys, and manage which public
  keys are authorized to sign in to the local user's account.
 
+Package: ammonite-link
+Version: 0.5.8-1
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 6160
+Depends: libadwaita-1-0 (>= 1.7~alpha), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgtk-4-1 (>= 4.12.0), openssh-client, adwaita-icon-theme, avahi-utils, iproute2, lan-mouse (>= 0.12.0-2), avahi-daemon, pipewire-bin, polkitd, dbus, dbus-daemon, python3, waypipe
+Recommends: freerdp3-sdl, gnome-remote-desktop, ammonite-doclog
+Breaks: ammonite-ssh-config (<< 0.5.8-1)
+Replaces: ammonite-ssh-config (<< 0.5.8-1)
+Provides: ammonite-ssh-config (= 0.5.8-1)
+Filename: pool/main/a/ammonite-link/ammonite-link_0.5.8-1_amd64.deb
+Size: 1548896
+MD5sum: 99ef402519486393b85212c2ed5c6d5b
+SHA1: d62f7ed07784ce83aa57f75943da35c015e1b9d5
+SHA256: 2279f75a428346590dee8332868a1de473a3ecb6c481acc20756b853604d3525
+Section: utils
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-ssh-config
+Description: Chain Link host sharing, clipboard history and SSH key manager
+ Includes the ammonite-linkd user daemon and a GNOME Shell clipboard extension.
+ Create, import, list, rotate, and remove SSH keys, and manage which public
+ keys are authorized to sign in to the local user's account.
+
 Package: ammonite-live-config
 Version: 0.1.0-1
 Architecture: all
@@ -3320,6 +3343,24 @@ Description: transitional package for ammonite-link
  ammonite-ssh-config has been renamed to ammonite-link. This package pulls in
  the new name and can be removed afterwards.
 
+Package: ammonite-ssh-config
+Version: 0.5.8-1
+Architecture: all
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 40
+Depends: ammonite-link (>= 0.5.8-1)
+Filename: pool/main/a/ammonite-ssh-config/ammonite-ssh-config_0.5.8-1_all.deb
+Size: 14044
+MD5sum: 563d9b90c847fe4f2d4cb87fc4f237a3
+SHA1: 2cd94d0e3aa67e8e1c3c998c90a794f0906380c4
+SHA256: 3a1fb3e16ac4dda1f2197017cf40e56c2cf33f477504ed079106ad3e4c5530c3
+Section: oldlibs
+Priority: optional
+Homepage: https://github.com/webaugur/ammonite-ssh-config
+Description: transitional package for ammonite-link
+ ammonite-ssh-config has been renamed to ammonite-link. This package pulls in
+ the new name and can be removed afterwards.
+
 Package: ammonite-themes-unix
 Version: 0.1.0-1
 Architecture: all
@@ -4233,6 +4274,30 @@ Size: 2662144
 MD5sum: af3cfd83f58361ba3e3322c962e37af3
 SHA1: 73d86c0baf5284479d95c859b164674fdd6933f9
 SHA256: d193843047f2ef4ad0972cd53199d1c05994865842c55c3e19223fc1e328c448
+Section: gnome
+Priority: optional
+Homepage: https://github.com/feschber/lan-mouse
+Description: Mouse and keyboard sharing between computers on the LAN
+ Lan Mouse is a software KVM switch: it shares one mouse and keyboard with
+ other computers on the local network. It supports Wayland on GNOME 45 and
+ later and KDE Plasma 6.1 and later (through libei and the desktop portals),
+ wlroots compositors, and X11 on the receiving end. Traffic is encrypted with
+ DTLS, and remote machines must be authorized by certificate fingerprint.
+ .
+ Listens on UDP port 4242 by default. Includes a GTK4/libadwaita window, a
+ command-line daemon mode (lan-mouse daemon) and a systemd user unit.
+
+Package: lan-mouse
+Version: 0.12.0-3
+Architecture: amd64
+Maintainer: David L Norris <dave@webaugur.com>
+Installed-Size: 8932
+Depends: libadwaita-1-0 (>= 1.0.1), libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgtk-4-1 (>= 4.0.0), libx11-6, libxtst6 (>= 2:1.2.5), systemd, udev, kmod
+Filename: pool/main/l/lan-mouse/lan-mouse_0.12.0-3_amd64.deb
+Size: 2663552
+MD5sum: ae02a5b5cc96bc168f1af0dafa34941c
+SHA1: 651f4985ed5eb2c36ca827d80d22ca9b77dcb94e
+SHA256: 9f742e0e7b2f33c4f4afe927eaf6ce80681b3420d6188c642b44a97d7d3e876c
 Section: gnome
 Priority: optional
 Homepage: https://github.com/feschber/lan-mouse
