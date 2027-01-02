@@ -216,3 +216,10 @@ If there's a piece of GNOME 2 file management you miss that I haven't covered, t
 - Power-button pairing prompts have a 3px red border on the notification, persistent overlay, lock-screen overlay and app dialog. The GDM greeter notification is a standard notification and remains unstyled.
 - Sandbox screenshots caught two display problems before publishing: non-activatable GNOME menu rows made all machines look disabled (#121), and St ignored CSS opacity on disabled buttons (#122). Both were fixed.
 - 71 workspace tests and 18 isolated GNOME Shell checks passed. Source c8e413a, gh-pages 49d241f61; 176 debs, all 174 earlier ones kept.
+
+## 2027-01-01 — Chain Link 0.5.4-1: SSH starts at boot and one entry per machine
+- ammonite-link-keygen.service was ordered before ssh.socket. Sockets start before basic.target, but the key generation service starts after it, so systemd deleted the SSH socket job and Thumper had no SSH server after reboot (webaugur/ammonite#123). The key generation service now runs before ssh.service and sshd@.service through package drop-ins. Offline systemd-analyze verify reproduced the old cycle and exited 0 with the new units.
+- Chain Link reloads SSH only when the SSH server is active.
+- Paired machines exchange one list of hostnames (lowercase and original case), .local names, FQDNs, IP addresses and SSH aliases. The host certificate, managed SSH config and scoped @cert-authority known_hosts entry use the same list. The daemon synchronizes shortly after startup and checks every 30 seconds for address changes (webaugur/ammonite#124).
+- ammonite-link ctl hosts shows one entry per machine using Link identity, SSH host keys, authenticated advertised names or aliases explicitly listed together in SSH config (webaugur/ammonite#115). Rewriting a managed SSH block preserves Wake-on-LAN MAC comments (webaugur/ammonite#125).
+- 76 workspace tests passed in sandbox-gui. Source f765f97, gh-pages bc15477ea; 178 debs, all 176 earlier ones kept.
